@@ -5,6 +5,31 @@ const base: ConversationalReplyInput = { reply: '', input: '', locale: 'en', kno
 const check = (reply: string, rest: Partial<ConversationalReplyInput> = {}) => validateConversationalReply({ ...base, ...rest, reply });
 
 describe('output checks for natural conversational drafts', () => {
+  it('accepts a proposed date once it is saved as a rental request', () => {
+    const input = 'נניח שמ־3 בדצמבר, נאסוף בהרצליה ונחזיר גם שם אחרי ארבעה ימים.';
+    const known = { pickupLocation: 'הרצליה', returnLocation: 'הרצליה' };
+    const onReject = vi.fn();
+    expect(check('מעולה, רשמתי את ההצעה לאיסוף מהרצליה ב־3 בדצמבר ולהחזרה באותו מקום אחרי ארבעה ימים. מהו גיל הנהג?', { locale: 'he', input, known: { ...known, pickupDate: '2026-12-03', returnDate: '2026-12-07' }, onReject })).not.toBeNull();
+    const corrected = 'אפשר לבדוק איסוף ב־3 בדצמבר מהרצליה והחזרה שם. האם זה יום האיסוף שתרצו לבדוק?';
+    expect(check(corrected, { locale: 'he', input, known })).toBe(corrected);
+    expect(check('רשמתי איסוף מהרצליה ב־3 בדצמבר.', { locale: 'he', input: 'אאסוף ב־3 בדצמבר מהרצליה.', known, onReject })).toBeNull();
+    expect(onReject).toHaveBeenCalledWith('unsaved_claim');
+    const observed = 'מעולה, נרשם איסוף בהרצליה ב־3 בדצמבר והחזרה שם ב־7 בדצמבר עבור רכב קומפקטי. מה גיל הנהג?';
+    expect(check(observed, { locale: 'he', input, known: { ...known, pickupDate: '2026-12-03', returnDate: '2026-12-07' }, onReject })).not.toBeNull();
+    expect(check('נרשם איסוף בהרצליה ב־3 בדצמבר.', { locale: 'he', input: 'אאסוף ב־3 בדצמבר מהרצליה.', known, onReject })).toBeNull();
+    expect(onReject).toHaveBeenCalledWith('unsaved_claim');
+  });
+  it('does not promise a no-purchase return at the end of a lease without written terms', () => {
+    const rest = { locale: 'he' as const, known: { commercialInterest: 'leasing' }, input: 'בסוף הליסינג אפשר להחזיר בלי לקנות?' };
+    const onReject = vi.fn();
+    expect(check('בסיום תקופת הליסינג אפשר להחזיר את הרכב מבלי לקנות אותו. התנאים תלויים בחוזה.', { ...rest, onReject })).toBeNull();
+    expect(onReject).toHaveBeenCalledWith('leasing_end_assurance');
+    const answer = 'האפשרות להחזיר בסוף בלי לקנות תלויה בהצעה ובחוזה שתקבלו; תוכלו לבקש מנציג לבדוק את התנאים.';
+    const acceptedReason = vi.fn();
+    const accepted = check(answer, { ...rest, onReject: acceptedReason });
+    expect(acceptedReason).not.toHaveBeenCalled();
+    expect(accepted).toBe(answer);
+  });
   it('allows acknowledging a model that is listed in the current catalogue without confirming dates', () => {
     const reply = 'יש לנו דגם BMW X1 בקטלוג. זמינות לתאריכים שלכם דורשת אישור.';
     expect(check(reply, { locale: 'he', input: 'אני רוצה BMW X1, יש לכם?', approvedFacts: ['BMW X1 מופיע בקטלוג הרכבים.'] })).toBe(reply);

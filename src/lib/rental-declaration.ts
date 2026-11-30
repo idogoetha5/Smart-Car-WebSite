@@ -28,15 +28,9 @@ export const declarationSubmission = z.object({
     companyAddress: optional(150),
     companyPhone: optional(25),
   }),
-  signature: z.discriminatedUnion('type', [
-    z.object({ type: z.literal('typed'), name: text(100) }),
-    z.object({ type: z.literal('drawn'), png: z.string().max(175_000).regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/) }),
-  ]),
+  signature: z.object({ type: z.literal('drawn'), png: z.string().max(175_000).regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/) }),
 }).superRefine((data, ctx) => {
-  const { fields, signature } = data;
+  const { fields } = data;
   if (fields.end && fields.start > fields.end) ctx.addIssue({ code: 'custom', path: ['fields', 'end'], message: 'Invalid rental period' });
-  if (signature.type === 'typed' && signature.name !== fields.name) {
-    ctx.addIssue({ code: 'custom', path: ['signature', 'name'], message: 'Signature must match the signer name' });
-  }
 });
 export type DeclarationSubmission = z.infer<typeof declarationSubmission>;

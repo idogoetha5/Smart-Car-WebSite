@@ -12,7 +12,7 @@ import { isHypotheticalFactEvidence, isRentalCapacityQuestionEvidence, validateF
 type Locale = 'he' | 'en';
 type Phase = 'explore' | 'booking' | 'service';
 type BookingKey = 'pickupDate' | 'returnDate' | 'pickupLocation' | 'returnLocation' | 'vehicleNeed' | 'driverAgeRange' | 'customerName' | 'customerEmail';
-type BookingDraft = Partial<Record<BookingKey, string>> & { passengers?: number; luggage?: number; luggageSize?: 'large'; stroller?: boolean; fitCheckRequested?: boolean; childSeats?: number; childSeatType?: 'booster'; additionalDriver?: boolean; tollPackage?: boolean; tollPackageUndecided?: boolean; datePreference?: string };
+type BookingDraft = Partial<Record<BookingKey, string>> & { driverAge?: number; childAgeYears?: number; passengers?: number; luggage?: number; luggageSize?: 'large'; stroller?: boolean; fitCheckRequested?: boolean; childSeats?: number; childSeatType?: 'booster'; additionalDriver?: boolean; tollPackage?: boolean; tollPackageUndecided?: boolean; datePreference?: string };
 type HistoryEntry = { from: 'customer' | 'bot'; text: string; private?: boolean };
 
 export type RebuildState = {
@@ -36,7 +36,7 @@ export type RebuildState = {
   handoffAt?: string;
   handoffKind?: 'safety' | 'booking_change' | 'service_issue' | 'commercial' | 'human';
   completedRequestId?: string;
-  completedRental?: Pick<BookingDraft, 'pickupDate' | 'returnDate' | 'pickupLocation' | 'returnLocation' | 'vehicleNeed' | 'passengers' | 'luggage' | 'stroller' | 'fitCheckRequested' | 'childSeats' | 'childSeatType' | 'additionalDriver' | 'tollPackage' | 'tollPackageUndecided'>;
+  completedRental?: Pick<BookingDraft, 'pickupDate' | 'returnDate' | 'pickupLocation' | 'returnLocation' | 'vehicleNeed' | 'driverAge' | 'childAgeYears' | 'passengers' | 'luggage' | 'stroller' | 'fitCheckRequested' | 'childSeats' | 'childSeatType' | 'additionalDriver' | 'tollPackage' | 'tollPackageUndecided'>;
   durationClarification?: boolean;
   humanHandoffDeferred?: boolean;
   newDriverStatus?: 'yes' | 'no';
@@ -142,8 +142,8 @@ function rentalHandoffSummary(state: RebuildState): string {
     ? [b.childSeats && (b.childSeatType === 'booster' ? `${b.childSeats} ${b.childSeats === 1 ? 'בוסטר' : 'בוסטרים'}` : b.childSeats === 1 ? 'כיסא בטיחות אחד' : `${b.childSeats} כיסאות בטיחות`), b.additionalDriver && 'נהג נוסף'].filter(Boolean).join(', ')
     : [b.childSeats && (b.childSeatType === 'booster' ? `${b.childSeats} booster ${b.childSeats === 1 ? 'seat' : 'seats'}` : `${b.childSeats} child ${b.childSeats === 1 ? 'seat' : 'seats'}`), b.additionalDriver && 'an additional driver'].filter(Boolean).join(', ');
   const needs = state.locale === 'he'
-    ? [b.passengers !== undefined && `נוסעים: ${b.passengers}`, b.luggage !== undefined && `מזוודות: ${b.luggage}`].filter(Boolean).join('; ')
-    : [b.passengers !== undefined && `Passengers: ${b.passengers}`, b.luggage !== undefined && `Bags: ${b.luggage}`].filter(Boolean).join('; ');
+    ? [b.passengers !== undefined && `נוסעים: ${b.passengers}`, b.luggage !== undefined && `מזוודות: ${b.luggage}`, b.childAgeYears !== undefined && `גיל הילד: ${b.childAgeYears}`].filter(Boolean).join('; ')
+    : [b.passengers !== undefined && `Passengers: ${b.passengers}`, b.luggage !== undefined && `Bags: ${b.luggage}`, b.childAgeYears !== undefined && `Child age: ${b.childAgeYears}`].filter(Boolean).join('; ');
   const fitCheck = b.fitCheckRequested
     ? state.locale === 'he' ? ` ביקשתם שנבדוק התאמה של ${b.stroller ? 'העגלה והמטען' : 'המטען'} לרכב המסוים לפני אישורו.` : ` You asked us to check that ${b.stroller ? 'the stroller and bags' : 'the bags'} fit the specific car before confirmation.`
     : b.stroller ? state.locale === 'he' ? ' ציינתם גם עגלה.' : ' You also mentioned a stroller.' : '';
@@ -152,9 +152,11 @@ function rentalHandoffSummary(state: RebuildState): string {
   const notes = state.locale === 'he'
     ? `${shabbat ? ' איסוף או החזרה בשבת מתואמים מראש ועשויים להיות כרוכים בתוספת תשלום.' : ''}${airport ? ' על איסוף או החזרה בנתב״ג יש תוספת.' : ''}`
     : `${shabbat ? ' A Saturday pickup or return is arranged in advance and may carry an extra charge.' : ''}${airport ? ' Pickup or return at Ben Gurion Airport carries a surcharge.' : ''}`;
+  const ageGroup = b.driverAgeRange === '24-plus' ? '24+' : '21–23';
+  const ageDescription = b.driverAge ? `${b.driverAge} (${ageGroup})` : ageGroup;
   return state.locale === 'he'
-    ? `סיכום הפנייה: ${b.vehicleNeed}; איסוף ב${b.pickupLocation} ב־${date(b.pickupDate)}, החזרה ב${b.returnLocation} ב־${date(b.returnDate)}; גיל הנהג ${b.driverAgeRange === '24-plus' ? '24+' : '21–23'}; על שם ${b.customerName}.${needs ? ` ${needs}.` : ''}${extras ? ` תוספות שביקשתם: ${extras}.` : ''}${fitCheck}${notes} העברתי לנציג SmartCar לבדיקה. הרכב, התוספות והמחיר עדיין לא אושרו.`
-    : `Your enquiry: ${b.vehicleNeed}; pickup in ${b.pickupLocation} on ${date(b.pickupDate)}, return in ${b.returnLocation} on ${date(b.returnDate)}; driver age ${b.driverAgeRange === '24-plus' ? '24+' : '21–23'}; name ${b.customerName}.${needs ? ` ${needs}.` : ''}${extras ? ` Requested extras: ${extras}.` : ''}${fitCheck}${notes} I have passed this to a SmartCar representative for review. The car, extras and price are not confirmed yet.`;
+    ? `סיכום הפנייה: ${b.vehicleNeed}; איסוף ב${b.pickupLocation} ב־${date(b.pickupDate)}, החזרה ב${b.returnLocation} ב־${date(b.returnDate)}; גיל הנהג ${ageDescription}; על שם ${b.customerName}.${needs ? ` ${needs}.` : ''}${extras ? ` תוספות שביקשתם: ${extras}.` : ''}${fitCheck}${notes} העברתי לנציג SmartCar לבדיקה. הרכב, התוספות והמחיר עדיין לא אושרו.`
+    : `Your enquiry: ${b.vehicleNeed}; pickup in ${b.pickupLocation} on ${date(b.pickupDate)}, return in ${b.returnLocation} on ${date(b.returnDate)}; driver age ${ageDescription}; name ${b.customerName}.${needs ? ` ${needs}.` : ''}${extras ? ` Requested extras: ${extras}.` : ''}${fitCheck}${notes} I have passed this to a SmartCar representative for review. The car, extras and price are not confirmed yet.`;
 }
 
 function conversationalKnown(state: RebuildState): GeminiBotContext['known'] {
@@ -166,7 +168,7 @@ function conversationalKnown(state: RebuildState): GeminiBotContext['known'] {
     pickupDate: booking.pickupDate, returnDate: booking.returnDate,
     pickupLocation: booking.pickupLocation, returnLocation: booking.returnLocation,
     vehicleNeed: booking.vehicleNeed, passengers: booking.passengers,
-    luggage: booking.luggage, childSeats: booking.childSeats, driverAgeRange: booking.driverAgeRange,
+    luggage: booking.luggage, childSeats: booking.childSeats, childAgeYears: booking.childAgeYears, driverAgeRange: booking.driverAgeRange, driverAge: booking.driverAge,
     customerNameProvided: booking.customerName ? 'provided' : undefined,
     datePreference: booking.datePreference,
     commercialInterest: state.interest,
@@ -629,7 +631,7 @@ function redactServiceReference(text: string, reference?: string): string {
 
 function explicitSameReturn(input: string): boolean {
   return input.split(/[.!?;,]|אבל|\bbut\b/iu).some(clause =>
-    /(?:להחזיר|נחזיר|אחזיר|החזרה)\s+שם(?:\s|$)/u.test(clause)
+    /(?:להחזיר|נחזיר|אחזיר|החזרה)\s+(?:גם\s+)?שם(?:\s|$)/u.test(clause)
       && !/(?:לא|אל|בלי).{0,12}(?:להחזיר|נחזיר|אחזיר|החזרה)/u.test(clause));
 }
 
@@ -940,7 +942,7 @@ function applyPromptedLocation(input: string, state: RebuildState, lastBot: stri
 }
 
 function statedCount(value: string): number | null {
-  const words: Record<string, number> = { אחד: 1, אחת: 1, שניים: 2, שתיים: 2, שתי: 2, שני: 2, שלושה: 3, שלוש: 3, ארבעה: 4, ארבע: 4, חמישה: 5, חמש: 5, שישה: 6, שש: 6, שבעה: 7, שבע: 7, שמונה: 8, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8 };
+  const words: Record<string, number> = { אחד: 1, אחת: 1, שניים: 2, שנתיים: 2, שתיים: 2, שתי: 2, שני: 2, שלושה: 3, שלוש: 3, ארבעה: 4, ארבע: 4, חמישה: 5, חמש: 5, שישה: 6, שש: 6, שבעה: 7, שבע: 7, שמונה: 8, תשעה: 9, תשע: 9, עשר: 10, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
   const count = /^\d{1,2}$/.test(value) ? Number(value) : words[value.toLocaleLowerCase()] ?? null;
   return count !== null && count > 0 && count <= 20 ? count : null;
 }
@@ -966,6 +968,14 @@ function negatedLuggageMention(input: string, index: number): boolean {
 }
 
 function applyExplicitNeeds(input: string, draft: BookingDraft): void {
+  const childAgeWords = '(\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|אחד|אחת|שנתיים|שתיים|שתי|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|שש|שישה|שבע|שבעה|שמונה|תשע|תשעה|עשר)';
+  const childAge = input.match(new RegExp(`(?:the|my|our|a)\\s+(?:child|kid|son|daughter)\\s+(?:is|aged?)\\s+${childAgeWords}(?![\\p{L}])`, 'iu'))
+    ?? input.match(new RegExp(`(?:our|my|their)\\s+${childAgeWords}[- ]year[- ]old\\b`, 'iu'))
+    ?? input.match(new RegExp(`(?:הילד|הילדה|הבן|הבת|ילד|ילדה)\\s+(?:שלנו\\s+|שלי\\s+)?(?:בן|בת|בגיל)\\s+${childAgeWords}(?![\\p{L}])`, 'u'));
+  if (childAge && !isHypotheticalFactEvidence(input, childAge[0])) {
+    const value = statedCount(childAge[1]);
+    if (value !== null && value <= 17) draft.childAgeYears = value;
+  }
   if (/(?:נהג(?:ת)? נוס(?:ף|פ(?:ת)?)|additional driver|extra driver|second driver)/iu.test(input)
     && /(?:תוסיפו|להוסיף|לצרף|תצרפו|צרפו|לרשום|תרשמו|רשמו|אפשר\s+(?:להוסיף|לצרף|לרשום)|אשמח|מבקש|אבקש|רוצה|please add|add an?|i(?:'d| would) like)/iu.test(input)
     && (!/[?؟]/u.test(input) || /(?:אשמח|מבקש|אבקש|רוצה|please add|i(?:'d| would) like)/iu.test(input))
@@ -981,6 +991,12 @@ function applyExplicitNeeds(input: string, draft: BookingDraft): void {
   if (adultsKids && !/(?:^|\s)אם\s|מה אם|\bif\b|what if/iu.test(input)) {
     const adults = statedCount(adultsKids[1]); const kids = statedCount(adultsKids[2]);
     if (adults && kids) draft.passengers = adults + kids;
+  }
+  const adultsAndOneChild = input.match(new RegExp(`${count}\\s+(?:adults?|grown[- ]ups)\\s*(?:,|and|with|\\+)\\s*(?:a|an|one)\\s+(?:child|kid|baby|infant)\\b`, 'iu'))
+    ?? input.match(new RegExp(`${count}\\s+מבוגרים\\s*(?:ו\\s*|עם\\s+)(?:ילד|ילדה|תינוק)(?![\\p{L}])`, 'u'));
+  if (adultsAndOneChild && !isHypotheticalFactEvidence(input, adultsAndOneChild[0])) {
+    const adults = statedCount(adultsAndOneChild[1]);
+    if (adults !== null && adults + 1 <= 20) draft.passengers = adults + 1;
   }
   const partnerKids = input.match(new RegExp(`\\bI(?: am|['’]m)?[^.!?]{0,60}\\bwith my (?:wife|husband|partner|spouse) and (?:our|my) ${count} (?:kids?|children)\\b`, 'iu'));
   if (partnerKids && !isHypotheticalFactEvidence(input, partnerKids[0])) {
@@ -999,14 +1015,15 @@ function applyExplicitNeeds(input: string, draft: BookingDraft): void {
     && !isHypotheticalFactEvidence(input, input) && !/what if|\bif\b|\bmaybe\b|מה אם|(?:^|\s)אם\s|אולי/iu.test(input);
   if (coupleOnly && draft.passengers === undefined) draft.passengers = 2;
   const luggageCount = statedCount(luggage?.[1] ?? '');
-  if (passengerCount !== null && !(adultsKids && draft.passengers && draft.passengers > passengerCount)) draft.passengers = passengerCount;
+  if (passengerCount !== null && !((adultsKids || adultsAndOneChild) && draft.passengers && draft.passengers > passengerCount)) draft.passengers = passengerCount;
   if (luggageCount !== null) draft.luggage = luggageCount;
   if (/\b(?:stroller|pushchair|pram)\b|עגלה/iu.test(input) && !isHypotheticalFactEvidence(input, input)) draft.stroller = true;
   if (/(?:fit|fits|fitting|space for|accommodate|ייכנס|ייכנסו|מתאים|יתאים|מקום ל)/iu.test(input)
     && /(?:stroller|pushchair|pram|bags?|suitcases?|luggage|עגלה|מזווד|מטען)/iu.test(input)
     && !isHypotheticalFactEvidence(input, input)) draft.fitCheckRequested = true;
   if (/מזווד.{0,18}גדול|large (?:bags?|suitcases?|luggage)(?![\p{L}])/iu.test(input) && (luggageCount !== null || !luggage && /מזווד.{0,18}גדול/u.test(input))) draft.luggageSize = 'large';
-  if (!family && /אנחנו זוג|זוג עם|שני אנשים|שני נוסעים|we are a couple|two of us/i.test(input)) draft.passengers = 2;
+  if (!family && (/אנחנו זוג|זוג עם|שני אנשים|שני נוסעים|we are a couple|two of us/i.test(input)
+    || /(?:מחפש(?:ת)?|צריך(?:ה)?|רוצה|לשכור|השכרה|רכב)[^.!?؟]{0,70}(?:לזוג|עבור זוג)/u.test(input) && !isHypotheticalFactEvidence(input, input))) draft.passengers = 2;
   // Count the child as a passenger when the customer explicitly describes a
   // couple travelling with one. A five-year-old is not luggage or a seat count.
   const coupleWithChild = /(?<![\p{L}])(?:זוג|שני (?:מבוגרים|אנשים)).{0,45}(?:עם|ו[- ]?).{0,20}(?:תינוק|ילד(?:ה)?(?: אחד(?:ת)?)?|(?:בן|בת)\s+(?:\d{1,2}|אחת|אחד|שנתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר))(?![\p{L}])|(?:my (?:wife|husband|partner|spouse) and I|myself and my (?:wife|husband|partner|spouse)|two adults?).{0,90}(?:(?:with|and) (?:our|a|one) (?:\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[- ]year[- ]old|with (?:our|a|one) (?:child|kid|baby|infant|son|daughter)|and (?:one|a) (?:child|kid|baby|infant))/iu.test(input);
@@ -1889,7 +1906,7 @@ function privateDetail(input: string, state: RebuildState, explicitStart = false
     ? input.replace(/^\s*(?:(?:great|ok(?:ay)?|perfect|sounds good|cool|thanks|yes|sure|יאללה|סבבה|אחלה|מעולה|טוב|בסדר|כן|תודה)[,.!\s]+)*(?:i['’]?m|i am|my name is|this is|אני|שמי|קוראים לי)?\s*/iu, '').match(/^\s*([\p{L}'-]{2,20}\s+[\p{L}'-]{2,20})\s*,?\s*(?:בן|בת|גיל|age|aged)?\s*\d{2}(?!\d)/u)?.[1]
       // or as the last clause: "טוב סגור, רותם בדיקה 33"
       ?? input.match(/[,.!]\s*([\p{L}'-]{2,20}\s+[\p{L}'-]{2,20})\s*,?\s*(?:בן|בת|age|aged)?\s*\d{2}\s*[.!]?\s*$/u)?.[1] : undefined;
-  const validNameAge = nameAgeClause && !/\s(?:בן|בת)$/u.test(nameAgeClause) && !/(?:^|\s)(?:אני|אנחנו|הוא|היא|זה|כן|לא|תודה|רכב|נהג|נהגת|להחזיר|לאסוף|מחר|היום|עד|עם|בלי|I|we|yes|no|car|driver|return|pick|from|to|the|a|an)(?:\s|$)/iu.test(nameAgeClause) && !/\d/.test(nameAgeClause) ? nameAgeClause : undefined;
+  const validNameAge = nameAgeClause && !/\s(?:בן|בת)$/u.test(nameAgeClause) && !/(?:^|\s)(?:אני|אנחנו|הוא|היא|זה|כן|לא|תודה|רכב|נהג|נהגת|להחזיר|לאסוף|מחר|היום|עד|עם|בלי|I['’]?m|im|I|we|yes|no|car|driver|return|pick|from|to|the|a|an)(?:\s|$)/iu.test(nameAgeClause) && !/\d/.test(nameAgeClause) ? nameAgeClause : undefined;
   const validTrailingName = trailingName && !/^(?:תודה|בבקשה|יאללה|סבבה|אחלה|מעולה|בסדר|קדימה|רק|גם|עם|בלי|thank|thanks|please|ok|okay|great|cool|sounds|with|without|also|just|asap|soon|today|tomorrow|מחר|היום)(?=\s|$)|(?:^|\s)(?:רכב|car|יום|ימים|days?|בקשה|request|הצעה|quote|מחיר|price|רבה|גדול|קטן|משפחתי|big|small)(?=\s|$)/iu.test(trailingName) ? trailingName : undefined;
   const validIntroducedName = introducedName && !/^(?:not|unsure|still|looking|just|here|visiting|only|sorry|trying|waiting|renting|booking|confused|from|in|at|ok|okay|fine|good|sure|ready|interested|a|an|the|so|also|very|really|going|coming|staying|flying|landing|travel+ing|married|single)\b/i.test(introducedName) ? introducedName : undefined;
   if (explicitStart || state.step === 'rental_name' || state.step === 'rental_confirm' || labelledName || validIntroducedName || validNameAge || rentalNamePrompt || state.phase === 'booking' && askedForName) {
@@ -2490,14 +2507,26 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     // rental dates. Continue that intake as a real draft instead of letting
     // subsequent short answers drift back into open-ended model chat.
     const priorVehicleRequest = [...state.history].reverse().find(entry => entry.from === 'customer' && directVehicleRequest(entry.text, state.locale));
-    const acceptsDateIntake = affirms(input) || Boolean(singleDateAnswer(input)) || Boolean(explicitDateRange(input));
+    const proposedDay = input.match(/(?:נניח|suppose|let['’]?s say)[^.!?؟\n]{0,35}?(\d{1,2}\s+(?:ב)?(?:ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2})/iu)?.[1];
+    const proposedDate = proposedDay && !/מה אם|\bwhat if\b/iu.test(input) ? singleDateAnswer(proposedDay) : null;
+    const acceptsDateIntake = affirms(input) || Boolean(singleDateAnswer(input)) || Boolean(explicitDateRange(input)) || Boolean(proposedDate);
     const explicitRentalDates = /אני צריך(?:ה)? אותו|אנחנו צריכים אותו|I need it|we need it/i.test(input) && Boolean(singleDateAnswer(input) || explicitDateRange(input));
     const resumedIntake = state.phase === 'explore' && !state.interest && (asksRentalDates(lastBot) || Boolean(state.booking.datePreference))
-      && (affirms(input) || explicitRentalDates || Boolean(priorVehicleRequest) && acceptsDateIntake);
+      && (affirms(input) || explicitRentalDates || Boolean(proposedDate) || Boolean(priorVehicleRequest) && acceptsDateIntake);
     if (resumedIntake) {
       state.phase = 'booking';
       state.requestKey ??= randomUUID();
       if (priorVehicleRequest) state.booking.vehicleNeed ??= explicitVehicleNeed(priorVehicleRequest.text, state.locale)!;
+    }
+    if (proposedDate && !state.interest && (resumedIntake || state.phase === 'booking') && !state.booking.pickupDate) {
+      state.booking.pickupDate = proposedDate;
+      const returnAfter = /(?:נחזיר|להחזיר|החזרה|return|drop.?off)[^.!?؟\n]{0,45}?אחרי\s+(יום אחד|יומיים|שלושה ימים|ארבעה ימים|חמישה ימים|שישה ימים|עשרה ימים|\d{1,2}\s*ימים)/iu.exec(input)?.[1];
+      const days = statedDurationDays(input) ?? (returnAfter ? statedDurationDays(`ל${returnAfter}`) : null);
+      if (days && days <= 60 && !state.booking.returnDate) {
+        const end = new Date(`${proposedDate}T12:00:00Z`);
+        end.setUTCDate(end.getUTCDate() + days);
+        state.booking.returnDate = end.toISOString().slice(0, 10);
+      }
     }
     // "Okay" in a service discussion accepts neither a new rental nor a
     // change request. Explicit new-rental intent is handled separately below.
@@ -2560,7 +2589,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
       }
       const modelRange = explicitDateRange(input, nextWeekContext);
       if (modelRange) Object.assign(modelState.booking, modelRange);
-      applyExplicitLocations(input, modelState.booking);
+      if (switchesToRental || !state.interest && !/ליסינג|\bleasing\b|\blease\b|רכישת רכב|לקנות רכב|car purchase/iu.test(input)) applyExplicitLocations(input, modelState.booking);
       const modelAge = driverAgeRange(input, state);
       if (modelAge) modelState.booking.driverAgeRange = modelAge;
       const modelVehicle = customerVehicleChoice(input, state);
@@ -2615,7 +2644,8 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
       const date = singleDateAnswer(input, state.booking.pickupDate);
       if (date) state.booking.returnDate = date;
     }
-    applyExplicitLocations(input, state.booking);
+    if (switchesToRental || !state.interest && reading?.route !== 'leasing' && reading?.route !== 'sale'
+      && !/ליסינג|\bleasing\b|\blease\b|רכישת רכב|לקנות רכב|car purchase/iu.test(input)) applyExplicitLocations(input, state.booking);
     if (state.booking.pickupDate && !state.booking.returnDate && !state.interest) {
       const days = statedDurationDays(input);
       if (days && days >= 1 && days <= 60) {
@@ -2669,7 +2699,13 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     if (/אותו מקום|שם גם|same place|same location|return there|drop.?off there/i.test(input) || explicitSameReturn(input)) state.booking.returnLocation = sameReturnLabel(state);
     if (!state.booking.returnLocation && state.booking.pickupLocation && /להחזיר גם ב|לאסוף את הרכב גם מהבית|Return it to .{2,30} as well\?|collect the car from the same place/u.test(lastBot) && /^\s*(?:כן|בטח|ברור|נכון|בדיוק|אותו דבר|yes|yep|yeah|sure|correct|right)(?![\p{L}])/iu.test(input) && !/להחזיר|החזרה|לאסוף|תאספו|איסוף|return|collect|pick/iu.test(input)) state.booking.returnLocation = sameReturnLabel(state);
     const statedAgeRange = driverAgeRange(input, state);
-    if (statedAgeRange) state.booking.driverAgeRange = statedAgeRange;
+    if (statedAgeRange) {
+      state.booking.driverAgeRange = statedAgeRange;
+      const exactAge = (state.step === 'rental_age' ? input.trim().match(/^(\d{2})$/u)?.[1] : undefined)
+        ?? input.match(/(?:בן|בת|גיל|age(?:d)?(?: is)?|\bI am|\bI'm)\s*(\d{2})(?!\d)/iu)?.[1];
+      if (exactAge) state.booking.driverAge = Number(exactAge);
+      else delete state.booking.driverAge;
+    }
     const declines = /לא רוצה להזמין|לא מבקש להזמין|אל תזמין|לא עכשיו|רק מתעניין|עדיין בודק|don't book|cancel this request|not ready to book|just looking/i.test(input);
     const modelSupportedProceed = reading?.route === 'book' && /^(?:כן|יאללה|בוא|בואי|yes|okay|ok|go ahead|let's proceed)/i.test(input)
       && /להתחיל.{0,25}(?:בקשה|הזמנה)|start.{0,25}(?:request|booking)/i.test(lastBot);
@@ -2995,8 +3031,8 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
             : `${changedChoice ? `I updated the vehicle to ${state.booking.vehicleNeed}` : `I have ${state.booking.vehicleNeed}`}. Which driver age group applies: 21–23 or 24+?`;
         } else if (wasBooking && statedAgeRange && missing === 'customerName') {
           reply = he
-            ? `קבוצת הגיל ${statedAgeRange === '24-plus' ? '24+' : '21–23'} כבר רשומה. ${question('customerName', state.locale)}`
-            : `The ${statedAgeRange === '24-plus' ? '24+' : '21–23'} age group is already noted. ${question('customerName', state.locale)}`;
+            ? `${state.booking.driverAge ? `גיל הנהג ${state.booking.driverAge} כבר רשום` : `קבוצת הגיל ${statedAgeRange === '24-plus' ? '24+' : '21–23'} כבר רשומה`}. ${question('customerName', state.locale)}`
+            : `${state.booking.driverAge ? `Driver age ${state.booking.driverAge}` : `The ${statedAgeRange === '24-plus' ? '24+' : '21–23'} age group`} is already noted. ${question('customerName', state.locale)}`;
         } else if (wasBooking && missing === 'customerName' && lastBot.includes(question('customerName', state.locale))
           && /(?:אני\s+)?רוצה\s+לשלוח\s+בקשה|(?:please\s+)?send\s+(?:my|the)\s+request/iu.test(input)) {
           reply = he ? 'בשמחה. לפני העברת הבקשה דרוש השם לרישום הפנייה; אחריו נציג לכם סיכום לאישור.'
@@ -3017,6 +3053,14 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
           const alreadyAsked = state.history.filter(entry => entry.from === 'bot').slice(-2)
             .some(entry => entry.text.includes(question(missing, state.locale)));
           reply = policy && alreadyAsked ? policy : `${policy ? `${policy}\n\n` : prefix}${question(missing, state.locale)}`;
+          if (proposedDate && missing === 'driverAgeRange' && state.booking.returnDate && state.booking.pickupLocation && state.booking.returnLocation) {
+            const describeDay = (value: string) => `${Number(value.slice(8, 10))} ${new Intl.DateTimeFormat(he ? 'he-IL' : 'en-US', { month: 'long', timeZone: 'UTC' }).format(new Date(`${value}T00:00:00Z`))}`;
+            const pickupDay = describeDay(state.booking.pickupDate!);
+            const returnDay = describeDay(state.booking.returnDate);
+            reply = he
+              ? `רשמתי בקשה מ־${pickupDay} עד ${returnDay}, עם איסוף והחזרה ב${state.booking.pickupLocation}. ${question(missing, state.locale)}`
+              : `I have noted ${pickupDay} to ${returnDay}, with pickup and return in ${state.booking.pickupLocation}. ${question(missing, state.locale)}`;
+          }
         }
       }
     } else if (modelHumanConsent || asksHuman) {
@@ -3216,7 +3260,8 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
           const firstMissing = state.phase === 'booking' && !wasBooking ? nextMissing(state.booking) : null;
           // On entering intake, keep the model's substantive answer and let
           // code ask the single concrete missing field, including private ones.
-          const answer = firstMissing || waitingForFinalConsent ? draft.replace(/[^.!?؟]*[?؟]\s*$/u, '').trim() : draft;
+          const answer = firstMissing || waitingForFinalConsent ? draft.replace(/[^.!?؟]*[?؟]\s*$/u, '').trim()
+            .replace(firstMissing === 'driverAgeRange' ? /(?:to complete (?:your|the) request,?\s*)?(?:please\s+)?(?:let us know|tell us|share|provide)\s+(?:the\s+)?(?:driver['’]?s?|your)\s+age[.!]?\s*$/iu : /$^/u, '').trim() : draft;
           reply = waitingForFinalConsent ? `${answer ? `${answer}\n\n` : ''}${summary(state)}`
             : firstMissing ? `${answer ? `${answer}\n\n` : ''}${question(firstMissing, state.locale)}` : draft;
           source = 'gemini';

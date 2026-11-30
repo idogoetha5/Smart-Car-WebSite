@@ -132,13 +132,11 @@
             </article>
             <fieldset class="signature-box">
               <legend><span data-en="Signature">חתימת החותם</span></legend>
-              <label class="signature-mode"><input type="checkbox" id="typed-mode"> <span data-en="Sign by typing my name">חתימה באמצעות הקלדת שמי</span></label>
               <div id="draw-signature">
                 <p id="signature-help"><span data-en="Sign inside the box using your finger or mouse.">יש לחתום עם האצבע או העכבר בתוך המסגרת.</span></p>
                 <canvas id="signature" width="720" height="220" role="img" aria-label="משטח חתימה" data-en-aria="Signature pad" aria-describedby="signature-help"></canvas>
                 <button type="button" class="secondary" id="clear"><span data-en="Clear signature">ניקוי חתימה</span></button>
               </div>
-              <label id="type-signature" hidden><span data-en="Full name for signature">שם מלא לחתימה</span><input name="typedSignature" maxlength="100" disabled></label>
             </fieldset>
             <label class="confirm"><input type="checkbox" name="confirmed" disabled required><span><span data-en="I have read the declaration and undertaking and accept its terms by signing.">קראתי את סעיפי ההצהרה וההתחייבות ואני מאשר אותם בחתימתי.</span></span></label>
             <div id="verification" hidden></div>

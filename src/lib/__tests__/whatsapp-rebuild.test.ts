@@ -21,6 +21,99 @@ function memory(reading: (message: string) => BotReading | null = () => base) {
 }
 
 describe('replacement SmartCar conversation core', () => {
+  it('keeps a proposed pickup day and duration without asking the customer to confirm them again', async () => {
+    let state: RebuildState | null = { version: 2, phase: 'explore', step: 'menu', locale: 'he',
+      booking: { passengers: 2, datePreference: 'approximate: בתחילת דצמבר' },
+      history: [{ from: 'customer', text: 'אני מחפש רכב קטן וחסכוני לזוג לארבעה ימים בתחילת דצמבר.' }, { from: 'bot', text: 'באיזה יום בתחילת דצמבר תרצו להתחיל?' }] };
+    const first = { ...base, route: 'book' as const, groundedContext: true,
+      reply: 'מעולה, רשמתי את ההצעה לאיסוף מהרצליה ב־3 בדצמבר ולהחזרה באותו מקום אחרי ארבעה ימים. מהו גיל הנהג?' };
+    const readTurn = vi.fn().mockResolvedValueOnce(first);
+    const store: RebuildStore = { isSimulation: true, loadState: async () => state,
+      saveState: async (_phone, next) => { state = structuredClone(next); }, activeBooking: async () => null,
+      createRentalRequest: async () => 'SIM', readTurn,
+      rewordTurn: async () => ({ ...base, rephrased: true, reply: 'מעולה, רשמתי את הבקשה מ־3 בדצמבר עד 7 בדצמבר עם איסוף והחזרה בהרצליה. בן כמה הנהג? מספיקה קבוצת הגיל 21–23 או 24 ומעלה.' }) };
+    const turn = await getRebuiltBotReply('fictional', 'נניח שמ־3 בדצמבר, נאסוף בהרצליה ונחזיר גם שם אחרי ארבעה ימים.', store);
+    expect(turn.state.booking.pickupDate).toBe('2026-12-03');
+    expect(turn.state.booking.returnDate).toBe('2026-12-07');
+    expect(turn.state.booking.pickupLocation).toBe('הרצליה');
+    expect(turn.state.booking.returnLocation).toBe('הרצליה');
+    expect(turn.reply).not.toContain('האם זה יום האיסוף');
+    expect(turn.reply).toMatch(/גיל|בן כמה/);
+    expect(turn.notes).toContain('reworded');
+  });
+  it('retains a couple as two passengers in an economical rental enquiry', async () => {
+    const chat = memory(() => ({ ...base, route: 'explore', direction: 'compact', reply: 'רכב קטן יכול להתאים לזוג. באיזה יום בתחילת דצמבר תרצו לאסוף?', fields: { passengers: { value: '2', evidence: 'לזוג' } } }));
+    const turn = await chat.send('מחפש רכב הכי פשוט וחסכוני לזוג לארבעה ימים בתחילת דצמבר. מה כדאי לקחת?');
+    expect(turn.state.booking.passengers).toBe(2);
+    expect(turn.state.booking.datePreference).toContain('בתחילת דצמבר');
+  });
+  it('counts five adults and a child as six passengers', async () => {
+    const chat = memory(() => ({ ...base, route: 'book', direction: 'seven_seat', reply: 'I can help with a seven-seat car for six passengers. How old is the driver?', fields: { passengers: { value: '6', evidence: 'five adults and a child' } } }));
+    const turn = await chat.send('We are five adults and a child, looking for a seven-seat minivan Dec 10 to 16, pickup and return at Ben Gurion Airport. Can you help us with that?');
+    expect(turn.state.booking.passengers).toBe(6);
+    const hebrew = memory(() => ({ ...base, route: 'book', reply: 'אפשר לבדוק רכב שבעה מקומות. בן כמה הנהג?' }));
+    expect((await hebrew.send('אנחנו חמישה מבוגרים וילד, רוצים רכב שבעה מקומות')).state.booking.passengers).toBe(6);
+  });
+  it('retains an exact driver age and rejects a rewording that changes 37 to 24', async () => {
+    let state: RebuildState | null = {
+      version: 2, phase: 'booking', step: 'rental_age', locale: 'en',
+      booking: { pickupDate: '2026-12-10', returnDate: '2026-12-16', pickupLocation: 'Ben Gurion Airport', returnLocation: 'Ben Gurion Airport', vehicleNeed: 'seven-seat car' },
+      history: [{ from: 'bot', text: 'How old is the driver?' }],
+    };
+    const store: RebuildStore = {
+      isSimulation: true, loadState: async () => state,
+      saveState: async (_phone, next) => { state = structuredClone(next); },
+      activeBooking: async () => null, createRentalRequest: async () => 'SIM',
+      readTurn: async () => null,
+      rewordTurn: async () => ({ ...base, reply: 'Got it, 24. What name should I put on the request?', rephrased: true }),
+    };
+    const turn = await getRebuiltBotReply('fictional', '37', store);
+    expect(turn.state.booking).toMatchObject({ driverAge: 37, driverAgeRange: '24-plus' });
+    expect(turn.reply).toContain('37');
+    expect(turn.reply).not.toMatch(/Got it, 24/);
+  });
+  it('does not save an age introduction as the customer name', async () => {
+    let state: RebuildState | null = {
+      version: 2, phase: 'booking', step: 'rental_age', locale: 'en',
+      booking: { passengers: 6, pickupDate: '2026-12-10', returnDate: '2026-12-16', pickupLocation: 'Ben Gurion Airport', returnLocation: 'Ben Gurion Airport', vehicleNeed: 'seven-seat car' },
+      history: [{ from: 'bot', text: 'How old is the driver? The driver age group is enough: 21–23 or 24 and over.' }],
+    };
+    const store: RebuildStore = { isSimulation: true, loadState: async () => state,
+      saveState: async (_phone, next) => { state = structuredClone(next); }, activeBooking: async () => null,
+      createRentalRequest: async () => 'SIM', readTurn: async () => null };
+    const turn = await getRebuiltBotReply('fictional', "I'm 37.", store);
+    expect(turn.state.booking).toMatchObject({ passengers: 6, driverAge: 37, driverAgeRange: '24-plus' });
+    expect(turn.state.booking.customerName).toBeUndefined();
+    expect(turn.state.step).toBe('rental_name');
+    expect(turn.reply).toMatch(/name/i);
+    expect(turn.reply).not.toMatch(/add anything/i);
+  });
+  it('keeps a child age in the request summary when a child seat is added', async () => {
+    let state: RebuildState | null = {
+      version: 2, phase: 'booking', step: 'rental_extras', locale: 'en', rentalExtrasAsked: true,
+      booking: { passengers: 6, pickupDate: '2026-12-10', returnDate: '2026-12-16', pickupLocation: 'Ben Gurion Airport', returnLocation: 'Ben Gurion Airport', vehicleNeed: 'seven-seat car', driverAgeRange: '24-plus', driverAge: 37, customerName: 'Alex Demo' },
+      history: [{ from: 'bot', text: 'Would you like to add anything, for example a child seat?' }],
+    };
+    const store: RebuildStore = { isSimulation: true, loadState: async () => state,
+      saveState: async (_phone, next) => { state = structuredClone(next); }, activeBooking: async () => null,
+      createRentalRequest: async () => 'SIM', readTurn: async () => null };
+    const turn = await getRebuiltBotReply('fictional', 'Please add one child seat. The child is five.', store);
+    expect(turn.state.booking.childAgeYears).toBe(5);
+    expect(turn.reply).toContain('Child age: 5');
+    expect(turn.reply).toContain('1 child seat');
+    expect(turn.escalate).toBe(true);
+  });
+  it('asks the driver age once when Gemini already uses an age request sentence', async () => {
+    let state: RebuildState | null = { version: 2, phase: 'explore', step: 'menu', locale: 'en',
+      booking: { passengers: 6, pickupDate: '2026-12-10', returnDate: '2026-12-16', pickupLocation: 'Ben Gurion Airport', returnLocation: 'Ben Gurion Airport', vehicleNeed: 'seven-seat car' }, history: [] };
+    const store: RebuildStore = { isSimulation: true, loadState: async () => state,
+      saveState: async (_phone, next) => { state = structuredClone(next); }, activeBooking: async () => null,
+      createRentalRequest: async () => 'SIM', readTurn: async () => ({ ...base, route: 'book', direction: 'seven_seat', groundedContext: true,
+        reply: "We can help with a seven-seat vehicle. To complete your request, please let us know the driver's age." }) };
+    const turn = await getRebuiltBotReply('fictional', 'Please start the rental request for this seven-seat car.', store);
+    expect((turn.reply.match(/age/gi) ?? []).length).toBe(1);
+    expect(turn.reply).toMatch(/How old is the driver/);
+  });
   it('does not sell the retired Highway 6 package and hands off the complete rental enquiry', async () => {
     let state: RebuildState | null = {
       version: 2, phase: 'booking', step: 'rental_extras', locale: 'en', rentalExtrasAsked: true,
@@ -888,6 +981,14 @@ describe('replacement SmartCar conversation core', () => {
     expect(vehicle.reply).toContain('נציג SmartCar יחזור');
     const handoff = await chat.send('כן');
     expect(handoff.escalate).toBe(true);
+  });
+
+  it('keeps a lease-end question out of rental return details', async () => {
+    const chat = memory(() => ({ ...base, route: 'leasing', reply: 'זה תלוי בהצעה ובחוזה; נציג יבדוק את האפשרות עבורכם.' }));
+    await chat.send('אני שוקל ליסינג פרטי ל-36 חודשים');
+    const turn = await chat.send('בסוף התקופה אפשר להחזיר בלי לקנות אותו?');
+    expect(turn.state.interest).toBe('leasing');
+    expect(turn.state.booking.returnLocation).toBeUndefined();
   });
 
   it('routes a natural return postponement to staff immediately', async () => {

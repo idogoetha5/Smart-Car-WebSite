@@ -11,7 +11,6 @@ const steps = [...document.querySelectorAll('[data-step]')];
 const canvas = document.querySelector('#signature');
 const ink = canvas.getContext('2d');
 const error = document.querySelector('#error');
-const typedMode = document.querySelector('#typed-mode');
 const signedDocument = document.querySelector('#signed-document');
 const languageButton = document.querySelector('#language');
 const translatedNodes = [...document.querySelectorAll('[data-en], [data-en-aria], [data-en-title], [data-he], [data-he-aria], [data-he-title]')].map((node) => ({
@@ -123,8 +122,6 @@ function showStep(nextStep) {
   result.hidden = step !== 2;
   detailInputs.forEach((input) => { input.disabled = step !== 0; });
   fields.confirmed.disabled = step !== 1;
-  fields.typedSignature.disabled = step !== 1 || !typedMode.checked;
-  fields.typedSignature.required = step === 1 && typedMode.checked;
   steps.forEach((item, index) => {
     if (index === step) item.setAttribute('aria-current', 'step');
     else item.removeAttribute('aria-current');
@@ -179,27 +176,17 @@ if (ink) {
       if (event.pointerId === activePointer) activePointer = null;
     });
   }
-} else {
-  typedMode.checked = true;
 }
 
 function clearSignature() {
   ink?.clearRect(0, 0, canvas.width, canvas.height);
   hasInk = false;
-  fields.typedSignature.value = '';
   fields.confirmed.checked = false;
   error.hidden = true;
   signedDocument.replaceChildren();
 }
 
-function updateSignatureMode() {
-  document.querySelector('#draw-signature').hidden = typedMode.checked;
-  document.querySelector('#type-signature').hidden = !typedMode.checked;
-  fields.typedSignature.disabled = !typedMode.checked;
-  fields.typedSignature.required = typedMode.checked;
-}
-
-function createDocument(typedName) {
+function createDocument() {
   const logo = document.querySelector('.identity img').cloneNode(true);
   const title = document.createElement('h1');
   title.textContent = preview
@@ -211,16 +198,10 @@ function createDocument(typedName) {
   translatedNodes.filter(({ node }) => sourceTerms.contains(node)).forEach(({ he, en }, index) => {
     translatedTerms[index].textContent = tr(he, en);
   });
-  if (typedMode.checked) {
-    const name = document.createElement('bdi');
-    name.textContent = typedName;
-    populateTerms(terms, name);
-  } else {
-    const picture = document.createElement('img');
-    picture.src = canvas.toDataURL('image/png');
-    picture.alt = tr('חתימת החותם', 'Signer’s signature');
-    populateTerms(terms, picture);
-  }
+  const picture = document.createElement('img');
+  picture.src = canvas.toDataURL('image/png');
+  picture.alt = tr('חתימת החותם', 'Signer’s signature');
+  populateTerms(terms, picture);
   signedDocument.dir = document.documentElement.dir;
   signedDocument.lang = document.documentElement.lang;
   signedDocument.replaceChildren(logo, title, terms);
@@ -282,13 +263,8 @@ form.addEventListener('submit', async (event) => {
     void loadVerification();
     return;
   }
-  const typedName = fields.typedSignature.value.trim();
-  const signed = typedMode.checked ? typedName === fields.name.value : hasInk;
-  if (!signed) {
-    error.textContent = typedMode.checked
-      ? tr('יש להקליד את השם המלא בדיוק כפי שנכתב בפרטי החותם.', 'Type your full name exactly as it appears in the signer details.')
-      : tr('יש להוסיף חתימה במשטח החתימה או לבחור בחתימה בהקלדה.', 'Draw your signature or choose to sign by typing your name.');
-    error.hidden = false;
+  if (!hasInk) {
+    showError('יש לצייר חתימה בתוך המסגרת.', 'Draw your signature inside the box.');
     return;
   }
   if (submitting) return;
@@ -312,7 +288,7 @@ form.addEventListener('submit', async (event) => {
         body: JSON.stringify({
           id: submissionId, locale: tr('he', 'en'), confirmed: fields.confirmed.checked, token: verificationToken,
           fields: Object.fromEntries(detailInputs.map((input) => [input.name, input.value])),
-          signature: typedMode.checked ? { type: 'typed', name: typedName } : { type: 'drawn', png: canvas.toDataURL('image/png') },
+          signature: { type: 'drawn', png: canvas.toDataURL('image/png') },
         }),
       });
       const receipt = await response.json();
@@ -337,7 +313,7 @@ form.addEventListener('submit', async (event) => {
       document.querySelector('#edit').disabled = false;
     }
   }
-  createDocument(typedName);
+  createDocument();
   fields.cardNumber.value = '';
   showDelivery();
   showStep(2);
@@ -356,7 +332,6 @@ form.addEventListener('input', (event) => {
     fields.cardExpiry.setCustomValidity('');
   }
 });
-typedMode.addEventListener('change', updateSignatureMode);
 document.querySelector('#clear').addEventListener('click', clearSignature);
 for (const id of ['edit', 'correct']) {
   document.querySelector('#' + id).addEventListener('click', () => {
@@ -397,7 +372,6 @@ window.addEventListener('pageshow', (event) => {
   showStep(0);
   document.activeElement?.blur();
 });
-updateSignatureMode();
 document.querySelector('.preview-note').hidden = !preview;
 document.querySelector('#continue').disabled = false;
 languageButton.disabled = false;
