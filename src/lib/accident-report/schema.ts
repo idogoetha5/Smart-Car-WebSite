@@ -127,6 +127,13 @@ export function isValidPassport(raw: string): boolean {
   return /^[A-Z0-9]{5,20}$/.test(normalizePassport(raw));
 }
 
+/** Keep an explicit passport choice from an older draft, including numeric passports. */
+export function reportDocumentType(raw: string, previousType?: IdType): IdType {
+  const number = normalizePassport(raw);
+  if (previousType !== 'passport' && /^\d+$/.test(number) && isValidIsraeliId(number)) return 'il';
+  return 'passport';
+}
+
 /** Israeli ID (check digit) or, for tourists, a passport number. */
 export function isValidIdOf(type: IdType | undefined, raw: string): boolean {
   return type === 'passport' ? isValidPassport(raw) : isValidIsraeliId(raw);

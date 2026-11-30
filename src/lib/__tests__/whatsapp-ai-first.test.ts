@@ -63,7 +63,7 @@ describe('grounded AI voice with application-owned rental actions', () => {
     expect(removed.reply).toContain(scenario.acknowledged);
     expect(removed.reply).not.toContain(scenario.stale);
     expect(removed.reply).not.toMatch(/Requested child seats:|בקשת כיסאות בטיחות:/);
-    expect(removed.state.booking).toEqual({ ...initial.booking, childSeats: 0 });
+    expect(removed.state.booking).toEqual({ ...initial.booking, childSeats: 0, childAgeYears: 3 });
     expect(removed.state.step).toBe('rental_confirm');
     expect(removed.state.completedRequestId).toBeUndefined();
     expect(removed.source).toBe('local');

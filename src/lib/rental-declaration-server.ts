@@ -15,7 +15,6 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({
 }[char] ?? char));
 
 export async function normalizeDeclarationSignature(signature: DeclarationSubmission['signature']) {
-  if (signature.type === 'typed') return signature;
   const source = Buffer.from(signature.png.split(',')[1], 'base64');
   const image = sharp(source, { limitInputPixels: 200_000 });
   const metadata = await image.metadata();
@@ -37,9 +36,7 @@ export async function declarationDocumentHtml(value: DeclarationSubmission): Pro
   const template = await readFile(join(process.cwd(), 'public', 'forms', en ? 'declaration-en.html' : 'declaration.html'), 'utf8');
   const terms = template.match(/<article class="terms">([\s\S]*?)<\/article>/)?.[1];
   if (!terms) throw new Error('Missing declaration text');
-  const signature = value.signature.type === 'drawn'
-    ? '<img class="signature" alt="" src="' + value.signature.png + '">'
-    : '<bdi>' + escapeHtml(value.signature.name) + '</bdi>';
+  const signature = '<img class="signature" alt="" src="' + value.signature.png + '">';
   const populatedTerms = terms.replace(/<span data-(?:en|he)="[^"]*">([^<]*)<\/span>/g, (_match, copy: string) => {
     const sentence = value.fields.end ? copy : copy
       .replace(' ומסתיימת ביום {end}', '')

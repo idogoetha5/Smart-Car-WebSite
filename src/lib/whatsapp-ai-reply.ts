@@ -81,6 +81,9 @@ export function validateConversationalReply(args: ConversationalReplyInput): str
   const reply = args.reply?.trim();
   if (!reply) return reject('empty');
   for (const sentence of reply.split(/[.!?؟\n]/u)) {
+    if (known.commercialInterest === 'leasing'
+      && /(?<![\p{L}])(?:אפשר|ניתן|תוכלו|יכול(?:ים)?|can|may)[^.!?؟\n]{0,85}(?:להחזיר|return)[^.!?؟\n]{0,60}(?:בלי|ללא|without|no obligation)[^.!?؟\n]{0,35}(?:לקנות|לרכוש|קנייה|רכישה|buy(?:ing)?|purchas(?:e|ing))/iu.test(sentence)
+      && !/(?:אם|בתנאי ש|בכפוף ל|if|subject to|only when)[^.!?؟\n]{0,85}(?:ההצע|החוזה|תנאי|הסכם|offer|contract|terms)/iu.test(sentence)) return reject('leasing_end_assurance');
     if (/(?:\b(?:leasing|a lease|lease)\b|ליסינג)[^.!?؟\n]{0,105}(?:\b(?:more|very|highly|greater)\s+flexib|\bflexib(?:le|ility)\b|\b(?:easier|better|cheaper|simpler)\b|גמיש|קל יותר|זול יותר)|\bbuying\s+builds?\s+(?:ownership\s+)?equity\b/iu.test(sentence)
       && !/\b(?:whether|if|depends?|check|compare|may|might|could)\b|(?:האם|אם|תלוי|לבדוק|להשוות|עשוי|יכול)/iu.test(sentence)) return reject('leasing_comparison_assurance');
     if (/(?:\b(?:suv|car|vehicle|model)\b|רכב|דגם)[^.!?؟\n]{0,75}(?:great|perfect|ideal|excellent|מתאים|מושלם)[^.!?؟\n]{0,55}(?:\b(?:term|lease|leasing|months?)\b|ליסינג|חודשי?ם)|(?:\b(?:term|lease|leasing|months?)\b|ליסינג|חודשי?ם)[^.!?؟\n]{0,55}(?:great|perfect|ideal|excellent|מתאים|מושלם)[^.!?؟\n]{0,55}(?:\b(?:suv|car|vehicle|model)\b|רכב|דגם)/iu.test(sentence)
@@ -262,11 +265,14 @@ export function validateConversationalReply(args: ConversationalReplyInput): str
   if (/אין אפשרות.{0,45}(?:להחזיר מוקדם|לצאת מוקדם).{0,25}בלי (?:תשלום|עלות|קנס)|(?:cannot|can't|may not).{0,45}(?:return|end|exit).{0,35}early.{0,30}without (?:a )?(?:payment|fee|penalty)/iu.test(reply)) return reject('unsupported_early_exit_charge');
   // Wording may not claim a route or dates were recorded when application
   // state did not record them (observed: "Pickup and return … are set").
-  const claimsRecorded = /\b(?:are|is) (?:now )?(?:set|saved|noted|recorded|booked|selected)\b|\b(?:I(?:'ve| have)?|we(?:'ve| have)?) (?:noted|saved|recorded|set|selected|chose|picked)\b|רשמתי|רשמנו|בחרנו|בחרתי|נרשמ(?:ו|ה)?|נשמר(?:ו|ה)?|קבענו|עדכנתי/iu;
+  const claimsRecorded = /\b(?:are|is) (?:now )?(?:set|saved|noted|recorded|booked|selected)\b|\b(?:I(?:'ve| have)?|we(?:'ve| have)?) (?:noted|saved|recorded|set|selected|chose|picked)\b|רשמתי|רשמנו|בחרנו|בחרתי|נרשמ(?:ו|ה)?|נרשם|נשמר(?:ו|ה)?|קבענו|עדכנתי/iu;
   const mentionsRoute = /pick.?up|return|drop.?off|איסוף|לאסוף|החזרה|להחזיר/iu;
   const mentionsDates = /\bdates?\b|תאריכ/iu;
+  const specificDate = /(?:\d{1,2}\s*(?:ב[־-]?)?(?:ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}|\d{1,2}[./]\d{1,2})/iu;
   for (const sentence of reply.split(/(?<=[.!?؟])\s+/u)) {
     if (!claimsRecorded.test(sentence) || /\bnot\b|לא |טרם|עדיין לא/iu.test(sentence)) continue;
+    if (!knownValue('pickupDate') && /(?:איסוף|לאסוף|pick.?up|collect)[^.!?؟\n]{0,80}/iu.test(sentence) && specificDate.test(sentence)) return reject('unsaved_claim');
+    if (!knownValue('returnDate') && /(?:החזרה|להחזיר|return|drop.?off)[^.!?؟\n]{0,80}/iu.test(sentence) && specificDate.test(sentence)) return reject('unsaved_claim');
     if (mentionsRoute.test(sentence) && !mentionsDates.test(sentence) && !knownValue('pickupLocation') && !knownValue('returnLocation')) return reject('unsaved_claim');
     if (/החזרה|להחזיר|\breturn\b|drop.?off/iu.test(sentence) && !knownValue('returnLocation') && !knownValue('returnDate')) return reject('unsaved_claim');
     if (/קבוצ|רכב משפחתי|משפחתית|קומפקט|SUV|רכב פנאי|vehicle|car group|family car|compact/iu.test(sentence) && /בחרנו|בחרתי|chose|selected|picked|רשמנו|רשמתי|noted|saved/iu.test(sentence) && !knownValue('vehicleNeed')) return reject('unsaved_claim');

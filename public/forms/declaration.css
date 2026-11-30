@@ -94,7 +94,7 @@ input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--teal); fle
 .signature-box { border: 1px solid var(--line); border-radius: 13px; min-inline-size: 0; margin: 0; padding: .9rem; }
 .signature-box legend { padding: 0 .35rem; font-weight: bold; }
 .signature-box p { margin: .35rem 0 .6rem; color: var(--muted); }
-.signature-mode, .confirm { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
+.confirm { display: flex; align-items: center; gap: .65rem; min-height: 44px; }
 canvas { display: block; width: 100%; height: auto; border: 1px dashed #73958a; border-radius: 8px; background: #fbfdfb; touch-action: none; cursor: crosshair; }
 .confirm { margin-top: .95rem; }
 .error { color: #922b19; font-weight: bold; }
