@@ -92,7 +92,7 @@ const EMPTY: FormState = {
   licenseNumber: '', expD: '', expM: '', expY: '', licensePhoto: null,
   dateChoice: '', dateOther: '', time: '', location: '', roadType: '', description: '',
   injured: null, police: null, policeStation: '', policeReport: '',
-  otherInvolved: null, otherPlate: '', otherModel: '', insurer: '', insurerOther: '', policy: '', agent: '',
+  otherInvolved: true, otherPlate: '', otherModel: '', insurer: '', insurerOther: '', policy: '', agent: '',
   ownerName: '', ownerId: '', ownerIdType: 'il', ownerPhone: '', ownerAddress: '', docsPhoto: null,
   photos: [], zones: [], damageOurs: '', damageTheirs: '', signature: '', declaration: false,
 };
@@ -177,17 +177,13 @@ function validate(step: number, f: FormState, t: (typeof T)['he']): Errors {
         need('policeReport', t.errReport);
       }
       break;
-    case 6:
-      if (f.otherInvolved === null) e.otherInvolved = t.errOther;
-      break;
     case 7:
+      if (!f.otherInvolved) break;
       if (!isValidPlate(f.otherPlate)) e.otherPlate = f.otherPlate ? t.errPlateInvalid : t.errOtherPlate;
       need('otherModel', t.errOtherModel);
       if (!f.insurer) e.insurer = t.errInsurer;
       if (f.insurer === 'other') need('insurerOther', t.errInsurerOther);
       need('policy', t.errPolicy);
-      break;
-    case 8:
       need('ownerName', t.errOwnerName);
       if (!isValidPassport(f.ownerId)) e.ownerId = f.ownerId ? t.errIdInvalid : t.errOwnerId;
       if (f.ownerPhone.trim() && !isValidPhone(f.ownerPhone)) e.ownerPhone = t.errPhoneInvalid;
@@ -416,9 +412,11 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
 
       if (draft) {
         setDraftId(draft.draftId);
-        setF({ ...EMPTY, ...draft.form });
+        setF({ ...EMPTY, ...draft.form, otherInvolved: draft.form.otherInvolved !== false });
         setLocked(draft.locked ?? {});
-        setStep(Math.min(draft.step, CHECK));
+        const restoredStep = Math.min(draft.step, CHECK);
+        const hasUnresolvedThirdParty = restoredStep > 7 && typeof draft.form.otherInvolved !== 'boolean';
+        setStep(restoredStep === 6 || restoredStep === 8 || hasUnresolvedThirdParty ? 7 : restoredStep);
         if (draft.form.model) setModelLookup(draft.locked?.model ? 'found' : 'missing');
       } else {
         setDraftId(newId());
@@ -452,11 +450,11 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
 
   /* ---- navigation ---- */
   const nextStep = (s: number) => {
-    if (s === 6 && f.otherInvolved === false) return 9;
+    if (s === 5 || s === 7) return s + 2;
     return s + 1;
   };
   const prevStep = (s: number) => {
-    if (s === 9 && f.otherInvolved === false) return 6;
+    if (s === 7 || s === 9) return s - 2;
     return s - 1;
   };
 
@@ -477,9 +475,7 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
       return;
     }
     if (returnToCheck) {
-      // After answering "yes" to another vehicle, its questions still need answers.
-      if (step === 6 && f.otherInvolved && validate(7, f, t).otherPlate) return goTo(7);
-      if (step === 7 && f.otherInvolved && validate(8, f, t).ownerName) return goTo(8);
+      if (step === 7 && Object.keys(validate(10, f, t)).length) return goTo(10);
       setReturnToCheck(false);
       return goTo(CHECK);
     }
@@ -726,7 +722,8 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
     ) : null;
 
   const Top = ({ title, hint, showProgress = true }: { title: string; hint?: string; showProgress?: boolean }) => {
-    const n = Math.min(step, QUESTIONS);
+    const total = QUESTIONS - 2;
+    const n = Math.min(step - (step > 7 ? 2 : step > 5 ? 1 : 0), total);
     return (
       <div className="border-b border-[#E1E8E8] bg-white px-5 pb-4 pt-3.5">
         <div className="flex h-11 items-center justify-between">
@@ -739,9 +736,9 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
         </div>
         {showProgress && (
           <>
-            <div className="mt-2.5 text-[13px] font-medium text-[#4A6264]">{t.questionOf(n, QUESTIONS)}</div>
+            <div className="mt-2.5 text-[13px] font-medium text-[#4A6264]">{t.questionOf(n, total)}</div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E1E8E8]" aria-hidden>
-              <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${(n / QUESTIONS) * 100}%` }} />
+              <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${(n / total) * 100}%` }} />
             </div>
           </>
         )}
@@ -859,7 +856,7 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
           </Card>
           <Card className="gap-3">
             <h2 className="text-[17px] font-bold">{t.haveReady}</h2>
-            {[t.readyLicense, t.readyOther, t.readyPhotos].map((x) => (
+            {[t.readyLicense, ...(f.otherInvolved === false ? [] : [t.readyOther]), t.readyPhotos].map((x) => (
               <div key={x} className="flex items-center gap-3 text-[16px]">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-50"><Check className="h-5 w-5 text-brand-600" aria-hidden /></span>
                 {x}
@@ -920,7 +917,7 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
             [t.injuredShort, f.injured ? t.yes : t.no],
             [t.policeShort, f.police ? `${t.yes} · ${f.policeStation} · ${f.policeReport}` : t.no],
           ])}
-          {rows(t.secOther, 6, o
+          {rows(t.secOther, 7, o
             ? [
                 [t.vehicleShort, `${formatPlate(f.otherPlate)} · ${f.otherModel}`],
                 [t.insuranceShort, `${insurerName({ insurer: f.insurer, insurerOther: f.insurerOther }, L)} · ${f.policy}`],
@@ -965,9 +962,7 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
     3: [t.q3Title],
     4: [t.q4Title],
     5: [t.q5Title],
-    6: [t.q6Title],
     7: [t.q7Title],
-    8: [t.q8Title, t.q8Hint],
     9: [t.q9Title, t.q9Hint],
     10: [t.q10Title],
   };
@@ -1149,54 +1144,54 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
         </>
       );
       break;
-    case 6:
-      body = (
-        <Card className="gap-2.5">
-          <div id="otherInvolved" role="radiogroup" aria-label={t.q6Title} className="flex flex-col gap-2.5">
-            <ErrorText id="otherInvolved" msg={showErr('otherInvolved')} />
-            <RadioRow label={t.yes} selected={f.otherInvolved === true} onClick={() => set('otherInvolved', true)} />
-            <RadioRow label={t.noOnlyOurs} hint={t.skipHint} selected={f.otherInvolved === false} onClick={() => set('otherInvolved', false)} />
-          </div>
-        </Card>
-      );
-      break;
     case 7:
       body = (
         <>
+          {f.otherInvolved && (
+            <>
+              <Card>
+                {text('otherPlate', t.otherPlateLabel, { hint: t.otherPlateHint, ltr: true, mode: 'numeric' })}
+                {text('otherModel', t.otherModelLabel, { hint: t.otherModelHint })}
+              </Card>
+              <Card className="gap-2.5">
+                <fieldset id="insurer" className="flex flex-col gap-2.5">
+                  <legend className="mb-1 text-[17px] font-semibold">{t.insurerLabel}</legend>
+                  <ErrorText id="insurer" msg={showErr('insurer')} />
+                  {INSURERS.map((i) => (
+                    <RadioRow key={i} label={INSURER_LABELS[i][L]} selected={f.insurer === i} onClick={() => set('insurer', i)} />
+                  ))}
+                </fieldset>
+                {f.insurer === 'other' && <div className="border-s-4 border-[#C9D6D6] ps-4">{text('insurerOther', t.insurerOtherLabel)}</div>}
+              </Card>
+              <Card>
+                {text('policy', t.policyLabel, { hint: t.policyHint, ltr: true })}
+                {text('agent', t.agentLabel, { optional: true })}
+              </Card>
+              <Card>
+                <div>
+                  <h2 className="text-[17px] font-bold">{t.q8Title}</h2>
+                  <p className="text-[15px] text-[#4A6264]">{t.q8Hint}</p>
+                </div>
+                {text('ownerName', t.ownerNameLabel)}
+                {text('ownerId', t.idLabel, { ltr: true, mode: 'text' })}
+                {text('ownerPhone', t.phoneLabel, { hint: t.phoneHint, optional: true, ltr: true, mode: 'tel', type: 'tel' })}
+                {text('ownerAddress', t.addressLabel, { hint: t.ownerAddressHint })}
+              </Card>
+              <Card>
+                <h2 className="text-[17px] font-bold">{t.docsTitle} <span className="text-[14px] font-normal text-[#5B7072]">({t.optional})</span></h2>
+                <p className="text-[15px] text-[#4A6264]">{t.docsHint}</p>
+                {PhotoPicker({ title: t.docsPicker, target: 'docsPhoto' })}
+              </Card>
+            </>
+          )}
           <Card>
-            {text('otherPlate', t.otherPlateLabel, { hint: t.otherPlateHint, ltr: true, mode: 'numeric' })}
-            {text('otherModel', t.otherModelLabel, { hint: t.otherModelHint })}
-          </Card>
-          <Card className="gap-2.5">
-            <fieldset id="insurer" className="flex flex-col gap-2.5">
-              <legend className="mb-1 text-[17px] font-semibold">{t.insurerLabel}</legend>
-              <ErrorText id="insurer" msg={showErr('insurer')} />
-              {INSURERS.map((i) => (
-                <RadioRow key={i} label={INSURER_LABELS[i][L]} selected={f.insurer === i} onClick={() => set('insurer', i)} />
-              ))}
-            </fieldset>
-            {f.insurer === 'other' && <div className="border-s-4 border-[#C9D6D6] ps-4">{text('insurerOther', t.insurerOtherLabel)}</div>}
-          </Card>
-          <Card>
-            {text('policy', t.policyLabel, { hint: t.policyHint, ltr: true })}
-            {text('agent', t.agentLabel, { optional: true })}
-          </Card>
-        </>
-      );
-      break;
-    case 8:
-      body = (
-        <>
-          <Card>
-            {text('ownerName', t.ownerNameLabel)}
-            {text('ownerId', t.idLabel, { ltr: true, mode: 'text' })}
-            {text('ownerPhone', t.phoneLabel, { hint: t.phoneHint, optional: true, ltr: true, mode: 'tel', type: 'tel' })}
-            {text('ownerAddress', t.addressLabel, { hint: t.ownerAddressHint })}
-          </Card>
-          <Card>
-            <h2 className="text-[17px] font-bold">{t.docsTitle} <span className="text-[14px] font-normal text-[#5B7072]">({t.optional})</span></h2>
-            <p className="text-[15px] text-[#4A6264]">{t.docsHint}</p>
-            {PhotoPicker({ title: t.docsPicker, target: 'docsPhoto' })}
+            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[16px] font-semibold">
+              <input id="no-third-party" type="checkbox" checked={!f.otherInvolved}
+                onChange={(event) => set('otherInvolved', !event.target.checked)}
+                className="size-6 shrink-0 accent-brand-600" />
+              {t.noOnlyOurs}
+            </label>
+            {f.otherInvolved === false && <p className="text-sm text-[#4A6264]">{t.skipHint}</p>}
           </Card>
         </>
       );
@@ -1271,7 +1266,7 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
   const [title, hint] = titles[step] ?? [''];
   return shell(
     <>
-      {Top({ title, hint })}
+      {Top({ title, hint, showProgress: !returnToCheck })}
       <div className="flex flex-col gap-[18px] p-5">
         {ErrorSummary()}
         {body}

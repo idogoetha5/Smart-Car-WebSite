@@ -14,6 +14,8 @@ export interface VerificationRow {
   status: 'SENT' | 'COMPLETED' | 'CANCELLED';
   customer_name: string | null;
   customer_phone: string;
+  customer_email: string | null;
+  customer_address: string | null;
   booking_ref: string | null;
   locale: string;
   expires_at: string;

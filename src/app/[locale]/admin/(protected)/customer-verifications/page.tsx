@@ -29,6 +29,8 @@ interface ListRow {
 }
 
 interface Detail extends ListRow {
+  customer_email?: string | null;
+  customer_address?: string | null;
   card_holder_name: string | null;
   card_holder_id_type: string | null;
   consent_at: string | null;
@@ -251,6 +253,8 @@ export default function CustomerVerificationsAdminPage() {
 
             <section className="grid grid-cols-2 gap-3 border-t border-gray-100 pt-4">
               <KV k="טלפון" v={shown.customer_phone} ltr />
+              {shown.customer_email && <KV k="אימייל" v={shown.customer_email} ltr />}
+              {shown.customer_address && <KV k="כתובת" v={shown.customer_address} />}
               <KV k="הזמנה" v={shown.booking_ref} />
               <KV k="נשלח" v={heDateTime(shown.created_at)} />
               <KV k={shown.completed_at ? 'התקבל' : 'בתוקף עד'} v={heDateTime(shown.completed_at ?? shown.expires_at)} />

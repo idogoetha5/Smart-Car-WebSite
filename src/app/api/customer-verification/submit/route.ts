@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { checkRateLimit } from '@/lib/ratelimit';
 import { isValidIdOf, normalizePassport } from '@/lib/accident-report/schema';
+import { verificationContactSchema } from '@/lib/customer-verification/contact';
 import { CONSENT_VERSION, cardBrand, digitsOnly, expiryValid, luhnValid } from '@/lib/customer-verification/card';
 import { encryptCard, encryptionConfigured } from '@/lib/customer-verification/crypto';
 import { checkCardWithProvider, cvvCollectionEnabled } from '@/lib/customer-verification/provider';
@@ -30,6 +31,15 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => null);
   const row = await openVerificationByToken(s(body?.t, 100));
   if (!row) return NextResponse.json({ error: 'invalid_link' }, { status: 410 });
+
+  const lang = body?.lang === 'en' || body?.lang === 'he' ? body.lang : row.locale;
+  const contact = verificationContactSchema.safeParse({ lang, email: body?.email, address: body?.address });
+  if (!contact.success) {
+    return NextResponse.json(
+      { error: 'invalid', fields: contact.error.issues.map((issue) => issue.path[0]) },
+      { status: 400 },
+    );
+  }
 
   const front = s(body?.licenseFront, 200);
   const back = s(body?.licenseBack, 200);
@@ -75,6 +85,8 @@ export async function POST(request: Request) {
     .update({
       status: 'COMPLETED',
       completed_at: new Date().toISOString(),
+      customer_email: contact.data.email,
+      customer_address: contact.data.lang === 'en' ? contact.data.address : null,
       license_front_path: front,
       license_back_path: back,
       card_ciphertext: ciphertext,
