@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase/client';
 import { OFFICE_PHONE } from '@/lib/constants';
 import TurnstileWidget from '@/components/ui/Turnstile';
 import { isValidIdOf, isValidPhone } from '@/lib/accident-report/schema';
+import { verificationContactSchema } from '@/lib/customer-verification/contact';
 import { cardBrand, BRAND_LABEL, digitsOnly, expiryValid, formatCardNumber, luhnValid } from '@/lib/customer-verification/card';
 
 type Lang = 'he' | 'en';
@@ -53,6 +54,11 @@ const T = {
     back_: 'חזרה',
     cardTitle: 'פרטי כרטיס האשראי',
     cardHint: 'לחיובים שמגיעים אחרי ההשכרה, כמו כביש 6 ודוחות.',
+    contactTitle: 'פרטי קשר',
+    email: 'כתובת אימייל',
+    address: 'כתובת מגורים',
+    errEmail: 'הזינו כתובת אימייל תקינה',
+    errAddress: 'הזינו כתובת מגורים מלאה',
     cardNumber: 'מספר כרטיס',
     expiry: 'תוקף',
     cvv: 'CVV',
@@ -112,6 +118,11 @@ const T = {
     back_: 'Back',
     cardTitle: 'Credit card details',
     cardHint: 'For charges that arrive after the rental, such as Route 6 tolls and fines.',
+    contactTitle: 'Contact details',
+    email: 'Email address',
+    address: 'Home address',
+    errEmail: 'Enter a valid email address',
+    errAddress: 'Enter your full home address',
     cardNumber: 'Card number',
     expiry: 'Expiry',
     cvv: 'CVV',
@@ -194,6 +205,8 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
   const [step, setStep] = useState<Step>(token ? 'license' : 'details');
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
   const [bot, setBot] = useState('');
   const [starting, setStarting] = useState(false);
   const [front, setFront] = useState<Upload | null>(null);
@@ -302,8 +315,17 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
     return { m: d.slice(0, 2), y: d.slice(2, 4) };
   };
 
+  const contactErrors: Record<string, string> = { email: t.errEmail, address: t.errAddress };
+
   const validateCard = () => {
     const e: Record<string, string> = {};
+    const contact = verificationContactSchema.safeParse({ lang: L, email, address });
+    if (!contact.success) {
+      for (const issue of contact.error.issues) {
+        const field = String(issue.path[0]);
+        if (contactErrors[field]) e[field] = contactErrors[field];
+      }
+    }
     if (!luhnValid(card)) e.card = t.errCard;
     const { m, y } = expParts();
     if (!expiryValid(m, y)) e.exp = t.errExpiry;
@@ -311,7 +333,7 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
     if (!isValidIdOf(foreign ? 'passport' : 'il', holderId)) e.id = foreign ? t.errPassport : t.errId;
     if (!consent) e.consent = t.errConsent;
     setErrors(e);
-    const first = ['card', 'exp', 'cvv', 'id', 'consent'].find((k) => e[k]);
+    const first = ['email', 'address', 'card', 'exp', 'cvv', 'id', 'consent'].find((k) => e[k]);
     if (first) document.getElementById(`cv-${first}`)?.focus();
     return !first;
   };
@@ -327,6 +349,9 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           t: tk,
+          lang: L,
+          email,
+          ...(L === 'en' ? { address } : {}),
           licenseFront: front?.path,
           licenseBack: back?.path,
           cardNumber: digitsOnly(card),
@@ -343,10 +368,17 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
       if (!res.ok) {
         if (d.fields?.includes('license')) { setStep('license'); setErrors({ license: t.needBoth }); return; }
         if (d.fields?.includes('cardDeclined')) { setSubmitErr(t.errDeclined); return; }
+        const contactField = ['email', 'address'].find((key) => d.fields?.includes(key));
+        if (contactField) {
+          setErrors((prev) => ({ ...prev, [contactField]: contactErrors[contactField] }));
+          document.getElementById(`cv-${contactField}`)?.focus();
+          return;
+        }
         setSubmitErr(t.submitFailed);
         return;
       }
       setCard(''); setExp(''); setCvv(''); setHolderId('');
+      setEmail(''); setAddress('');
       setRefId(d.id ?? '');
       setState('done');
     } catch {
@@ -670,6 +702,27 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
     <>
       {topBar()}
       {heading(t.cardTitle, t.cardHint)}
+      <fieldset className="mx-5 mb-5 flex flex-col gap-4 rounded-2xl bg-white px-4 pb-4">
+        <legend className="px-1 text-base font-bold text-[#0D2B2B]">{t.contactTitle}</legend>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="cv-email" className={labelCls}>{t.email}</label>
+          <input id="cv-email" type="email" dir="ltr" autoComplete="email" maxLength={254} required
+            value={email} aria-invalid={!!errors.email} aria-describedby={errors.email ? 'cv-email-err' : undefined}
+            onFocus={keepInView} onChange={(e) => { setEmail(e.target.value); clear('email'); }}
+            className={field(errors.email)} />
+          <Err id="cv-email-err" msg={errors.email} />
+        </div>
+        {L === 'en' && (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="cv-address" className={labelCls}>{t.address}</label>
+            <input id="cv-address" autoComplete="street-address" maxLength={250} required
+              value={address} aria-invalid={!!errors.address} aria-describedby={errors.address ? 'cv-address-err' : undefined}
+              onFocus={keepInView} onChange={(e) => { setAddress(e.target.value); clear('address'); }}
+              className={field(errors.address)} />
+            <Err id="cv-address-err" msg={errors.address} />
+          </div>
+        )}
+      </fieldset>
       {cardPreview}
       <div className="flex flex-col gap-4 px-5 pb-4 pt-5">
         <div className="flex flex-col gap-1.5">
