@@ -49,31 +49,34 @@ afterEach(async () => {
 describe.each(['he', 'en'] as const)('third-party choice in %s', (locale) => {
   const labels = T[locale];
 
-  it('asks before the plate, blocks continuation until selected, and restores an unclassified draft', async () => {
-    draft(4, null);
-    await act(async () => root.render(createElement(AccidentReportForm, { locale })));
-    const question = host.querySelector('#otherInvolved')!;
-    const plate = host.querySelector('#plate')!;
-    expect(question.compareDocumentPosition(plate) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    await clickButton(labels.start);
-    expect(question.querySelector('#otherInvolved-err')?.textContent).toBe(labels.errOther);
 
-    const noThirdParty = question.querySelector<HTMLInputElement>('label:last-child input')!;
-    expect(noThirdParty.parentElement?.textContent).toContain(labels.noOnlyOurs);
-    await act(async () => noThirdParty.click());
-    await clickButton(labels.start);
-    expect(host.querySelector('h1')?.textContent).toBe(labels.q1Title);
-  });
-
-  it.each([true, false])('only asks for third-party vehicle details when involvement is %s', async (involved) => {
-    draft(5, involved);
+  it('shows the required third-party fields and the only opt-out below them', async () => {
+    draft(5, null);
     await act(async () => root.render(createElement(AccidentReportForm, { locale })));
     await clickButton(labels.continue);
-    expect(host.querySelector('h1')?.textContent).toBe(involved ? labels.q7Title : labels.q9Title);
-    expect(!!host.querySelector('#otherPlate')).toBe(involved);
-    if (involved) {
-      await clickButton(labels.continue);
-      expect(host.querySelector('#otherPlate-err')).not.toBeNull();
-    }
+    expect(host.querySelector('h1')?.textContent).toBe(labels.q7Title);
+    const owner = host.querySelector('#ownerName')!;
+    const optOut = host.querySelector<HTMLInputElement>('#no-third-party')!;
+    expect(owner.compareDocumentPosition(optOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(optOut.parentElement?.textContent).toContain(labels.noOnlyOurs);
+    expect(optOut.checked).toBe(false);
+    expect(host.querySelector('input[name="accident-third-party"]')).toBeNull();
+    await clickButton(labels.continue);
+    expect(host.querySelector('#otherPlate-err')).not.toBeNull();
+    expect(host.querySelector('#ownerName-err')).not.toBeNull();
+
+    await act(async () => optOut.click());
+    expect(host.querySelector('#otherPlate')).toBeNull();
+    await clickButton(labels.continue);
+    expect(host.querySelector('h1')?.textContent).toBe(labels.q9Title);
+    await clickButton(labels.back);
+    expect(host.querySelector<HTMLInputElement>('#no-third-party')?.checked).toBe(true);
+  });
+
+  it('resumes previously saved third-party owner details on the combined screen', async () => {
+    draft(8, true);
+    await act(async () => root.render(createElement(AccidentReportForm, { locale })));
+    expect(host.querySelector('h1')?.textContent).toBe(labels.q7Title);
+    expect(host.querySelector('#ownerName')).not.toBeNull();
   });
 });

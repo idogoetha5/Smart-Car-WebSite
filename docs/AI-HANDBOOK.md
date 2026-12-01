@@ -1,8 +1,8 @@
 # SmartCar — Handbook for AI agents (Claude, Codex, any tool)
 
-2026-12-01 — Customer verification links collect a required email in both languages and a required home address in English, before the customer's final submission. Completed records show both fields where applicable in the protected admin details. Apply `database/migrations/20261201110000_customer_verification_contact.sql` before releasing the new application code. Existing records may have empty contact fields. Accident reporting asks for third-party involvement above the plate, requires an explicit choice, and skips third-party details only for a single-vehicle accident. Existing draft answers are retained.
+2026-12-01 — Customer verification links collect a required email in both languages and a required home address in English, before the customer's final submission. Completed records show both fields where applicable in the protected admin details. Apply `database/migrations/20261201110000_customer_verification_contact.sql` before releasing the new application code. Existing records may have empty contact fields. Accident reporting shows the third-party vehicle and owner fields by default. The checkbox below those fields, “Single-vehicle accident / no third party,” is the only way to skip them. Existing draft answers are retained.
 
-Change log: 2026-12-01 — added verification contact fields and the required accident-report third-party choice.
+Change log: 2026-12-01 — added verification contact fields and the accident-report third-party details and single-vehicle checkbox.
 
 2026-11-27 — Public SEO: page metadata owns locale alternates, with Hebrew as x-default. Both locales in the sitemap now carry the same reciprocal language cluster as the page. Public metadata, robots, sitemap and schema share the www fallback. Vehicle lookup distinguishes a missing record from a database failure. Undated home, catalog and rental card links resolve their target against the full public fleet before display grouping. Dated searches retain the selected inventory ID. Catalog titles and descriptions in both locales describe the selection displayed online.
 
