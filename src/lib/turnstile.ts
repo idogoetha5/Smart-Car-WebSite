@@ -24,7 +24,17 @@ export async function verifyTurnstile(token: string | undefined): Promise<boolea
       body: JSON.stringify({ secret: EFFECTIVE_SECRET, response: token }),
     });
     const data = await res.json();
-    if (data.success !== true) return false;
+    if (data.success !== true) {
+      // Never log tokens, secrets, or customer data. Only fixed provider error codes.
+      const knownCodes = new Set(['missing-input-secret', 'invalid-input-secret',
+        'missing-input-response', 'invalid-input-response', 'bad-request',
+        'timeout-or-duplicate', 'internal-error']);
+      const codes = Array.isArray(data['error-codes'])
+        ? data['error-codes'].filter((code: unknown) => typeof code === 'string' && knownCodes.has(code))
+        : [];
+      console.warn('[turnstile] verification rejected', codes.length ? codes : ['unknown']);
+      return false;
+    }
     // Cloudflare's test keys report hostname "example.com" — accept that
     // only outside production so local/dev testing keeps working.
     if (data.hostname && !ALLOWED_HOSTNAMES.has(data.hostname)) {
@@ -34,6 +44,7 @@ export async function verifyTurnstile(token: string | undefined): Promise<boolea
     }
     return true;
   } catch {
+    console.warn('[turnstile] verification service unavailable');
     return false;
   }
 }

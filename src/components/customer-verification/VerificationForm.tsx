@@ -36,7 +36,8 @@ const T = {
     phone: 'טלפון נייד',
     errName: 'כתבו שם מלא',
     errPhone: 'מספר הטלפון לא תקין',
-    errBot: 'האימות לא הושלם. המתינו רגע ונסו שוב.',
+    errBot: 'האימות מתחדש. נסו שוב לאחר השלמת האימות.',
+    waitingBot: 'ממתינים לאימות…',
     errRate: 'נשלחו יותר מדי בקשות מהמכשיר הזה. נסו שוב בעוד שעה.',
     startBtn: 'המשך לצילום הרישיון',
     licenseTitle: 'צלמו את רישיון הנהיגה',
@@ -100,7 +101,8 @@ const T = {
     phone: 'Mobile phone',
     errName: 'Enter your full name',
     errPhone: 'The phone number is not valid',
-    errBot: 'The check did not finish. Wait a moment and try again.',
+    errBot: 'The verification is refreshing. Try again once it completes.',
+    waitingBot: 'Waiting for verification…',
     errRate: 'Too many attempts from this device. Try again in an hour.',
     startBtn: 'Continue to licence photo',
     licenseTitle: 'Photograph your driving licence',
@@ -208,6 +210,9 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
   const [email, setEmail] = useState('');
   const [address, setAddress] = useState('');
   const [bot, setBot] = useState('');
+  const [challengeVersion, setChallengeVersion] = useState(0);
+  const startPending = useRef(false);
+  const challengeIssuedAt = useRef(0);
   const [starting, setStarting] = useState(false);
   const [front, setFront] = useState<Upload | null>(null);
   const [back, setBack] = useState<Upload | null>(null);
@@ -252,15 +257,30 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
 
   /* ---------------- actions ---------------- */
 
+  const refreshChallenge = () => {
+    challengeIssuedAt.current = 0;
+    setBot('');
+    setChallengeVersion((v) => v + 1);
+  };
+
   const start = async () => {
+    if (startPending.current) return;
     setSubmitErr('');
     const e: Record<string, string> = {};
     if (name.trim().length < 2) e.name = t.errName;
     if (!isValidPhone(phone)) e.phone = t.errPhone;
     setErrors(e);
     if (Object.keys(e).length) { document.getElementById(e.name ? 'cv-name' : 'cv-phone')?.focus(); return; }
-    if (!bot) { setSubmitErr(t.errBot); return; }
+    // Leave a safety margin before Cloudflare's five-minute expiry, including
+    // when mobile Safari has suspended timers while the tab was in the background.
+    if (!bot || Date.now() - challengeIssuedAt.current >= 270_000) {
+      refreshChallenge();
+      setSubmitErr(t.errBot);
+      return;
+    }
+    startPending.current = true;
     setStarting(true);
+    let succeeded = false;
     try {
       const res = await fetch('/api/customer-verification/start', {
         method: 'POST',
@@ -275,12 +295,17 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
         setSubmitErr(d.error === 'turnstile' ? t.errBot : d.fields ? '' : t.submitFailed);
         return;
       }
+      succeeded = true;
       setTk(d.token);
       setName(name.trim().split(/\s+/)[0]);
       setStep('license');
     } catch {
       setSubmitErr(t.submitFailed);
     } finally {
+      // Siteverify tokens are single-use. A failed or interrupted request may
+      // already have consumed the token; never offer it for another attempt.
+      if (!succeeded) refreshChallenge();
+      startPending.current = false;
       setStarting(false);
     }
   };
@@ -522,13 +547,17 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
             <Err id="cv-phone-err" msg={errors.phone} />
           </div>
           <div className="flex min-h-[65px] justify-center">
-            <TurnstileWidget onSuccess={setBot} onExpire={() => setBot('')} onError={() => setBot('')} />
+            <TurnstileWidget key={challengeVersion} onSuccess={(freshToken) => {
+              challengeIssuedAt.current = Date.now();
+              setBot(freshToken);
+              setSubmitErr((current) => current === T.he.errBot || current === T.en.errBot ? '' : current);
+            }} onExpire={refreshChallenge} onError={() => setBot('')} />
           </div>
           <Err id="cv-start-err" msg={submitErr} />
         </div>
         {footer(
-          <button type="button" onClick={start} disabled={starting} className={mainBtn}>
-            {starting ? <>{spinner}{t.sending}</> : t.startBtn}
+          <button type="button" onClick={start} disabled={starting || !bot} className={mainBtn}>
+            {starting ? <>{spinner}{t.sending}</> : bot ? t.startBtn : t.waitingBot}
           </button>,
         )}
       </>,

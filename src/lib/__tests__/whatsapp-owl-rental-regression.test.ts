@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
 import { getRebuiltBotReply, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
 
 function chat(initial: RebuildState) {
@@ -30,6 +30,10 @@ describe('luxury rental intake observed in the live inbox', () => {
     expect(result.state.booking.luggage).toBe(2);
   });
   it('resolves נחזיר לשם to the saved pickup place', async () => {
+    // Replay the original November conversation; its December dates must remain future.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+    onTestFinished(() => { vi.useRealTimers(); });
     let state: RebuildState = { version: 2, phase: 'explore', step: 'menu', locale: 'he', booking: { passengers: 3 }, history: [{ from: 'bot', text: 'באילו תאריכים תרצו לצאת לסוף השבוע?' }] };
     const store: RebuildStore = {
       isSimulation: true,

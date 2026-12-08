@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
 import { getRebuiltBotReply, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
 import type { BotReading } from '@/lib/whatsapp-rebuild-gemini';
 
@@ -1357,6 +1357,10 @@ describe('month starts and a plain car preference', () => {
     return (input: string) => getRebuiltBotReply('fictional-month', input, store);
   }
   it('takes "מתחילת דצמבר" and derives a month from "לחודש"', async () => {
+    // Replay the original November conversation; its December dates must remain future.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+    onTestFinished(() => { vi.useRealTimers(); });
     const send = withReading({ version: 2, phase: 'explore', step: 'menu', locale: 'he', booking: {}, history: [{ from: 'customer', text: 'אני מחפש רכב לחודש לעבודה' }, { from: 'bot', text: 'מאיזה תאריך?' }] } as RebuildState, { fields: { pickupDate: { value: '2026-12-01', evidence: 'מתחילת דצמבר' } } } as Partial<BotReading>);
     const r = await send('מתחילת דצמבר');
     expect(r.state.booking.pickupDate).toBe('2026-12-01');
