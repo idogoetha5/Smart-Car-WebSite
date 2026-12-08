@@ -1,5 +1,7 @@
 # SmartCar — Handbook for AI agents (Claude, Codex, any tool)
 
+2026-12-08 — Customer verification: Vercel production request logs confirmed three HTTP 400 responses at 21:49; the form retained a rejected single-use Turnstile token. Prepared a scoped repair that refreshes the challenge after failed requests, prevents duplicate in-flight requests, and logs only fixed Cloudflare error codes. Server verification, rate limits, Supabase writes, storage, encryption and all existing form fields remain unchanged. Production publication and live end-to-end validation are pending.
+
 2026-12-01 — Customer verification links collect a required email in both languages and a required home address in English, before the customer's final submission. Completed records show both fields where applicable in the protected admin details. Apply `database/migrations/20261201110000_customer_verification_contact.sql` before releasing the new application code. Existing records may have empty contact fields. Accident reporting shows the third-party vehicle and owner fields by default. The checkbox below those fields, “Single-vehicle accident / no third party,” is the only way to skip them. Existing draft answers are retained.
 
 Change log: 2026-12-01 — added verification contact fields and the accident-report third-party details and single-vehicle checkbox.
