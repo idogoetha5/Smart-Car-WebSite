@@ -22,6 +22,10 @@ function memory(reading: (message: string) => BotReading | null = () => base) {
 
 describe('replacement SmartCar conversation core', () => {
   it('keeps a proposed pickup day and duration without asking the customer to confirm them again', async () => {
+    // Replay the original November conversation; its December dates must remain future.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+    onTestFinished(() => { vi.useRealTimers(); });
     let state: RebuildState | null = { version: 2, phase: 'explore', step: 'menu', locale: 'he',
       booking: { passengers: 2, datePreference: 'approximate: בתחילת דצמבר' },
       history: [{ from: 'customer', text: 'אני מחפש רכב קטן וחסכוני לזוג לארבעה ימים בתחילת דצמבר.' }, { from: 'bot', text: 'באיזה יום בתחילת דצמבר תרצו להתחיל?' }] };

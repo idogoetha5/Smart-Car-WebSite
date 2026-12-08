@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi, onTestFinished } from 'vitest';
 import { getRebuiltBotReply, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
 
 describe('rental additions and contact in one reply', () => {
@@ -140,6 +140,10 @@ describe('rental additions and contact in one reply', () => {
   });
 
   it('keeps selected English pickup and return dates in a combined polite message', async () => {
+    // Replay the original November conversation; its December dates must remain future.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+    onTestFinished(() => { vi.useRealTimers(); });
     let state: RebuildState | null = {
       version: 2, phase: 'explore', step: 'menu', locale: 'en', booking: { passengers: 4 },
       history: [{ from: 'bot', text: 'Would you like to check dates and pickup and return locations?' }],
@@ -380,6 +384,10 @@ describe('rental additions and contact in one reply', () => {
   });
 
   it('asks for the remaining name after a selected rental trip, before extras', async () => {
+    // Replay the original November conversation; its December dates must remain future.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+    onTestFinished(() => { vi.useRealTimers(); });
     let state: RebuildState | null = {
       version: 2, phase: 'explore', step: 'menu', locale: 'he',
       booking: { passengers: 3, luggage: 2 },
