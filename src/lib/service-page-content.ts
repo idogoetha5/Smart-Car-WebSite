@@ -91,6 +91,15 @@ export const SERVICE_QUESTIONS: Record<string, ServiceQuestion[]> = {
     CANCELLATION,
   ],
   daily: [CANCELLATION, DELIVERY, AIRPORT, DOCUMENTS],
+  weekly: [CANCELLATION, DELIVERY, AIRPORT, DOCUMENTS],
+  '7-seater': [DOCUMENTS, DELIVERY, INSURANCE, {
+    q: { he: 'יש מקום למזוודות כאשר כל שבעת המושבים בשימוש?', en: 'Is there luggage space with all seven seats occupied?' },
+    a: { he: 'זה תלוי בדגם ובסידור המושבים. ציינו מספר מזוודות ועגלות כדי שהנציג יוכל לבדוק התאמה.', en: 'It depends on the model and seat layout. Tell us how many bags and pushchairs you have so we can check suitability.' },
+  }],
+  '8-seater': [DOCUMENTS, DELIVERY, INSURANCE, {
+    q: { he: 'האם כל גרסה של סיינה או קרניבל כוללת שמונה מושבים?', en: 'Does every Sienna or Carnival have eight seats?' },
+    a: { he: 'לא בהכרח. סידור המושבים משתנה לפי הגרסה. ציינו כמה נוסעים יהיו ברכב, כולל הנהג, ונאשר את הדגם המתאים.', en: 'Not necessarily. Seat layouts vary by version. Include the total number of passengers including the driver, and we will confirm the suitable model.' },
+  }],
   hourly: [
     {
       q: { he: 'אפשר לשכור רכב לכמה שעות בלבד?', en: 'Can I rent a car for just a few hours?' },
@@ -141,7 +150,14 @@ export function serviceVehicles(type: string, fleet: readonly Vehicle[]): Vehicl
   switch (type) {
     case 'commercial': return pick(v => v.category === 'COMMERCIAL').sort(byPrice).slice(0, 6);
     case 'new-driver': return pick(v => ['MINI', 'ECONOMY', 'COMPACT', 'ECONOMY_COMPACT'].includes(v.category)).sort(byPrice).slice(0, 6);
-    case 'monthly': case 'daily': case 'hourly': case 'business': return varied(pick(() => true)).slice(0, 6);
+    case '7-seater': return pick(v => v.seats === 7).sort(byPrice).slice(0, 8);
+    case '8-seater': return pick(v => v.seats >= 8).sort(byPrice).slice(0, 8);
+    case 'monthly': {
+      const original = varied(pick(() => true)).slice(0, 6);
+      const larger = pick(v => v.seats >= 7 && !original.some(existing => existing.id === v.id)).sort(byPrice).slice(0, 2);
+      return [...original, ...larger];
+    }
+    case 'weekly': case 'daily': case 'hourly': case 'business': return varied(pick(() => true)).slice(0, 6);
     default: return [];
   }
 }
@@ -149,6 +165,9 @@ export function serviceVehicles(type: string, fleet: readonly Vehicle[]): Vehicl
 export const RELATED_PAGES: { path: string; he: string; en: string }[] = [
   { path: 'services/daily', he: 'השכרת רכב ליום', en: 'Daily car rental' },
   { path: 'services/monthly', he: 'השכרת רכב לחודש', en: 'Monthly car rental' },
+  { path: 'services/weekly', he: 'השכרת רכב לשבוע', en: 'Weekly car rental' },
+  { path: 'services/7-seater', he: 'השכרת רכב 7 מקומות', en: '7-seater car rental' },
+  { path: 'services/8-seater', he: 'השכרת רכב 8 מקומות', en: '8-seater car rental' },
   { path: 'services/hourly', he: 'השכרת רכב לפי שעה', en: 'Hourly car rental' },
   { path: 'services/commercial', he: 'השכרת רכב מסחרי', en: 'Commercial vehicle rental' },
   { path: 'services/business', he: 'השכרת רכב לעסקים', en: 'Business car rental' },

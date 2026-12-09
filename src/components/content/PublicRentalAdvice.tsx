@@ -7,6 +7,9 @@ export default function PublicRentalAdvice({ advice, locale }: { advice: RentalA
   const links = [
     { path: 'rental', he: 'בחירת רכב ובקשת השכרה', en: 'Choose a car and request a rental' },
     { path: 'services/monthly', he: 'השכרת רכב לחודש', en: 'Monthly car rental' },
+    { path: 'services/weekly', he: 'השכרת רכב לשבוע', en: 'Weekly car rental' },
+    { path: 'services/7-seater', he: 'השכרת רכב 7 מקומות', en: '7-seater car rental' },
+    { path: 'services/8-seater', he: 'השכרת רכב 8 מקומות', en: '8-seater car rental' },
     { path: 'leasing', he: 'ליסינג פרטי ועסקי', en: 'Private and business leasing' },
     { path: 'terms', he: 'תנאי ההשכרה', en: 'Rental terms' },
   ];

@@ -44,20 +44,15 @@ export default async function DeliveryCityPage({
 
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'AutoRental',
-    name: 'SmartCar',
+    '@type': 'Service',
+    '@id': `${baseUrl}/#delivery-${c.slug}`,
+    name: isHe ? `מסירת רכב להשכרה ${hePrefix('ב', c.nameHe)}` : `Rental car delivery in ${name}`,
     description: isHe
       ? `השכרת רכב מ-SmartCar עם מסירה והחזרה ${hePrefix('ב', c.nameHe)}`
       : `Car rental from SmartCar with delivery and return in ${name}`,
     url: `${baseUrl}/${locale}/delivery/${c.slug}`,
     areaServed: { '@type': isDeliveryRegion(c) ? 'Place' : 'City', name },
-    telephone: branch.phone,
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: isHe ? branch.streetHe : branch.streetEn,
-      addressLocality: isHe ? branch.cityHe : branch.cityEn,
-      addressCountry: 'IL',
-    },
+    provider: { '@id': `${baseUrl}/#organization` },
   };
 
   const breadcrumbJsonLd = {

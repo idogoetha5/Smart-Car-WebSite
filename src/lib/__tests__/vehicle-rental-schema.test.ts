@@ -40,3 +40,10 @@ describe('rental structured data follows public display without changing booking
     expect(JSON.parse(json)).toEqual(JSON.parse(JSON.stringify(schema)));
   });
 });
+
+it('uses the same canonical vehicle URL as metadata without changing the vehicle ID', () => {
+  const schema = vehicleRentalSchema(vehicle, 'he', 'https://www.smartcar.co.il', 'preferred-x2');
+  expect(schema.offers.url).toBe('https://www.smartcar.co.il/he/rental/preferred-x2');
+  expect(schema.offers.seller['@id']).toBe('https://www.smartcar.co.il/#organization');
+  expect(vehicle.id).toBe('x2');
+});

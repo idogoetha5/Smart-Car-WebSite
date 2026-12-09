@@ -20,13 +20,14 @@ const STATIC_CONTENT_LAST_MODIFIED = new Date('2026-07-28T00:00:00Z');
 // The branch-page copy and structured data are shared across every branch.
 // Keep each branch entry fresh when that shared content changes, so crawlers
 // have an accurate signal that the location pages should be revisited.
-const BRANCH_PAGE_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
-const TEL_AVIV_BRANCH_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
+const BRANCH_PAGE_LAST_MODIFIED = new Date('2026-12-09T00:00:00Z');
+const TEL_AVIV_BRANCH_LAST_MODIFIED = new Date('2026-12-09T00:00:00Z');
 const RENTAL_GUIDANCE_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
-const DELIVERY_GUIDANCE_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
+const DELIVERY_GUIDANCE_LAST_MODIFIED = new Date('2026-12-09T00:00:00Z');
 // 2026-11-11: search titles, descriptions and structured data rewritten on the
 // public rental pages below (legal pages unchanged).
-const CATALOG_COPY_LAST_MODIFIED = new Date('2026-11-27T00:00:00Z');
+const CATALOG_COPY_LAST_MODIFIED = new Date('2026-12-09T00:00:00Z');
+const SEO_TOP3_LAST_MODIFIED = new Date('2026-12-09T00:00:00Z');
 const SEARCH_COPY_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
 const NATIONWIDE_RENTAL_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
 
@@ -50,8 +51,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/en`, lastModified: NATIONWIDE_RENTAL_LAST_MODIFIED, changeFrequency: 'daily', priority: 1.0 },
     { url: `${baseUrl}/he/catalog`, lastModified: CATALOG_COPY_LAST_MODIFIED, changeFrequency: 'daily', priority: 0.9 },
     { url: `${baseUrl}/en/catalog`, lastModified: CATALOG_COPY_LAST_MODIFIED, changeFrequency: 'daily', priority: 0.9 },
-    { url: `${baseUrl}/he/rental`, lastModified: RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${baseUrl}/en/rental`, lastModified: RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${baseUrl}/he/rental`, lastModified: SEO_TOP3_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${baseUrl}/en/rental`, lastModified: SEO_TOP3_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/he/leasing`, lastModified: RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/en/leasing`, lastModified: RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/he/contact`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.6 },
@@ -96,14 +97,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${baseUrl}/he/delivery/${c.slug}`, lastModified: DELIVERY_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.5 },
       { url: `${baseUrl}/en/delivery/${c.slug}`, lastModified: DELIVERY_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.5 },
     ]),
-    { url: `${baseUrl}/he/cookies`, lastModified: STATIC_CONTENT_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
-    { url: `${baseUrl}/en/cookies`, lastModified: STATIC_CONTENT_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${baseUrl}/he/cookies`, lastModified: SEO_TOP3_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
+    { url: `${baseUrl}/en/cookies`, lastModified: SEO_TOP3_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
     ...[
       'business', 'commercial', 'daily', 'hourly',
-      'leasing', 'monthly', 'new-driver', 'sale',
+      'leasing', 'monthly', 'new-driver', 'sale', 'weekly', '7-seater', '8-seater',
     ].flatMap((type) => [
-      { url: `${baseUrl}/he/services/${type}`, lastModified: RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
-      { url: `${baseUrl}/en/services/${type}`, lastModified: RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
+      { url: `${baseUrl}/he/services/${type}`, lastModified: ['weekly', '7-seater', '8-seater', 'monthly'].includes(type) ? SEO_TOP3_LAST_MODIFIED : RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
+      { url: `${baseUrl}/en/services/${type}`, lastModified: ['weekly', '7-seater', '8-seater', 'monthly'].includes(type) ? SEO_TOP3_LAST_MODIFIED : RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
     ]),
   ];
 

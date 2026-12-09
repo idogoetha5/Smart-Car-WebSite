@@ -6,6 +6,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   return {
     title: locale === 'he' ? 'מדיניות עוגיות' : 'Cookies Policy',
+    description: locale === 'he' ? 'מדיניות העוגיות באתר SmartCar: סוגי העוגיות, מטרות השימוש בהן וניהול העדפות הפרטיות.' : 'SmartCar cookie policy: cookie types, how they are used, and how to manage your privacy preferences.',
     alternates: localeAlternates(locale, 'cookies'),
   };
 }
