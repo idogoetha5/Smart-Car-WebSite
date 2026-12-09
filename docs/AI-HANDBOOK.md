@@ -1,5 +1,9 @@
 # SmartCar — Handbook for AI agents (Claude, Codex, any tool)
 
+2026-12-09 — Raised all advertised starting leasing tiers by ₪300, with the cheapest monthly estimate now ₪3,000. The public leasing calculator uses the same base rates. Ordinary rental prices are unchanged. The optional damage-excess reduction/waiver daily price is ₪70 in the booking UI, server bookings calculation, insurance information page and new office quote presets; older records are unchanged. The retired toll-road bundle remains unavailable for new bookings.
+
+Change log: 2026-12-09 — raised leasing tiers and synchronized the damage waiver price; no database migration or unrelated site changes.
+
 2026-12-08 — Customer verification: Vercel production request logs confirmed three HTTP 400 responses at 21:49; the form retained a rejected single-use Turnstile token. Prepared a scoped repair that refreshes the challenge after failed requests, prevents duplicate in-flight requests, and logs only fixed Cloudflare error codes. Server verification, rate limits, Supabase writes, storage, encryption and all existing form fields remain unchanged. Production publication and live end-to-end validation are pending.
 
 2026-12-01 — Customer verification links collect a required email in both languages and a required home address in English, before the customer's final submission. Completed records show both fields where applicable in the protected admin details. Apply `database/migrations/20261201110000_customer_verification_contact.sql` before releasing the new application code. Existing records may have empty contact fields. Accident reporting shows the third-party vehicle and owner fields by default. The checkbox below those fields, “Single-vehicle accident / no third party,” is the only way to skip them. Existing draft answers are retained.
