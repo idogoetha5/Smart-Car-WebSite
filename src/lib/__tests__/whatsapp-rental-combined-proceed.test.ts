@@ -1,5 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRebuiltBotReply, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
+
+// Historical December itineraries must be replayed before their pickup date.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+});
+afterEach(() => vi.useRealTimers());
 
 function conversation() {
   let state: RebuildState | null = null;

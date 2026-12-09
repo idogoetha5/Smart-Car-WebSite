@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getRebuiltBotReply, type RebuildResult, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
 import type { BotReading } from '@/lib/whatsapp-rebuild-gemini';
+
+afterEach(() => vi.useRealTimers());
 
 const modelReading: BotReading = {
   route: 'explore', direction: 'suv',
@@ -1099,6 +1101,9 @@ describe('regressions found in 15 live Gemini conversations', () => {
   });
 
   it('retains named English route dates and answers the child-seat and stroller question', async () => {
+    // Replay the historical December itinerary before its pickup date.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
     const chat = conversation(472, {
       ...modelReading,
       reply: 'What dates do you need the car?',
