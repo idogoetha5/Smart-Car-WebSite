@@ -7,7 +7,7 @@ import { Phone, Mail, Users, Settings, Fuel, Send, CheckCircle } from 'lucide-re
 import type { Vehicle } from '@/types';
 import TurnstileWidget from '@/components/ui/Turnstile';
 import PrivacyNotice from '@/components/ui/PrivacyNotice';
-import { LEASING_BASE_PRICE as BASE_LEASING_PRICE, LEASING_MILEAGE_MULTIPLIER as MILEAGE_MULTIPLIER, LEASING_DURATION_DISCOUNT as DURATION_DISCOUNT } from '@/lib/pricing';
+import { calcLeasingPrice } from '@/lib/pricing';
 
 const MILEAGE_OPTIONS = [
   { value: '10000', labelHe: '10,000 ק"מ/שנה', labelEn: '10,000 km/year' },
@@ -74,11 +74,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
   }, [arrivedWithVehicle]);
 
   const monthlyPrice = selectedVehicle
-    ? Math.round(
-        (BASE_LEASING_PRICE[selectedVehicle.category] ?? 3500) *
-        (MILEAGE_MULTIPLIER[mileage] ?? 1) *
-        (DURATION_DISCOUNT[duration] ?? 1)
-      )
+    ? calcLeasingPrice(selectedVehicle.category, mileage, duration)
     : 0;
 
   const handleWhatsApp = () => {
