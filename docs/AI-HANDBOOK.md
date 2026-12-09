@@ -1,5 +1,9 @@
 # SmartCar — Handbook for AI agents (Claude, Codex, any tool)
 
+2026-12-09 — Owner-approved address delivery/collection tariff per direction: 0–10 km from the nearest physical branch free; >10–25 km ₪150; >25–50 km ₪250; farther requires a quote. Airport remains ₪150 each way. No paid routing API or billing was activated. The public booking form clearly discloses tariffs are not included in the estimate pending human verification. The office quotation/confirmation builder has an optional calculator with ordinary Google Maps direction links to each physical branch and manually verified shortest driving distance; applying the result populates the existing delivery fee field. No database migration, payment service, automatic external address lookup or booking behavior change.
+
+Change log: 2026-12-09 — added delivery/collection tariff disclosure and a no-paid-API office calculator.
+
 2026-12-09 — Raised all advertised starting leasing tiers by ₪300, with the cheapest monthly estimate now ₪3,000. The public leasing calculator uses the same base rates. Ordinary rental prices are unchanged. The optional damage-excess reduction/waiver daily price is ₪70 in the booking UI, server bookings calculation, insurance information page and new office quote presets; older records are unchanged. The retired toll-road bundle remains unavailable for new bookings.
 
 Change log: 2026-12-09 — raised leasing tiers and synchronized the damage waiver price; no database migration or unrelated site changes. Pinned the historical dates in three test-only WhatsApp replay files so the December 8 itinerary remains testable after that date; no bot runtime changes.
