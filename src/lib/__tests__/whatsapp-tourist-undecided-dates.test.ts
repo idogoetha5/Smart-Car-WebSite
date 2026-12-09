@@ -1,5 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRebuiltBotReply, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
+
+// Historical December itineraries must be replayed before their pickup date.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-27T10:00:00Z'));
+});
+afterEach(() => vi.useRealTimers());
 
 const opening = "Hi! We're visiting Israel in December, three passengers with two large suitcases. Some days in Tel Aviv and some longer drives to Jerusalem. I'm torn between a compact and a family car, and haven't decided pickup and return dates yet. What would you suggest?";
 describe('tourist keeps undecided pickup and return dates beyond the current turn', () => {

@@ -1,5 +1,7 @@
 'use client';
 
+import { RENTAL_DAMAGE_WAIVER_DAILY_PRICE } from '@/lib/pricing';
+
 import { useState, useEffect, useRef, useId } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -44,8 +46,8 @@ const EXTRAS = [
     nameEn: 'Damage participation reduction or waiver',
     description: 'אפשרות לצמצום החיוב במקרה של נזק מכוסה, בכפוף לתנאי ההצעה, החוזה והחריגים.',
     descriptionEn: 'May reduce the amount payable for covered damage, subject to the quote, agreement and exclusions.',
-    price: 45,
-    priceLabel: '₪45/יום',
+    price: RENTAL_DAMAGE_WAIVER_DAILY_PRICE,
+    priceLabel: `₪${RENTAL_DAMAGE_WAIVER_DAILY_PRICE}/יום`,
     icon: '🛡️',
     popular: true,
   },

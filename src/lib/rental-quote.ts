@@ -1,3 +1,4 @@
+import { RENTAL_DAMAGE_WAIVER_DAILY_PRICE } from '@/lib/pricing';
 import { BRANCHES } from '@/lib/branches';
 import { OFFICE_EMAIL, OFFICE_PHONE } from '@/lib/constants';
 import {
@@ -76,7 +77,7 @@ export const RENTAL_EXTRA_PRESETS: RentalQuoteExtra[] = [
     id: 'insurance',
     labelHe: 'הפחתה או ביטול השתתפות בנזק',
     labelEn: 'Damage participation reduction or waiver',
-    price: 45,
+    price: RENTAL_DAMAGE_WAIVER_DAILY_PRICE,
     billing: 'day',
     quantity: 1,
     selected: false,
