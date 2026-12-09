@@ -145,7 +145,7 @@ export default async function LeasingPage({
     }
   }
   const vehicles = Array.from(seen.values())
-    .sort((a, b) => (CATEGORY_ORDER[a.category] ?? 99) - (CATEGORY_ORDER[b.category] ?? 99));
+    .sort((a, b) => calcMinLeasingPrice(a.category) - calcMinLeasingPrice(b.category) || (CATEGORY_ORDER[a.category] ?? 99) - (CATEGORY_ORDER[b.category] ?? 99));
 
   // What a plan actually contains varies and is fixed in the written
   // quote, so these must not state that maintenance or comprehensive

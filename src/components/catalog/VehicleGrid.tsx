@@ -2,6 +2,8 @@
 
 import { useTranslations, useLocale } from 'next-intl';
 import { preferredVehicleId } from '@/lib/vehicle-canonical';
+import { getSeasonalPrice } from '@/lib/seasonal';
+import { usePricingConfig } from '@/hooks/usePricingConfig';
 import VehicleCard from './VehicleCard';
 import type { Vehicle } from '@/types';
 
@@ -41,6 +43,7 @@ export default function VehicleGrid({ vehicles, fleet, isLoading, pickupDate, re
   const t = useTranslations('catalog');
   const locale = useLocale();
   const isHe = locale === 'he';
+  const { config: pricingConfig } = usePricingConfig();
 
   if (isLoading) {
     return (
@@ -90,7 +93,13 @@ export default function VehicleGrid({ vehicles, fleet, isLoading, pickupDate, re
     return acc;
   }, {} as Record<string, Vehicle[]>);
 
-  const groups = Object.values(grouped);
+  // Order by exactly the price shown on each card, keeping every existing
+  // model group, variant, canonical link and filter intact. The seasonal
+  // configuration refreshes through the same SWR key used by VehicleCard.
+  const listingPrice = (vehicle: Vehicle) => pickupDate && returnDate
+    ? getSeasonalPrice(vehicle, pricingConfig, new Date(pickupDate))
+    : (vehicle.displayPricePerDay ?? vehicle.pricePerDay);
+  const groups = Object.values(grouped).sort((a, b) => listingPrice(a[0]) - listingPrice(b[0]));
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">

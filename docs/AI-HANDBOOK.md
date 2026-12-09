@@ -1,5 +1,9 @@
 # SmartCar — Handbook for AI agents (Claude, Codex, any tool)
 
+2026-12-09 — Owner raised ordinary rental base, display and minimum prices and fixed seasonal prices by 10% in the live database, then rounded daily tariffs to 0/5 endings (482→480, 483→485, 487→490). Toyota Sienna and all Kia Carnival records have ₪700 minimum daily price, ₪780 winter and ₪870 regular rates; Sienna summer is ₪980 and Carnival summer ₪1,000. Leasing and historical booking amounts were not modified. Public catalogue and rental search order cards by displayed price (seasonal on dated searches); leasing orders by displayed starting monthly price. No booking or availability rules changed by the ordering change.
+
+Change log: 2026-12-09 — sorted rental and leasing listings by advertised price, documented the owner-approved rental prices.
+
 2026-12-09 — Owner-approved address delivery/collection tariff per direction: 0–10 km from the nearest physical branch free; >10–25 km ₪150; >25–50 km ₪250; farther requires a quote. Airport remains ₪150 each way. No paid routing API or billing was activated. The public booking form clearly discloses tariffs are not included in the estimate pending human verification. The office quotation/confirmation builder has an optional calculator with ordinary Google Maps direction links to each physical branch and manually verified shortest driving distance; applying the result populates the existing delivery fee field. No database migration, payment service, automatic external address lookup or booking behavior change.
 
 Change log: 2026-12-09 — added delivery/collection tariff disclosure and a no-paid-API office calculator.
