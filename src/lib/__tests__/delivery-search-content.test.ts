@@ -38,7 +38,9 @@ describe('delivery search pages describe service areas without inventing branche
         expect(html).toContain('waze.com/');
         const schema = JSON.parse([...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)][0][1]);
         expect(schema.areaServed['@type']).toBe(isDeliveryRegion(city) ? 'Place' : 'City');
-        expect(schema.address.streetAddress).toBe(locale === 'he' ? branch.streetHe : branch.streetEn);
+        expect(schema['@type']).toBe('Service');
+        expect(schema.provider['@id']).toMatch(/\/#organization$/);
+        expect(schema).not.toHaveProperty('address');
         expect(html).toContain('min-h-12');
       });
     }

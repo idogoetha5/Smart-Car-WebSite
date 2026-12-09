@@ -78,6 +78,39 @@ const SERVICE_ICONS: Record<string, JSX.Element> = {
 };
 
 const SERVICES: Record<string, ServiceData> = {
+  '7-seater': {
+    titleHe: 'השכרת רכב 7 מקומות למשפחה',
+    titleEn: '7-Seater Car Rental in Israel',
+    subtitleHe: 'רכב למשפחה גדולה, לטיול או לחופשה',
+    subtitleEn: 'Room for family trips and holidays',
+    descHe: 'נוסעים עם משפחה גדולה? בחרו רכב עם שבעה מושבים לפי מספר הנוסעים, כמות המזוודות וסוג הנסיעה. חשוב להבחין בין שבעה מושבים לבין שבעה מושבים עם תא מטען מלא: כשכל המושבים בשימוש, המקום למטען תלוי בדגם. נציג SmartCar יבדוק את הדגם והזמינות לתאריכים שלכם.',
+    descEn: 'Travelling with a large family? Compare seven-seat cars for passenger count, luggage and journey type. Seven seats do not necessarily mean space for seven large suitcases: luggage capacity with every seat occupied varies by model. SmartCar will check the model and availability for your dates.',
+    featuresHe: ['בחירה לפי מספר נוסעים ומטען', 'השכרה ליום, לשבוע או לחודש', 'איסוף מסניף או מסירה בתיאום', 'אישור דגם ותנאים לפני ההשכרה'],
+    featuresEn: ['Match passenger and luggage needs', 'Daily, weekly or monthly rental', 'Branch collection or arranged delivery', 'Model and terms confirmed before rental'],
+    cta: [{ labelHe: 'בקשת רכב 7 מקומות', labelEn: 'Request a 7-seater', href: 'rental', style: 'primary' }, { labelHe: 'רכב 8 מקומות', labelEn: 'Compare 8-seaters', href: 'services/8-seater', style: 'secondary' }],
+  },
+  '8-seater': {
+    titleHe: 'השכרת רכב 8 מקומות ומיניוואן',
+    titleEn: '8-Seater & Minivan Rental in Israel',
+    subtitleHe: 'למשפחות ולקבוצות שצריכות יותר מרחב',
+    subtitleEn: 'For families and groups needing extra space',
+    descHe: 'מחפשים רכב לשמונה נוסעים כולל הנהג? בדקו את דגמי המיניוואן בצי, כמו טויוטה סיינה וקיה קרניבל, בהתאם למספר המושבים בגרסה הזמינה. ציינו מראש את מספר הנוסעים, המזוודות, העגלות או מושבי הילדים. הרכב המדויק, נפח המטען והמחיר יאושרו בהצעה הכתובה.',
+    descEn: 'Need a car for eight people including the driver? Compare minivans in the fleet, such as Toyota Sienna and Kia Carnival, depending on the seating configuration available. Tell us the passenger count, luggage, pushchairs and child-seat needs. The exact model, luggage space and price are confirmed in the written quote.',
+    featuresHe: ['מיניוואנים לפי גרסת המושבים', 'התאמה למשפחות וקבוצות', 'מסירה בתיאום מראש', 'הצעת מחיר לפי תאריכים'],
+    featuresEn: ['Minivans matched to seating configuration', 'Family and group travel', 'Delivery by arrangement', 'Quote based on dates'],
+    cta: [{ labelHe: 'בקשת רכב 8 מקומות', labelEn: 'Request an 8-seater', href: 'rental', style: 'primary' }, { labelHe: 'רכב 7 מקומות', labelEn: 'Compare 7-seaters', href: 'services/7-seater', style: 'secondary' }],
+  },
+  weekly: {
+    titleHe: 'השכרת רכב לשבוע בישראל',
+    titleEn: 'Weekly Car Rental in Israel',
+    subtitleHe: 'שבעה ימים, חופשה, עבודה או ביקור משפחתי',
+    subtitleEn: 'Seven days for holidays, work or family visits',
+    descHe: 'צריכים רכב לשבוע? אפשר להגיש בקשה לשבעה ימי השכרה או יותר, עם תאריכי איסוף והחזרה מדויקים. השוו מחיר לכל התקופה ולא רק ליום אחד, ובדקו מה כלול בכיסוי הביטוחי, מכסת הקילומטרים והפיקדון. ניתן לתאם החזרה במיקום אחר בכפוף לאישור.',
+    descEn: 'Need a car for a week? Request seven rental days or more with exact collection and return dates. Compare the full period rather than just one daily rate and check the cover, mileage allowance and deposit. A return at another location can be arranged subject to confirmation.',
+    featuresHe: ['השכרה לשבעה ימים או יותר', 'רכב קטן, משפחתי או מיניוואן', 'הצעה לתקופה המלאה', 'איסוף והחזרה בתיאום'],
+    featuresEn: ['Seven days or longer', 'Small car, family car or minivan', 'Quote for the entire period', 'Arranged collection and return'],
+    cta: [{ labelHe: 'בקשת השכרה לשבוע', labelEn: 'Request a weekly rental', href: 'rental', style: 'primary' }, { labelHe: 'השכרה לחודש', labelEn: 'Monthly rental', href: 'services/monthly', style: 'secondary' }],
+  },
   business: {
     titleHe: 'רכב לעסק, מהשכרה קצרה ועד צי קבוע',
     titleEn: 'Vehicles for business, from a short rental to a standing fleet',
@@ -264,7 +297,7 @@ export default async function ServicePage({
 
       {/* Hero */}
       <div className="bg-[#0D2B2B] py-20 px-6 text-center">
-        {SERVICE_ICONS[type]}
+        {SERVICE_ICONS[type] ?? SERVICE_ICONS.daily}
         <p className="text-[#F0915A] font-medium mb-3 tracking-wide text-sm">
           {isHe ? 'השירותים שלנו' : 'Our Services'}
         </p>

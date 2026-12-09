@@ -143,9 +143,19 @@ export default async function BranchDetailPage({
     mainEntity: locationFaq.map(item => ({ '@type': 'Question', name: item.question, acceptedAnswer: { '@type': 'Answer', text: item.answer } })),
   };
 
-  const jsonLd = {
+  const jsonLd = branch.id === 'airport' ? {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    '@id': `${baseUrl}/#airport-delivery`,
+    name: isHe ? 'SmartCar – מסירת רכב בנתב״ג' : 'SmartCar – Ben Gurion Airport car delivery',
+    serviceType: isHe ? 'מסירת רכב להשכרה בתיאום' : 'Car rental delivery by arrangement',
+    url: `${baseUrl}/${locale}/branches/${branch.id}`,
+    areaServed: { '@type': 'Place', name: isHe ? branch.nameHe : branch.nameEn },
+    provider: { '@id': `${baseUrl}/#organization` },
+  } : {
     '@context': 'https://schema.org',
     '@type': 'AutoRental',
+    '@id': `${baseUrl}/#branch-${branch.id}`,
     name: `SmartCar ${isHe ? branch.nameHe : branch.nameEn}`,
     description: isHe ? content.metaHe : content.metaEn,
     url: `${baseUrl}/${locale}/branches/${branch.id}`,
@@ -165,9 +175,7 @@ export default async function BranchDetailPage({
     email: 'office@smartcar.co.il',
     priceRange: '₪₪',
     currenciesAccepted: 'ILS',
-    openingHoursSpecification: branch.id === 'airport'
-      ? [{ '@type': 'OpeningHoursSpecification', dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], opens: '00:00', closes: '23:59' }]
-      : [
+    openingHoursSpecification: [
           { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'], opens: '08:00', closes: '18:00' },
           { '@type': 'OpeningHoursSpecification', dayOfWeek: 'Friday', opens: '08:30', closes: '14:00' },
         ],
@@ -201,6 +209,7 @@ export default async function BranchDetailPage({
           src={branch.image}
           alt={isHe ? `סניף SmartCar ${city}` : `SmartCar ${city} branch`}
           fill
+          loading="eager"
           fetchPriority="high"
           sizes="100vw"
           className="object-cover"

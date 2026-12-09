@@ -2,7 +2,7 @@ import type { Vehicle } from '@/types';
 import { vehicleSearchMetadata } from '@/lib/vehicle-search-metadata';
 
 /** Describe the advertised rental, not an outright car sale or a booking quote. */
-export function vehicleRentalSchema(vehicle: Vehicle, locale: string, baseUrl: string) {
+export function vehicleRentalSchema(vehicle: Vehicle, locale: string, baseUrl: string, canonicalId = vehicle.id) {
   const name = [vehicle.make, vehicle.model].filter(Boolean).join(' ');
   const editorial = locale === 'he' ? vehicle.descriptionHe : vehicle.descriptionEn;
   const description = editorial?.trim() || vehicleSearchMetadata(vehicle, locale).description || name;
@@ -25,8 +25,8 @@ export function vehicleRentalSchema(vehicle: Vehicle, locale: string, baseUrl: s
         priceCurrency: 'ILS',
         priceSpecification: { '@type': 'UnitPriceSpecification', price: advertisedPrice, priceCurrency: 'ILS', unitText: 'DAY' },
       } : {}),
-      url: new URL(`/${locale}/rental/${vehicle.id}`, baseUrl).href,
-      seller: { '@type': 'AutoRental', name: 'SmartCar' },
+      url: new URL(`/${locale}/rental/${canonicalId}`, baseUrl).href,
+      seller: { '@id': new URL('/#organization', baseUrl).href },
     },
   };
 }

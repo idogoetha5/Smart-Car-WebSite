@@ -18,6 +18,7 @@ export function vehicleType(vehicle: Vehicle, isHe: boolean): string {
     CROSSOVER: 'Crossover', SUV: 'SUV', LUXURY: 'Luxury Car', VAN: seats >= 7 ? `${seats}-Seater` : 'Van',
     COMMERCIAL: 'Commercial Vehicle', ELECTRIC: 'Electric Car',
   };
+  if (vehicle.category === 'ELECTRIC' && vehicle.fuelType === 'HYBRID') return isHe ? 'רכב היברידי' : 'Hybrid Car';
   const base = (isHe ? he : en)[vehicle.category as string] ?? '';
   if (!base) return '';
   if (vehicle.category !== 'ELECTRIC' && vehicle.fuelType === 'HYBRID') return isHe ? `${base} היברידי` : `Hybrid ${base}`;
@@ -32,11 +33,27 @@ function needsYear(vehicle: Vehicle, fleet: readonly Vehicle[]): boolean {
   return fleet.some(other => other.id !== vehicle.id && other.isAvailable && key(other) === key(vehicle) && other.year && other.year !== vehicle.year);
 }
 
+// Existing names are retained for international customers; add only known
+// Hebrew names for the high-intent models, not inferred transliterations.
+export function vehicleHebrewName(vehicle: Vehicle): string | undefined {
+  const names: Record<string, string> = {
+    'toyota sienna': 'טויוטה סיינה',
+    'kia carnival': 'קיה קרניבל',
+    'toyota aygo x': 'טויוטה אייגו X',
+    'mitsubishi space star': 'מיצובישי ספייס סטאר',
+    'kia picanto': 'קיה פיקנטו',
+    'hyundai i10': 'יונדאי i10',
+  };
+  return names[`${vehicle.make} ${vehicle.model}`.trim().toLowerCase()];
+}
+
 export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonicalId = vehicle.id, fleet: readonly Vehicle[] = []): Metadata {
   if (!vehicle.make?.trim() || !vehicle.model?.trim()) return {};
   const isHe = locale === 'he';
   const name = `${vehicle.make} ${vehicle.model}`;
-  const titleName = needsYear(vehicle, fleet) ? `${name} ${vehicle.year}` : name;
+  const translated = isHe ? vehicleHebrewName(vehicle) : undefined;
+  const localizedName = translated || name;
+  const titleName = needsYear(vehicle, fleet) ? `${localizedName} ${vehicle.year}` : localizedName;
   const type = vehicleType(vehicle, isHe);
   const title = isHe
     ? `${titleName} להשכרה${type ? ` – ${type}` : ''} | SmartCar`
@@ -45,7 +62,7 @@ export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonica
   const seats = Number.isInteger(vehicle.seats) && vehicle.seats > 0 ? `${vehicle.seats} ${isHe ? 'מושבים' : 'seats'}` : '';
   const specifications = [type, seats, gearbox].filter(Boolean).join(', ');
   const intro = isHe
-    ? `השכרת ${name} ב-SmartCar${specifications ? `: ${specifications}` : ''}.`
+    ? `השכרת ${translated ? `${translated} (${name})` : name} ב-SmartCar${specifications ? `: ${specifications}` : ''}.`
     : `${name} rental with SmartCar${specifications ? `: ${specifications}` : ''}.`;
   const description = isHe
     ? `${intro} ראו תמונות ומפרט, בחרו תאריכים ושלחו בקשה – איסוף מסניף או מסירה עד הבית בכל הארץ.`

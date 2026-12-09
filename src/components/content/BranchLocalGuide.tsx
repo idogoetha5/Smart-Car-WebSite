@@ -16,8 +16,8 @@ export default function BranchLocalGuide({ local, city, locale, vehicles }: { lo
           </h2>
           <p className="mb-4 text-gray-700 leading-relaxed">
             {isHe
-              ? 'אלה רק כמה דוגמאות. הצי של SmartCar כולל יותר מ־400 רכבים מכל הסוגים, וכולם זמינים להזמנה גם כאן.'
-              : 'These are only a few examples. The SmartCar fleet has more than 400 vehicles of every type, all available to book here too.'}
+              ? 'אלה רק כמה דוגמאות. הצי של SmartCar כולל יותר מ־400 רכבים מכל הסוגים. שלחו בקשה ונבדוק את הזמינות לתאריכים שלכם.'
+              : 'These are only a few examples. The SmartCar fleet has more than 400 vehicles of different types. Send a request and we will check availability for your dates.'}
           </p>
           <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {vehicles.map(vehicle => {

@@ -1,4 +1,4 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { setRequestLocale } from 'next-intl/server';
 import { getVehicles } from '@/lib/db/vehicles';
 import CatalogResults from './CatalogResults';
 
@@ -14,7 +14,6 @@ export default async function CatalogPage({
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations({ locale, namespace: 'catalog' });
   const isHe = locale === 'he';
 
   let vehicles: Awaited<ReturnType<typeof getVehicles>> = [];
@@ -25,7 +24,7 @@ export default async function CatalogPage({
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10" dir={isHe ? 'rtl' : 'ltr'}>
       <div className="mb-8">
-        <h1 className="text-4xl font-black text-gray-900 mb-2">{t('title')}</h1>
+        <h1 className="text-4xl font-black text-gray-900 mb-2">{isHe ? 'קטלוג רכבים להשכרה' : 'Rental Car Fleet in Israel'}</h1>
         {/* The catalogue lists only part of the fleet, so the count is
             never presented as the whole of what is available. */}
         <p className="text-gray-600 max-w-3xl">

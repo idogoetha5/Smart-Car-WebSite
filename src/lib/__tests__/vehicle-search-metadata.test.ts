@@ -53,3 +53,17 @@ describe('vehicle search metadata covers empty and generic inventory description
     expect(vehicleSearchMetadata(a, 'he', 'a', [a]).title).toEqual({ absolute: 'Mazda 2 להשכרה | SmartCar' });
   });
 });
+
+describe('commercial search intent and fuel identity', () => {
+  it('uses actual hybrid fuel rather than an electric category label', () => {
+    const hybrid = { ...vehicle, make: 'Hyundai', model: 'Ioniq', category: 'ELECTRIC', fuelType: 'HYBRID' } as Vehicle;
+    expect(vehicleSearchMetadata(hybrid, 'he').title).toEqual({ absolute: 'Hyundai Ioniq להשכרה – רכב היברידי | SmartCar' });
+    expect(vehicleSearchMetadata(hybrid, 'en').title).toEqual({ absolute: 'Hyundai Ioniq Rental – Hybrid Car | SmartCar' });
+  });
+  it('adds Hebrew name for Sienna and preserves the English name in description', () => {
+    const sienna = { ...vehicle, make: 'Toyota', model: 'Sienna', seats: 8, category: 'VAN' } as Vehicle;
+    expect(vehicleSearchMetadata(sienna, 'he').title).toEqual({ absolute: 'טויוטה סיינה להשכרה – רכב 8 מקומות | SmartCar' });
+    expect(vehicleSearchMetadata(sienna, 'he').description).toContain('Toyota Sienna');
+    expect(vehicleSearchMetadata(sienna, 'en').title).toEqual({ absolute: 'Toyota Sienna Rental – 8-Seater | SmartCar' });
+  });
+});

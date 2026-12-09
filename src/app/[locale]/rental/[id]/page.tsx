@@ -1,5 +1,5 @@
 import { siteUrl } from '@/lib/seo';
-import { vehicleSearchMetadata } from '@/lib/vehicle-search-metadata';
+import { vehicleSearchMetadata, vehicleHebrewName } from '@/lib/vehicle-search-metadata';
 import { vehicleRentalSchema, rentalSchemaJson } from '@/lib/vehicle-rental-schema';
 export const revalidate = 3600;
 
@@ -60,7 +60,11 @@ export default async function RentalDetailPage({
     locale === 'he' ? vehicle.descriptionHe : vehicle.descriptionEn;
 
   const baseUrl = siteUrl();
-  const vehicleJsonLd = vehicleRentalSchema(vehicle, locale, baseUrl);
+  const fleet = await getRentalPageVehicles().catch(() => []);
+  const canonicalId = preferredVehicleId(vehicle, fleet);
+  const vehicleJsonLd = vehicleRentalSchema(vehicle, locale, baseUrl, canonicalId);
+  const hebrewName = locale === 'he' ? vehicleHebrewName(vehicle) : undefined;
+  const advertisedPrice = vehicle.displayPricePerDay ?? vehicle.pricePerDay;
 
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
@@ -68,7 +72,7 @@ export default async function RentalDetailPage({
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: locale === 'he' ? 'ראשי' : 'Home', item: `${baseUrl}/${locale}` },
       { '@type': 'ListItem', position: 2, name: locale === 'he' ? 'צי הרכבים' : 'Vehicle Catalog', item: `${baseUrl}/${locale}/catalog` },
-      { '@type': 'ListItem', position: 3, name: `${vehicle.year} ${vehicle.make} ${vehicle.model}`, item: `${baseUrl}/${locale}/rental/${vehicle.id}` },
+      { '@type': 'ListItem', position: 3, name: `${vehicle.year} ${vehicle.make} ${vehicle.model}`, item: `${baseUrl}/${locale}/rental/${canonicalId}` },
     ],
   };
 
@@ -110,8 +114,15 @@ export default async function RentalDetailPage({
           </p>
 
           <h1 className="text-2xl lg:text-3xl font-black text-gray-900 mb-2">
-            {vehicle.make} {vehicle.model}
+            {hebrewName ? `${hebrewName} (${vehicle.make} ${vehicle.model})` : `${vehicle.make} ${vehicle.model}`}
           </h1>
+          {Number.isFinite(advertisedPrice) && advertisedPrice > 0 && (
+            <p className="text-sm font-medium text-[#2D5F5F] mb-3">
+              {locale === 'he'
+                ? `החל מ־${advertisedPrice.toLocaleString('he-IL')} ₪ ליום – אומדן לפני בחירת תאריכים; המחיר בפועל תלוי בתאריכים ובתנאים.`
+                : `From ₪${advertisedPrice.toLocaleString('en-US')} per day – indicative rate before dates; actual price depends on dates and terms.`}
+            </p>
+          )}
 
           <div className="flex flex-wrap gap-x-4 gap-y-2 my-3 lg:my-5 text-sm text-gray-600">
             <div className="flex items-center gap-1.5">
