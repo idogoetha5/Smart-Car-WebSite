@@ -2,7 +2,7 @@
 
 2026-12-09 — Raised all advertised starting leasing tiers by ₪300, with the cheapest monthly estimate now ₪3,000. The public leasing calculator uses the same base rates. Ordinary rental prices are unchanged. The optional damage-excess reduction/waiver daily price is ₪70 in the booking UI, server bookings calculation, insurance information page and new office quote presets; older records are unchanged. The retired toll-road bundle remains unavailable for new bookings.
 
-Change log: 2026-12-09 — raised leasing tiers and synchronized the damage waiver price; no database migration or unrelated site changes.
+Change log: 2026-12-09 — raised leasing tiers and synchronized the damage waiver price; no database migration or unrelated site changes. Pinned the historical dates in three test-only WhatsApp replay files so the December 8 itinerary remains testable after that date; no bot runtime changes.
 
 2026-12-08 — Customer verification: Vercel production request logs confirmed three HTTP 400 responses at 21:49; the form retained a rejected single-use Turnstile token. Prepared a scoped repair that refreshes the challenge after failed requests, prevents duplicate in-flight requests, and logs only fixed Cloudflare error codes. Server verification, rate limits, Supabase writes, storage, encryption and all existing form fields remain unchanged. Production publication and live end-to-end validation are pending.
 
