@@ -1,3 +1,4 @@
+import { RENTAL_DAMAGE_WAIVER_DAILY_PRICE } from '@/lib/pricing';
 import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/server';
 import { matchStatusFor } from '@/lib/booking-rules';
@@ -19,7 +20,7 @@ import { normalizeWhatsAppPhone } from '@/lib/rental-quote';
 import { isoToday } from '@/lib/rental-quote';
 
 const EXTRAS_PRICE: Record<string, number> = {
-  insurance: 45,
+  insurance: RENTAL_DAMAGE_WAIVER_DAILY_PRICE,
   baby_seat: 20,
   driver: 25,
 };
