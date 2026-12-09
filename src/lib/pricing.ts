@@ -1,17 +1,18 @@
 // ─── Leasing calculator constants ──────────────────────────────────────────
-// These MUST stay in sync with LeasingInquirySection.tsx
+// Shared by the advertised prices and the leasing inquiry calculator.
+// December 2026: increase every advertised starting tier by ₪300.
 
 export const LEASING_BASE_PRICE: Record<string, number> = {
-  MINI:       2940,
-  ECONOMY:    3150,
-  COMPACT:    3360,
-  SEDAN:      3680,
-  CROSSOVER:  4730,
-  SUV:        5780,
-  LUXURY:     7880,
-  VAN:        4730,
-  COMMERCIAL: 3990,
-  ELECTRIC:   3680,
+  MINI:       3333,
+  ECONOMY:    3556,
+  COMPACT:    3778,
+  SEDAN:      4111,
+  CROSSOVER:  5111,
+  SUV:        6222,
+  LUXURY:     8222,
+  VAN:        5111,
+  COMMERCIAL: 4333,
+  ELECTRIC:   4111,
 };
 
 export const LEASING_MILEAGE_MULTIPLIER: Record<string, number> = {
@@ -26,13 +27,23 @@ export const LEASING_DURATION_DISCOUNT: Record<number, number> = {
   42: 0.97, 48: 0.95, 54: 0.92, 60: 0.9,
 };
 
+export function calcLeasingPrice(category: string, mileage: string, duration: number): number {
+  return Math.round(
+    (LEASING_BASE_PRICE[category] ?? 3889) *
+    (LEASING_MILEAGE_MULTIPLIER[mileage] ?? 1) *
+    (LEASING_DURATION_DISCOUNT[duration] ?? 1)
+  );
+}
+
+export const RENTAL_DAMAGE_WAIVER_DAILY_PRICE = 70;
+
 /**
  * Returns the cheapest possible monthly leasing price for a vehicle category,
  * rounded UP to the nearest ₪100.
  * Cheapest config = lowest km (10,000) × longest contract (60 months).
  */
 export function calcMinLeasingPrice(category: string): number {
-  const base = LEASING_BASE_PRICE[category] ?? 3500;
+  const base = LEASING_BASE_PRICE[category] ?? 3889;
   const minKmMultiplier = Math.min(...Object.values(LEASING_MILEAGE_MULTIPLIER));
   const maxDurationDiscount = Math.min(...Object.values(LEASING_DURATION_DISCOUNT));
   const raw = Math.round(base * minKmMultiplier * maxDurationDiscount);
