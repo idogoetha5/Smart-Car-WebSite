@@ -2,9 +2,10 @@ import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { localeAlternates, ogImage, siteUrl } from '@/lib/seo';
-import { DELIVERY_CITIES, deliverySearchCopy, getDeliveryCity, hePrefix, isDeliveryRegion } from '@/lib/delivery-cities';
+import { DELIVERY_CITIES, DELIVERY_LOCAL_PLANNING, deliverySearchCopy, getDeliveryCity, hePrefix, isDeliveryRegion } from '@/lib/delivery-cities';
 import { BRANCHES, branchAddress, branchName, mapsUrl, wazeUrl } from '@/lib/branches';
 import { WHATSAPP_NUMBER } from '@/lib/constants';
+import { deliveryRateNotice } from '@/lib/delivery-pricing';
 
 export function generateStaticParams() {
   return DELIVERY_CITIES.map((c) => ({ city: c.slug }));
@@ -60,7 +61,7 @@ export default async function DeliveryCityPage({
     '@type': 'BreadcrumbList',
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: isHe ? 'ראשי' : 'Home', item: `${baseUrl}/${locale}` },
-      { '@type': 'ListItem', position: 2, name: isHe ? 'סניפים' : 'Branches', item: `${baseUrl}/${locale}/branches` },
+      { '@type': 'ListItem', position: 2, name: isHe ? 'מסירת רכב עד הבית' : 'Car rental delivery', item: `${baseUrl}/${locale}/services/delivery` },
       { '@type': 'ListItem', position: 3, name: isHe ? hePrefix('ב', c.nameHe) : `Delivery to ${name}`, item: `${baseUrl}/${locale}/delivery/${c.slug}` },
     ],
   };
@@ -84,6 +85,18 @@ export default async function DeliveryCityPage({
       <p className="text-gray-700 text-lg leading-relaxed mb-10">
         {isHe ? c.bodyHe : c.bodyEn}
       </p>
+
+      <section aria-labelledby="local-planning" className="mb-10 space-y-3 text-gray-700 leading-relaxed">
+        <h2 id="local-planning" className="text-xl font-bold text-[#0D2B2B]">
+          {isHe ? 'מתכננים את הנסיעה' : 'Planning your trip'}
+        </h2>
+        <p>{DELIVERY_LOCAL_PLANNING[c.slug][isHe ? 'he' : 'en']}</p>
+        <h2 className="text-xl font-bold text-[#0D2B2B]">{isHe ? 'מחיר המסירה והאיסוף' : 'Delivery and collection rates'}</h2>
+        <p>{deliveryRateNotice(isHe)}</p>
+        <Link href={`/${locale}/services/delivery`} className="inline-flex min-h-12 items-center font-semibold text-[#2D5F5F] underline underline-offset-4">
+          {isHe ? 'לשירות המסירה בכל הארץ' : 'See delivery across Israel'}
+        </Link>
+      </section>
 
       <section aria-labelledby="delivery-arrangements" className="mb-10 space-y-4 text-gray-700 leading-relaxed">
         <h2 id="delivery-arrangements" className="text-xl font-bold text-[#0D2B2B]">

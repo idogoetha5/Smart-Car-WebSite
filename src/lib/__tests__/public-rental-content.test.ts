@@ -3,11 +3,39 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import BranchPage, { generateMetadata as branchMetadata } from '@/app/[locale]/branches/[id]/page';
 import ServicePage, { generateMetadata as serviceMetadata } from '@/app/[locale]/services/[type]/page';
 import { metadata as adminMetadata } from '@/app/[locale]/admin/layout';
+import { DELIVERY_CITIES } from '@/lib/delivery-cities';
+import { deliveryRateNotice } from '@/lib/delivery-pricing';
 import { BRANCHES } from '@/lib/branches';
 import { BRANCH_RENTAL_ADVICE, LEASING_CATALOG_SEARCH, SERVICE_RENTAL_ADVICE, rentalCopy } from '@/lib/public-rental-content';
 
 describe('public rental search content and preserved private exclusion', () => {
   for (const locale of ['he', 'en']) {
+    it(`renders a delivery-rate and service-area hub in ${locale}`, async () => {
+      const props = { params: Promise.resolve({ locale, type: 'delivery' }) };
+      const metadata = await serviceMetadata(props);
+      const html = renderToStaticMarkup(await ServicePage(props));
+      expect(metadata.title).toEqual({ absolute: rentalCopy(SERVICE_RENTAL_ADVICE.delivery.title, locale) });
+      expect(metadata.alternates?.canonical).toBe(`/${locale}/services/delivery`);
+      expect(metadata.alternates?.languages).toMatchObject({ he: '/he/services/delivery', en: '/en/services/delivery' });
+      expect(html.match(/<h1\b/g)).toHaveLength(1);
+      expect(html).toContain(deliveryRateNotice(locale === 'he'));
+      for (const city of DELIVERY_CITIES) expect(html).toContain(`href="/${locale}/delivery/${city.slug}"`);
+      expect(html).toContain(`href="/${locale}/branches/airport"`);
+      const schemas = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map(match => JSON.parse(match[1]));
+      const serviceSchema = schemas.find(schema => schema['@type'] === 'Service');
+      expect(serviceSchema.areaServed).toEqual({ '@type': 'Country', name: locale === 'he' ? 'ישראל' : 'Israel' });
+      expect(serviceSchema.provider['@id']).toMatch(/\/#organization$/);
+      expect(serviceSchema.url).toMatch(new RegExp(`/${locale}/services/delivery$`));
+      expect(serviceSchema).not.toHaveProperty('offers');
+
+    });
+    it(`separates a single month of rental from leasing and corrects the commercial CTA in ${locale}`, async () => {
+      const monthly = renderToStaticMarkup(await ServicePage({ params: Promise.resolve({ locale, type: 'monthly' }) }));
+      expect(monthly).toContain(locale === 'he' ? 'כמה עולה השכרת רכב ל-30 יום?' : 'How much does a 30-day car rental cost?');
+      const commercial = renderToStaticMarkup(await ServicePage({ params: Promise.resolve({ locale, type: 'commercial' }) }));
+      expect(commercial).toContain(`href="/${locale}/rental?category=COMMERCIAL"`);
+      expect(commercial).not.toContain(`href="/${locale}/rental?category=VAN"`);
+    });
     it(`distinguishes the leasing catalogue from the service explainer in ${locale}`, () => {
       expect(rentalCopy(LEASING_CATALOG_SEARCH.title, locale)).not.toBe(rentalCopy(SERVICE_RENTAL_ADVICE.leasing.title, locale));
       expect(rentalCopy(LEASING_CATALOG_SEARCH.description, locale)).not.toBe(rentalCopy(SERVICE_RENTAL_ADVICE.leasing.description, locale));

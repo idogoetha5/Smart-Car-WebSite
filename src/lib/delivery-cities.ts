@@ -48,6 +48,63 @@ export interface DeliveryCity {
   bodyEn: string;
 }
 
+/** Practical, destination-specific planning advice — no invented local branch or
+ * guaranteed parking, journey time, stock, dispatch origin or delivery fee. */
+export const DELIVERY_LOCAL_PLANNING: Record<DeliveryCitySlug, { he: string; en: string }> = {
+  netanya: {
+    he: 'אם אתם מתארחים במלון סמוך לחוף, ציינו את שם המלון, הכניסה שבה נוח להיפגש ומספר המזוודות. למשפחה שיוצאת מנתניה לטיול של כמה ימים כדאי לבחור רכב לפי מקום למטען כשכל המושבים בשימוש.',
+    en: 'Staying at a hotel near the beach? Give the hotel name, a convenient entrance for handover and the number of suitcases. For a family trip from Netanya, choose a car with enough luggage room when every seat is occupied.',
+  },
+  raanana: {
+    he: 'אם הרכב מיועד ליום עבודה ברעננה, ציינו אם המסירה צריכה להתבצע בבית, במשרד או בנקודת מפגש נגישה לידו. לרכב חלופי במהלך תיקון בקשו הצעה לתקופה הצפויה ותנאי הארכה אם התיקון מתמשך.',
+    en: 'For a working day in Ra’anana, specify whether you need delivery at home, at the office or at a convenient nearby meeting point. If you need a car while yours is being repaired, ask about the expected rental period and how an extension would work.',
+  },
+  'petah-tikva': {
+    he: 'לנסיעה לפגישות באזורי התעסוקה בפתח תקווה, אפשר לבקש מסירה ליד המשרד ולסיים בנקודה אחרת. כשנדרש רכב להובלת ציוד, מסרו את מידות הפריטים, מספר הנוסעים והזמנים שבהם הציוד זמין להעמסה.',
+    en: 'For meetings in Petah Tikva’s business districts, you can request delivery by your workplace and a different return point. When carrying equipment, tell us the dimensions of the items, the number of passengers and when loading is possible.',
+  },
+  'rishon-lezion': {
+    he: 'לנסיעות משפחתיות מראשון לציון חשוב לציין אם דרושים מושבי ילדים ומקום לעגלות ולציוד. אם המסירה וההחזרה מתוכננות בשכונות שונות, שלחו שתי כתובות מלאות כדי שנוכל לבדוק כל כיוון בנפרד.',
+    en: 'Planning a family outing from Rishon LeZion? Tell us if you need child seats or space for pushchairs and luggage. If collection and return are planned in different neighbourhoods, send both full addresses so each leg can be checked separately.',
+  },
+  holon: {
+    he: 'למעבר דירה או לסידורים בחולון, חשבו גם על גובה הרכב ומידות פתח ההעמסה, ולא רק על מספר המושבים. אם מסירה נדרשת ברחוב צפוף, תאמו נקודת מפגש חוקית ונוחה מראש.',
+    en: 'For a move or errands in Holon, consider vehicle height and loading dimensions, not just its seat count. If the delivery address is on a busy street, agree on a convenient legal handover location in advance.',
+  },
+  'kfar-saba': {
+    he: 'אם אתם צריכים רכב בכפר סבא לתקופה של עבודה זמנית או עד להגעת רכב חדש, כדאי לרשום תאריך סיום משוער ונסועה צפויה. אם התוכנית משתנה, פנו אלינו לפני מועד ההחזרה כדי לבדוק הארכה.',
+    en: 'If you need a car in Kfar Saba for a temporary job or while waiting for a new vehicle, give your likely end date and expected mileage. If plans change, contact us before the return date to check an extension.',
+  },
+  ashdod: {
+    he: 'לנסיעות עבודה באזור הנמל והתעשייה באשדוד, ציינו מראש אם אתר המסירה מוגבל לכניסה או דורש תיאום בשער. לעסק שמשנע ציוד מומלץ לבקש אישור על כושר העמסה ומידות המסחרית המוצעת.',
+    en: 'For work around Ashdod’s port and industrial areas, let us know if the delivery site has restricted access or needs gate arrangements. Businesses carrying equipment should confirm the payload and dimensions of the proposed van.',
+  },
+  modiin: {
+    he: 'אם אתם מתכננים להגיע למודיעין ברכבת ולהמשיך ברכב, ציינו את נקודת המפגש הרצויה ואת שעת ההגעה. ביציאה לטיול והחזרה במקום אחר כדאי לציין מראש גם את יעד ההחזרה ואת המשך הנסיעה.',
+    en: 'If you plan to arrive in Modiin by train and continue by car, state your preferred meeting point and arrival time. When taking a trip and returning elsewhere, include the return location and your onward travel plans.',
+  },
+  haifa: {
+    he: 'בבקשה למסירה בחיפה או בקריות ציינו את השכונה והכתובת המדויקת. אם אתם מתארחים במלון או מגיעים לביקור בעיר, תכננו מקום מפגש נגיש וציינו את שעת הגעתכם, במיוחד אם אתם ממשיכים לטיול בצפון.',
+    en: 'For delivery in Haifa or the Krayot, specify the neighbourhood and exact address. If you are staying at a hotel or visiting the city, arrange an accessible meeting point and give your arrival time, particularly if you continue north.',
+  },
+  'beer-sheva': {
+    he: 'אם באר שבע היא נקודת יציאה לטיול בנגב, ציינו כמה אנשים וציוד נוסעים ומה סוג הדרך המתוכננת. בחרו רכב שמתאים לתנאי השימוש המאושרים בחוזה, ואל תניחו שכל רכב שכור מיועד לנסיעה בשטח.',
+    en: 'If Beer Sheva is your starting point for a Negev trip, tell us about the passengers, luggage and planned road conditions. Choose a vehicle suitable for the use authorised in the rental agreement; not every hire car is intended for off-road driving.',
+  },
+  center: {
+    he: 'בנסיעה בין ערים במרכז הארץ, למשל מסירה ברמת גן והחזרה בלוד, שלחו כתובת נפרדת לכל כיוון. אם הרכב צריך להיות זמין בתחילת יום עבודה, תאמו גם שעת מסירה ומקום מפגש מתאים מראש.',
+    en: 'For journeys between towns in central Israel, such as delivery in Ramat Gan and return in Lod, send a separate address for each leg. If the car is needed at the start of a working day, agree on a handover time and meeting location ahead of time.',
+  },
+  north: {
+    he: 'אם הטיול בצפון כולל כמה מקומות לינה, מסרו את נקודת המפגש הראשונה ואת כתובת ההחזרה הסופית. למשפחה עם ציוד לטיול שווה להשוות נפח מטען ומספר מושבים בפועל לפני שמחליטים על קטגוריה.',
+    en: 'If your northern Israel trip includes several overnight stops, give the first handover point and the final return address. Families with travel equipment should compare actual luggage space and seat count before choosing a car group.',
+  },
+  south: {
+    he: 'למסירה בדרום הארץ או לטיול ארוך שמתחיל בעיר אחת ומסתיים באחרת, תכננו מראש את זמני ההגעה והחזרה ואת המרחקים הצפויים. ציינו אם אתם זקוקים לרכב גדול, למקום לציוד או לנהגים נוספים.',
+    en: 'For delivery in southern Israel or a longer journey starting and ending in different cities, plan arrival and return times and expected driving distances. Tell us if you need a larger car, luggage space or additional drivers.',
+  },
+};
+
 export const DELIVERY_CITIES: DeliveryCity[] = [
   {
     slug: 'netanya',

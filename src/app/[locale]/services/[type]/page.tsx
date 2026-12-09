@@ -8,6 +8,8 @@ import PublicRentalAdvice from '@/components/content/PublicRentalAdvice';
 import ServiceExtras from '@/components/content/ServiceExtras';
 import { getRentalPageVehicles } from '@/lib/rental-page-data';
 import { canonicalVehicles } from '@/lib/vehicle-canonical';
+import { DELIVERY_CITIES, isDeliveryRegion } from '@/lib/delivery-cities';
+import { deliveryRateNotice } from '@/lib/delivery-pricing';
 
 type ServiceData = {
   titleHe: string;
@@ -180,7 +182,7 @@ const SERVICES: Record<string, ServiceData> = {
     featuresHe: ['מבחר גדלים', 'תקופות קצרות וארוכות', 'מסירה בתיאום', 'התאמה לצורכי העסק'],
     featuresEn: ['A range of sizes', 'Short and long periods', 'Coordinated delivery', 'Matched to the needs of the business'],
     cta: [
-      { labelHe: 'ראו רכבים מסחריים', labelEn: 'See commercial vehicles', href: 'rental?category=VAN', style: 'primary' },
+      { labelHe: 'ראו רכבים מסחריים', labelEn: 'See commercial vehicles', href: 'rental?category=COMMERCIAL', style: 'primary' },
       { labelHe: 'שליחת בקשה', labelEn: 'Send request', href: 'contact', style: 'secondary' },
     ],
   },
@@ -196,6 +198,20 @@ const SERVICES: Record<string, ServiceData> = {
     cta: [
       { labelHe: 'שליחת בקשה', labelEn: 'Send request', href: 'rental', style: 'primary' },
       { labelHe: 'כל הרכבים', labelEn: 'All vehicles', href: 'catalog', style: 'secondary' },
+    ],
+  },
+  delivery: {
+    titleHe: 'מסירה ואיסוף של רכב שכור – מחירון ואזורי שירות',
+    titleEn: 'Rental Car Delivery and Collection – Rates & Service Areas',
+    subtitleHe: 'מסירה והחזרה בכתובת שתבחרו, בתיאום מראש',
+    subtitleEn: 'Arranged delivery and collection at an address of your choice',
+    descHe: 'אפשר לבקש רכב שכור לבית, למלון או למשרד ולהחזיר אותו בכתובת אחרת. שלחו את שני המיקומים, התאריכים והשעות, ונציג יאשר את הרכב המתאים, זמינות ותנאים.',
+    descEn: 'Request delivery of your rental car to a home, hotel or office and arrange collection at another address. Send both locations, dates and times so a representative can confirm the vehicle, availability and terms.',
+    featuresHe: ['מסירה והחזרה בכתובות שונות', 'איסוף בסניפים בתל אביב, בהרצליה ובירושלים', 'שירות מסירה בנתב״ג בתיאום מראש', 'מחיר מסירה ברור לפני אישור ההשכרה'],
+    featuresEn: ['Delivery and return at different addresses', 'Collection at Tel Aviv, Herzliya and Jerusalem branches', 'Prearranged Ben Gurion Airport delivery', 'Delivery price confirmed before the rental'],
+    cta: [
+      { labelHe: 'שליחת בקשת השכרה', labelEn: 'Send a rental request', href: 'rental', style: 'primary' },
+      { labelHe: 'סניפים ונקודות שירות', labelEn: 'Branches and service locations', href: 'branches', style: 'secondary' },
     ],
   },
   monthly: {
@@ -288,12 +304,30 @@ export default async function ServicePage({
     ],
   };
 
+  const deliveryServiceJsonLd = type === 'delivery' ? {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    '@id': `${baseUrl}/#delivery-service`,
+    name: isHe ? 'מסירה ואיסוף של רכב שכור' : 'Rental car delivery and collection',
+    description: desc,
+    url: `${baseUrl}/${locale}/services/delivery`,
+    areaServed: { '@type': 'Country', name: isHe ? 'ישראל' : 'Israel' },
+    provider: { '@id': `${baseUrl}/#organization` },
+  } : null;
+
   return (
     <div dir={isHe ? 'rtl' : 'ltr'} className="min-h-screen">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd).replace(/</g, '\\u003c') }}
       />
+
+      {deliveryServiceJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(deliveryServiceJsonLd).replace(/</g, '\\u003c') }}
+        />
+      )}
 
       {/* Hero */}
       <div className="bg-[#0D2B2B] py-20 px-6 text-center">
@@ -336,6 +370,40 @@ export default async function ServicePage({
         <div className="max-w-3xl mx-auto px-4 sm:px-6 py-4">
           <PublicRentalAdvice advice={SERVICE_RENTAL_ADVICE[type]} locale={locale} />
         </div>
+      )}
+
+      {type === 'delivery' && (
+        <section className="max-w-4xl mx-auto px-4 sm:px-6 py-10 text-start" aria-labelledby="delivery-rates">
+          <h2 id="delivery-rates" className="text-2xl font-bold text-[#0D2B2B] mb-4">
+            {isHe ? 'כמה עולה מסירה או איסוף בכתובת?' : 'How much does delivery or collection cost?'}
+          </h2>
+          <p className="text-gray-700 leading-relaxed mb-3">{deliveryRateNotice(isHe)}</p>
+          <p className="text-gray-700 mb-6">
+            {isHe ? 'שירות נתב״ג הוא שירות נפרד, בתוספת 150 ₪ לכל כיוון.' : 'Ben Gurion Airport service is separate and costs ₪150 per direction.'}
+            {' '}
+            <Link href={`/${locale}/branches/airport`} className="font-semibold text-[#2D5F5F] underline underline-offset-4">
+              {isHe ? 'פרטי השירות בנתב״ג' : 'Airport service details'}
+            </Link>
+          </p>
+          <nav aria-labelledby="delivery-areas">
+            <h2 id="delivery-areas" className="text-xl font-bold text-[#0D2B2B] mb-3">
+              {isHe ? 'אזורי מסירה בישראל' : 'Delivery areas in Israel'}
+            </h2>
+            <p className="text-gray-700 mb-4">
+              {isHe ? 'בחרו יעד מסירה לקבלת מידע לתכנון ההשכרה. אלה אזורי שירות בתיאום מראש, לא סניפי SmartCar נוספים.' : 'Select a delivery area for local rental planning information. These are prearranged service areas, not additional SmartCar branches.'}
+            </p>
+            <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {DELIVERY_CITIES.map(city => (
+                <li key={city.slug}>
+                  <Link href={`/${locale}/delivery/${city.slug}`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-white px-4 py-3 font-semibold text-[#2D5F5F] hover:bg-[#EDF5F5]">
+                    {isHe ? city.nameHe : city.nameEn}
+                    <span className="text-xs ms-2 text-gray-600">{isDeliveryRegion(city) ? (isHe ? 'אזור' : 'Region') : (isHe ? 'עיר' : 'City')}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </section>
       )}
 
       <ServiceExtras type={type} locale={locale} fleet={fleet} />

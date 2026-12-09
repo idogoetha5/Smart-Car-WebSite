@@ -2,6 +2,7 @@ import Link from 'next/link';
 import type { Vehicle } from '@/types';
 import type { BranchLocal } from '@/lib/branch-local-content';
 import { vehicleType } from '@/lib/vehicle-search-metadata';
+import { deliveryRateNotice } from '@/lib/delivery-pricing';
 
 /** Fleet examples, directions, driving distances and local tips on a branch page. */
 export default function BranchLocalGuide({ local, city, locale, vehicles }: { local: BranchLocal; city: string; locale: string; vehicles: readonly Vehicle[] }) {
@@ -51,6 +52,17 @@ export default function BranchLocalGuide({ local, city, locale, vehicles }: { lo
           {isHe ? (city === 'נתב"ג' ? 'איך מקבלים את הרכב בנתב״ג' : `איך מגיעים לסניף ב${city}`) : (city === 'Ben Gurion Airport' ? 'How you receive the car at the airport' : `Getting to the ${city} branch`)}
         </h2>
         <p className="text-gray-700 leading-relaxed">{local.arrival[lang]}</p>
+      </section>
+
+      <section className="mb-8" aria-labelledby="branch-delivery">
+        <h2 id="branch-delivery" className="text-2xl font-bold text-[#0D2B2B] mb-3">
+          {isHe ? 'מסירה ואיסוף של רכב שכור בכתובת שלכם' : 'Rental car delivery and collection at your address'}
+        </h2>
+        <p className="text-gray-700 leading-relaxed">{deliveryRateNotice(isHe)}</p>
+        <p className="mt-2 text-gray-700 leading-relaxed">{isHe ? 'שירות בנתב״ג מחושב בנפרד: 150 ₪ לכל כיוון.' : 'Airport service is priced separately: ₪150 per direction.'}</p>
+        <Link href={`/${locale}/services/delivery`} className="mt-2 inline-flex min-h-12 items-center font-semibold text-[#2D5F5F] underline underline-offset-4">
+          {isHe ? 'מחירון מסירה עד הבית ואזורי השירות' : 'Door-to-door delivery rates and coverage'}
+        </Link>
       </section>
 
       <section className="mb-8" aria-labelledby="branch-distances">

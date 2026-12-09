@@ -101,10 +101,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/en/cookies`, lastModified: SEO_TOP3_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
     ...[
       'business', 'commercial', 'daily', 'hourly',
-      'leasing', 'monthly', 'new-driver', 'sale', 'weekly', '7-seater', '8-seater',
+      'leasing', 'monthly', 'new-driver', 'sale', 'weekly', '7-seater', '8-seater', 'delivery',
     ].flatMap((type) => [
-      { url: `${baseUrl}/he/services/${type}`, lastModified: ['weekly', '7-seater', '8-seater', 'monthly'].includes(type) ? SEO_TOP3_LAST_MODIFIED : RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
-      { url: `${baseUrl}/en/services/${type}`, lastModified: ['weekly', '7-seater', '8-seater', 'monthly'].includes(type) ? SEO_TOP3_LAST_MODIFIED : RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
+      { url: `${baseUrl}/he/services/${type}`, lastModified: ['weekly', '7-seater', '8-seater', 'monthly', 'delivery', 'commercial'].includes(type) ? SEO_TOP3_LAST_MODIFIED : RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
+      { url: `${baseUrl}/en/services/${type}`, lastModified: ['weekly', '7-seater', '8-seater', 'monthly', 'delivery', 'commercial'].includes(type) ? SEO_TOP3_LAST_MODIFIED : RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
     ]),
   ];
 

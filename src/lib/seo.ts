@@ -12,8 +12,8 @@ import type { Metadata } from 'next';
  * `path` is the route below the locale segment, with no leading slash
  * ('' for the home page, 'services/new-driver' for a nested route).
  * Paths are relative — `metadataBase` in the locale layout resolves them
- * against NEXT_PUBLIC_APP_URL, so the canonical host is configured in
- * exactly one place.
+ * against the public canonical origin from siteUrl(). Preview and local
+ * environment URLs must never become canonical search URLs.
  */
 export function localeAlternates(locale: string, path = ''): Metadata['alternates'] {
   const suffix = path ? `/${path}` : '';
@@ -47,6 +47,36 @@ export function ogImage(locale: string) {
 }
 
 /**
+ * Keep the search snippet and social previews identical for public landing
+ * pages. Open Graph is merged as one field by Next.js, so setting only the
+ * URL in a child would discard the image and other properties from the layout.
+ */
+export function publicPageMetadata(locale: string, path: string, title: string, description: string): Metadata {
+  const image = ogImage(locale);
+  const url = `/${locale}${path ? `/${path}` : ''}`;
+  return {
+    title: { absolute: title },
+    description,
+    alternates: localeAlternates(locale, path),
+    openGraph: {
+      title,
+      description,
+      url,
+      siteName: 'SmartCar',
+      locale: locale === 'he' ? 'he_IL' : 'en_US',
+      type: 'website',
+      images: [image],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title,
+      description,
+      images: [{ url: image.url, alt: image.alt }],
+    },
+  };
+}
+
+/**
  * Private / transactional routes: keep them out of the index at the
  * document level too, not only via the X-Robots-Tag header set in
  * next.config.ts (headers don't apply to client-side navigations).
@@ -57,9 +87,13 @@ export const NOINDEX: Metadata['robots'] = {
   googleBot: { index: false, follow: false },
 };
 
-/** Absolute site origin used inside structured data (same source as the sitemap). */
+/**
+ * Stable, public SEO origin used in metadata, hreflang, structured data and
+ * sitemap. NEXT_PUBLIC_APP_URL is for application links; a staging or local
+ * value must not publish search signals for a different host.
+ */
 export function siteUrl(): string {
-  return (process.env.NEXT_PUBLIC_APP_URL || 'https://www.smartcar.co.il').replace(/\/$/, '');
+  return 'https://www.smartcar.co.il';
 }
 
 export const ORGANIZATION_ID = '/#organization';
