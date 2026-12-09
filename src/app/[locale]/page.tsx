@@ -1,6 +1,6 @@
 import { BRANCHES, branchAddress, branchName, getBranch, mapsUrl, wazeUrl } from '@/lib/branches';
 import NewTabHint from '@/components/ui/NewTabHint';
-import { localeAlternates, siteUrl } from '@/lib/seo';
+import { publicPageMetadata, siteUrl } from '@/lib/seo';
 import type { Metadata } from 'next';
 import { setRequestLocale } from 'next-intl/server';
 import Link from 'next/link';
@@ -16,20 +16,13 @@ export async function generateMetadata({
   const { locale } = await params;
   setRequestLocale(locale);
   const isHe = locale === 'he';
-  return {
-    // `absolute` bypasses the layout's "%s | SmartCar" template, which
-    // would otherwise append a second "| SmartCar" to a title that already
-    // carries the brand.
-    title: {
-      absolute: isHe
-        ? 'השכרת רכב עם מסירה עד הבית בכל הארץ | SmartCar'
-        : 'Car Rental in Israel with Delivery to Your Door | SmartCar',
-    },
-    description: isHe
-      ? 'השכרת רכב ב-SmartCar: יותר מ־400 רכבים, ארבעה סניפים ומסירה עד הבית בכל הארץ. השכרה יומית, חודשית ולפי שעה, ליסינג ומענה אנושי 24/7.'
-      : 'Car rental in Israel with SmartCar: 400+ vehicles, four branches and delivery to your door anywhere in the country. Daily, monthly and hourly rental, leasing and 24/7 human support.',
-    alternates: localeAlternates(locale),
-  };
+  const title = isHe
+    ? 'השכרת רכב עם מסירה עד הבית בכל הארץ | SmartCar'
+    : 'Car Rental in Israel with Delivery to Your Door | SmartCar';
+  const description = isHe
+    ? 'השכרת רכב ב-SmartCar: יותר מ־400 רכבים, שלושה סניפים ושירות נתב״ג. מסירה עד הבית בכל הארץ, השכרה יומית, חודשית ולפי שעה, ליסינג ומענה אנושי 24/7.'
+    : 'Car rental in Israel with SmartCar: 400+ vehicles, three branches and airport service. Door-to-door delivery, daily, monthly and hourly rentals, leasing and 24/7 human support.';
+  return publicPageMetadata(locale, '', title, description);
 }
 import Image from 'next/image';
 import { Suspense } from 'react';
@@ -117,9 +110,10 @@ export default async function HomePage({
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'AutoRental',
-    name: 'SmartCar',
+    '@id': `${baseUrl}/#branch-${herzliya.id}`,
+    name: `SmartCar ${branchName(herzliya, locale)}`,
     description: isHe ? 'השכרת רכב עד בית הלקוח – צי רכבים איכותי בכל ישראל' : 'Car rental delivered to your door – quality fleet across Israel',
-    url: `${baseUrl}/${locale}`,
+    url: `${baseUrl}/${locale}/branches/${herzliya.id}`,
     telephone: '+972-9-9509757',
     email: 'office@smartcar.co.il',
     priceRange: '₪₪',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { vehicleSearchMetadata } from '@/lib/vehicle-search-metadata';
+import { vehicleHebrewName, vehicleSearchMetadata } from '@/lib/vehicle-search-metadata';
 import type { Vehicle } from '@/types';
 
 const vehicle = {
@@ -65,5 +65,54 @@ describe('commercial search intent and fuel identity', () => {
     expect(vehicleSearchMetadata(sienna, 'he').title).toEqual({ absolute: 'טויוטה סיינה להשכרה – רכב 8 מקומות | SmartCar' });
     expect(vehicleSearchMetadata(sienna, 'he').description).toContain('Toyota Sienna');
     expect(vehicleSearchMetadata(sienna, 'en').title).toEqual({ absolute: 'Toyota Sienna Rental – 8-Seater | SmartCar' });
+  });
+});
+
+describe('verified Hebrew aliases retain established titles and official names', () => {
+  const aliases = [
+    ['Toyota', 'Sienna', 'טויוטה סיינה'], ['Kia', 'Carnival', 'קיה קרניבל'],
+    ['Toyota', 'Aygo X', 'טויוטה אייגו X'], ['Mitsubishi', 'Space Star', 'מיצובישי ספייס סטאר'],
+    ['Kia', 'Picanto', 'קיה פיקנטו'], ['Hyundai', 'i10', 'יונדאי i10'],
+    ['Kia', 'Rio', 'קיה ריו'], ['Dacia', 'Sandero', "דאצ'יה סנדרו"],
+    ['Hyundai', 'i20', 'יונדאי i20'], ['Mazda', '2', 'מאזדה 2'],
+    ['Toyota', 'Yaris', 'טויוטה יאריס'], ['Seat', 'Arona', 'סיאט ארונה'],
+    ['Hyundai', 'Kona', 'יונדאי קונה'], ['Kia', 'Stonic', 'קיה סטוניק'],
+    ['Chery', 'FX', "צ'רי FX"], ['Hyundai', 'Ioniq', 'יונדאי איוניק'],
+    ['Nissan', 'Sentra', 'ניסאן סנטרה'], ['Toyota', 'Yaris Cross', 'טויוטה יאריס קרוס'],
+    ['Toyota', 'Corolla', 'טויוטה קורולה'], ['Chery', 'Arrizo', "צ'רי אריזו"],
+    ['Hyundai', 'Elantra', 'יונדאי אלנטרה'], ['Nissan', 'Juke', "ניסאן ג'וק"],
+    ['Kia', 'Seltos', 'קיה סלטוס'], ['Citroen', 'Berlingo', 'סיטרואן ברלינגו'],
+    ['Mazda', '3', 'מאזדה 3'], ['Chery', 'Tiggo 4 Pro', "צ'רי טיגו 4 פרו"],
+    ['Nissan', 'Qashqai', 'ניסאן קשקאי'], ['Hyundai', 'Bayon', 'יונדאי באיון'],
+    ['Xpeng', 'G3', 'אקספנג G3'], ['Renault', 'Koleos', 'רנו קולאוס'],
+    ['Subaru', 'Crosstrek', 'סובארו קרוסטרק'], ['Jaecoo', '7', "ג'אקו 7"],
+    ['Chery', 'Tiggo 7', "צ'רי טיגו 7"], ['Fiat', 'Doblo', 'פיאט דובלו'],
+    ['Kia', 'Sportage', "קיה ספורטאז'"], ['Mitsubishi', 'Eclipse Cross', 'מיצובישי אקליפס קרוס'],
+    ['Kia', 'Sorento', 'קיה סורנטו'], ['Chery', 'Tiggo 8', "צ'רי טיגו 8"],
+    ['Chevrolet', 'Traverse', 'שברולט טראוורס'], ['BMW', 'X1', 'ב.מ.וו X1'],
+    ['Audi', 'A3 Sportback', 'אודי A3 ספורטבק'], ['BMW', 'Series 5', 'ב.מ.וו סדרה 5'],
+    ['BMW', 'Series 1', 'ב.מ.וו סדרה 1'], ['BMW', 'X2', 'ב.מ.וו X2'],
+    ['Mercedes', 'C180', 'מרצדס C180'],
+  ];
+
+  it.each(aliases)('supports %s %s with Hebrew alias %s', (make, model, alias) => {
+    const record = { ...vehicle, make, model };
+    expect(vehicleHebrewName(record)).toBe(alias);
+    const metadata = vehicleSearchMetadata(record, 'he');
+    expect(metadata.description).toContain(alias);
+    expect(metadata.description).toContain(`${make} ${model}`);
+    const englishMetadata = vehicleSearchMetadata(record, 'en');
+    expect(englishMetadata.description).toContain(`${make} ${model}`);
+    expect(englishMetadata.description).not.toContain(alias);
+    const existingTitleAlias = aliases.slice(0, 6).some(entry => entry[0] === make && entry[1] === model);
+    expect(metadata.title).toEqual({ absolute: `${existingTitleAlias ? alias : `${make} ${model}`} להשכרה | SmartCar` });
+    expect(englishMetadata.title).toEqual({ absolute: `${make} ${model} Rental in Israel | SmartCar` });
+  });
+
+  it('normalizes casing and incidental whitespace without guessing unverified models', () => {
+    expect(vehicleHebrewName({ ...vehicle, make: '  Nissan ', model: ' QASHQAI  ' })).toBe('ניסאן קשקאי');
+    expect(vehicleHebrewName({ ...vehicle, make: 'Chery', model: 'Tiggo  4 Pro' })).toBe("צ'רי טיגו 4 פרו");
+    expect(vehicleHebrewName({ ...vehicle, make: 'Toyota', model: 'Unknown' })).toBeUndefined();
+    expect(vehicleHebrewName({ id: 'invalid' } as Vehicle)).toBeUndefined();
   });
 });

@@ -5,16 +5,19 @@ import type { VehicleFilters, VehicleCategory, Transmission, FuelType } from '@/
 
 interface VehicleFiltersProps {
   filters: VehicleFilters;
+  priceRange: { min: number; max: number; step: number };
   onChange: (filters: VehicleFilters) => void;
 }
 
 export default function VehicleFiltersPanel({
   filters,
+  priceRange,
   onChange,
 }: VehicleFiltersProps) {
   const t = useTranslations('catalog');
   const locale = useLocale();
   const isHe = locale === 'he';
+  const priceLimit = Math.min(priceRange.max, filters.maxPricePerDay ?? priceRange.max);
 
   const categories: Array<{ value: VehicleCategory | 'ALL' | 'ECONOMY_COMPACT'; label: string }> = [
     { value: 'ALL', label: t('all_categories') },
@@ -107,24 +110,26 @@ export default function VehicleFiltersPanel({
 
       <div>
         <label className="block text-sm font-semibold text-gray-700 mb-2">
-          {t('filter_price')}: ₪{filters.maxPricePerDay ?? 1000}
+          {t('filter_price')}: ₪{priceLimit}
         </label>
         <input
           type="range"
           dir="ltr"
-          aria-label={`${t('filter_price')}: ₪${filters.maxPricePerDay ?? 1000}`}
-          min={100}
-          max={1000}
-          step={50}
-          value={filters.maxPricePerDay ?? 1000}
+          aria-label={`${t('filter_price')}: ₪${priceLimit}`}
+          min={priceRange.min}
+          max={priceRange.max}
+          step={priceRange.step}
+          value={priceLimit}
           onChange={(e) =>
-            onChange({ ...filters, maxPricePerDay: Number(e.target.value) })
+            // Moving back to the end clears the cap; every advertised price
+            // remains reachable even when the fleet changes later.
+            onChange({ ...filters, maxPricePerDay: Number(e.target.value) === priceRange.max ? undefined : Number(e.target.value) })
           }
           className="w-full accent-blue-600"
         />
         <div dir="ltr" className="flex justify-between text-xs text-gray-600 mt-1">
-          <span>₪100</span>
-          <span>₪1000</span>
+          <span>₪{priceRange.min}</span>
+          <span>₪{priceRange.max}</span>
         </div>
       </div>
 

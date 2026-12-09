@@ -84,6 +84,7 @@ export const SERVICE_QUESTIONS: Record<string, ServiceQuestion[]> = {
     DOCUMENTS,
   ],
   'new-driver': [AGE, INSURANCE, DOCUMENTS, CANCELLATION],
+  delivery: [DELIVERY, AIRPORT, DOCUMENTS],
   monthly: [
     RENT_VS_LEASE,
     DELIVERY,
@@ -164,6 +165,7 @@ export function serviceVehicles(type: string, fleet: readonly Vehicle[]): Vehicl
 
 export const RELATED_PAGES: { path: string; he: string; en: string }[] = [
   { path: 'services/daily', he: 'השכרת רכב ליום', en: 'Daily car rental' },
+  { path: 'services/delivery', he: 'השכרת רכב עד הבית', en: 'Car rental delivery' },
   { path: 'services/monthly', he: 'השכרת רכב לחודש', en: 'Monthly car rental' },
   { path: 'services/weekly', he: 'השכרת רכב לשבוע', en: 'Weekly car rental' },
   { path: 'services/7-seater', he: 'השכרת רכב 7 מקומות', en: '7-seater car rental' },

@@ -125,6 +125,7 @@ export default function Footer() {
               {[
                 { href: `/${locale}/rental`,           labelHe: 'השכרת רכב יומית',  labelEn: 'Daily Car Rental' },
                 { href: `/${locale}/services/monthly`, labelHe: 'השכרת רכב לחודש', labelEn: 'Monthly Car Rental' },
+                { href: `/${locale}/services/delivery`, labelHe: 'השכרת רכב עד הבית', labelEn: 'Car Rental Delivery' },
                 { href: `/${locale}/services/hourly`, labelHe: 'השכרת רכב לפי שעה', labelEn: 'Hourly Car Rental' },
                 { href: `/${locale}/services/commercial`, labelHe: 'השכרת רכב מסחרי', labelEn: 'Commercial Vehicle Rental' },
                 { href: `/${locale}/services/business`, labelHe: 'השכרת רכב לעסקים', labelEn: 'Business Car Rental' },

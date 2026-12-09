@@ -33,18 +33,74 @@ function needsYear(vehicle: Vehicle, fleet: readonly Vehicle[]): boolean {
   return fleet.some(other => other.id !== vehicle.id && other.isAvailable && key(other) === key(vehicle) && other.year && other.year !== vehicle.year);
 }
 
-// Existing names are retained for international customers; add only known
-// Hebrew names for the high-intent models, not inferred transliterations.
+// Preserve the six already-published Hebrew titles rather than changing
+// every model's title at once. Additional verified aliases are used in
+// descriptions, on model pages and in fleet search, keeping the official
+// Latin model name and its existing search signals intact.
+const HEBREW_TITLE_MODELS: Readonly<Record<string, string>> = {
+  'toyota sienna': 'טויוטה סיינה',
+  'kia carnival': 'קיה קרניבל',
+  'toyota aygo x': 'טויוטה אייגו X',
+  'mitsubishi space star': 'מיצובישי ספייס סטאר',
+  'kia picanto': 'קיה פיקנטו',
+  'hyundai i10': 'יונדאי i10',
+};
+
+// Explicit model aliases, checked against local importer pages and Israeli
+// automotive catalogues on 2026-12-09 for the publicly listed fleet.
+// This is not a general transliterator: an unknown model gets no alias.
+// Only the name is translated; no generation, trim, fuel or other
+// equipment is inferred (e.g. Arrizo is not renamed to Arrizo 8).
+const HEBREW_MODEL_ALIASES: Readonly<Record<string, string>> = {
+  ...HEBREW_TITLE_MODELS,
+  'kia rio': 'קיה ריו',
+  'dacia sandero': "דאצ'יה סנדרו",
+  'hyundai i20': 'יונדאי i20',
+  'mazda 2': 'מאזדה 2',
+  'toyota yaris': 'טויוטה יאריס',
+  'seat arona': 'סיאט ארונה',
+  'hyundai kona': 'יונדאי קונה',
+  'kia stonic': 'קיה סטוניק',
+  'chery fx': "צ'רי FX",
+  'hyundai ioniq': 'יונדאי איוניק',
+  'nissan sentra': 'ניסאן סנטרה',
+  'toyota yaris cross': 'טויוטה יאריס קרוס',
+  'toyota corolla': 'טויוטה קורולה',
+  'chery arrizo': "צ'רי אריזו",
+  'hyundai elantra': 'יונדאי אלנטרה',
+  'nissan juke': "ניסאן ג'וק",
+  'kia seltos': 'קיה סלטוס',
+  'citroen berlingo': 'סיטרואן ברלינגו',
+  'mazda 3': 'מאזדה 3',
+  'chery tiggo 4 pro': "צ'רי טיגו 4 פרו",
+  'nissan qashqai': 'ניסאן קשקאי',
+  'hyundai bayon': 'יונדאי באיון',
+  'xpeng g3': 'אקספנג G3',
+  'renault koleos': 'רנו קולאוס',
+  'subaru crosstrek': 'סובארו קרוסטרק',
+  'jaecoo 7': "ג'אקו 7",
+  'chery tiggo 7': "צ'רי טיגו 7",
+  'fiat doblo': 'פיאט דובלו',
+  'kia sportage': "קיה ספורטאז'",
+  'mitsubishi eclipse cross': 'מיצובישי אקליפס קרוס',
+  'kia sorento': 'קיה סורנטו',
+  'chery tiggo 8': "צ'רי טיגו 8",
+  'chevrolet traverse': 'שברולט טראוורס',
+  'bmw x1': 'ב.מ.וו X1',
+  'audi a3 sportback': 'אודי A3 ספורטבק',
+  'bmw series 5': 'ב.מ.וו סדרה 5',
+  'bmw series 1': 'ב.מ.וו סדרה 1',
+  'bmw x2': 'ב.מ.וו X2',
+  'mercedes c180': 'מרצדס C180',
+};
+
+function modelKey(vehicle: Vehicle): string {
+  return `${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
 export function vehicleHebrewName(vehicle: Vehicle): string | undefined {
-  const names: Record<string, string> = {
-    'toyota sienna': 'טויוטה סיינה',
-    'kia carnival': 'קיה קרניבל',
-    'toyota aygo x': 'טויוטה אייגו X',
-    'mitsubishi space star': 'מיצובישי ספייס סטאר',
-    'kia picanto': 'קיה פיקנטו',
-    'hyundai i10': 'יונדאי i10',
-  };
-  return names[`${vehicle.make} ${vehicle.model}`.trim().toLowerCase()];
+  const key = modelKey(vehicle);
+  return Object.prototype.hasOwnProperty.call(HEBREW_MODEL_ALIASES, key) ? HEBREW_MODEL_ALIASES[key] : undefined;
 }
 
 export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonicalId = vehicle.id, fleet: readonly Vehicle[] = []): Metadata {
@@ -52,7 +108,7 @@ export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonica
   const isHe = locale === 'he';
   const name = `${vehicle.make} ${vehicle.model}`;
   const translated = isHe ? vehicleHebrewName(vehicle) : undefined;
-  const localizedName = translated || name;
+  const localizedName = isHe ? HEBREW_TITLE_MODELS[modelKey(vehicle)] || name : name;
   const titleName = needsYear(vehicle, fleet) ? `${localizedName} ${vehicle.year}` : localizedName;
   const type = vehicleType(vehicle, isHe);
   const title = isHe

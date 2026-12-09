@@ -101,6 +101,16 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/(.*)', headers: securityHeaders },
+      // Deployment and preview aliases can serve the same content as the
+      // custom domain. Keep those aliases usable for testing and sharing,
+      // but do not let them compete with the production search URLs.
+      // Match the actual request host, not VERCEL_ENV (production aliases
+      // may also be *.vercel.app). The custom domain is never matched.
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: '(?:[a-z0-9-]+\\.)+vercel\\.app' }],
+        headers: noIndexHeaders,
+      },
       // Public photos are served with max-age=0 by default, so every visit re-checked each one.
       // A day in the browser and a month of background refresh; file names change when a photo does.
       { source: '/images/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }] },
