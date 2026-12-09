@@ -1,3 +1,4 @@
+import { RENTAL_DAMAGE_WAIVER_DAILY_PRICE } from '@/lib/pricing';
 import JsonLd from '@/components/seo/JsonLd';
 import { localeAlternates, breadcrumbJsonLd } from '@/lib/seo';
 import type { Metadata } from 'next';
@@ -193,7 +194,7 @@ export default async function InsurancePage({ params }: { params: Promise<{ loca
                 </p>
               </div>
               <div className={isHe ? 'text-right' : 'text-left'}>
-                <p className="text-3xl font-black text-[#B64916]">₪45</p>
+                <p className="text-3xl font-black text-[#B64916]">₪{RENTAL_DAMAGE_WAIVER_DAILY_PRICE}</p>
                 <p className="text-sm text-gray-600">{isHe ? 'לכל יום שכירות' : 'per rental day'}</p>
                 <p className="text-xs text-gray-600 mt-1">{priceNote}</p>
               </div>
