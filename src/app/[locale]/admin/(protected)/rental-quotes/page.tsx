@@ -21,6 +21,8 @@ import {
   useState,
 } from 'react';
 import { BRANCHES } from '@/lib/branches';
+import { deliveryFeeForDistance, deliveryLocationType, mapsDeliveryDirections } from '@/lib/delivery-pricing';
+import { AIRPORT_SURCHARGE_ILS } from '@/lib/booking-notices';
 import {
   RENTAL_EXTRA_PRESETS,
   addIsoDays,
@@ -1419,6 +1421,7 @@ export function RentalQuoteBuilder({
                   value={fuelPolicy}
                   onChange={setFuelPolicy}
                 />
+                <DeliveryFeeCalculator key={JSON.stringify([pickupLocation, returnLocation])} pickup={pickupLocation} collection={returnLocation} isHe={isHe} onApply={setDeliveryFee} />
                 <Field
                   label={t.deliveryFee}
                   value={String(deliveryFee)}
@@ -1511,6 +1514,58 @@ function Section({
       <h2 className="mb-2 font-black text-gray-900">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** No paid routing API: the representative checks the driving distance in Maps,
+ * enters the verified shortest branch distance, and applies the tariff. */
+function DeliveryFeeCalculator({ pickup, collection, isHe, onApply }: {
+  pickup: string;
+  collection: string;
+  isHe: boolean;
+  onApply: (fee: number) => void;
+}) {
+  const [distances, setDistances] = useState(['', '']);
+  const legs = [pickup, collection];
+  const fees = legs.map((location, index) => {
+    const type = deliveryLocationType(location);
+    if (type === 'branch' || type === 'empty') return 0;
+    if (type === 'airport') return AIRPORT_SURCHARGE_ILS;
+    return distances[index].trim() === '' ? null : deliveryFeeForDistance(Number(distances[index]));
+  });
+  if (!legs.some(location => ['address', 'airport'].includes(deliveryLocationType(location)))) return null;
+  const total = fees.some(fee => fee === null) ? null : fees.reduce<number>((sum, fee) => sum + (fee ?? 0), 0);
+  return (
+    <details className="rounded-xl border border-[#B8D8D8] bg-[#F4F7F7] p-3 sm:col-span-2">
+      <summary className="cursor-pointer font-bold text-[#2D5F5F]">{isHe ? 'מחשבון דמי מסירה ואיסוף' : 'Delivery and collection calculator'}</summary>
+      <p className="mt-2 text-xs text-gray-600">{isHe ? 'בדקו מרחק נסיעה מכל סניף במפות והזינו את המרחק הקצר ביותר. נתב״ג: 150 ₪ לכל כיוון.' : 'Check driving distance from each branch in Maps and enter the shortest distance. Airport: ₪150 each way.'}</p>
+      {legs.map((location, index) => {
+        const type = deliveryLocationType(location);
+        if (type !== 'address' && type !== 'airport') return null;
+        return (
+          <div key={index} className="mt-3 rounded-lg bg-white p-3">
+            <p className="text-sm font-bold">{index === 0 ? (isHe ? 'מסירה ללקוח' : 'Delivery to customer') : (isHe ? 'איסוף מהלקוח' : 'Collection from customer')}</p>
+            {type === 'address' && <>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {BRANCHES.filter(branch => branch.id !== 'airport').map(branch => (
+                  <a key={branch.id} href={mapsDeliveryDirections(branch, location, index === 1)} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center rounded-lg border border-[#B8D8D8] px-3 text-sm text-[#2D5F5F]">
+                    {isHe ? branch.nameHe : branch.nameEn} ↗
+                  </a>
+                ))}
+              </div>
+              <label className="mt-2 block text-sm">
+                {isHe ? 'מרחק נסיעה מאומת (ק״מ)' : 'Verified driving distance (km)'}
+                <input type="number" min="0" step="0.1" value={distances[index]} onChange={event => setDistances(previous => previous.map((value, i) => i === index ? event.target.value : value))} className="mt-1 min-h-11 w-full rounded-lg border border-gray-300 px-3 text-base" />
+              </label>
+            </>}
+            <p className="mt-2 text-sm font-bold">{fees[index] === null ? (isHe ? 'נדרש מרחק מאומת או הצעת מחיר מעל 50 ק״מ' : 'Verified distance or manual quote over 50 km required') : `₪${fees[index]}`}</p>
+          </div>
+        );
+      })}
+      <button type="button" disabled={total === null} onClick={() => total !== null && onApply(total)} className="mt-3 min-h-11 w-full rounded-lg bg-[#2D5F5F] text-sm font-bold text-white disabled:opacity-50">
+        {total === null ? (isHe ? 'השלימו בדיקת מרחק' : 'Complete distance check') : (isHe ? `החלת דמי מסירה ₪${total}` : `Apply delivery fee ₪${total}`)}
+      </button>
+    </details>
   );
 }
 

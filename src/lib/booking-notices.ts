@@ -1,3 +1,5 @@
+import { deliveryLocationType, deliveryRateNotice } from '@/lib/delivery-pricing';
+
 // Notices shown while a customer picks dates and locations (home search and
 // the booking form). They only inform — nothing here changes the estimate.
 
@@ -37,8 +39,12 @@ export function getBookingNotices({ pickupDate, returnDate, pickupLocation, retu
 
   if (pickupLocation === 'airport' || returnLocation === 'airport') {
     notices.push(isHe
-      ? `שימו לב: איסוף או החזרה בנתב״ג כרוכים בתוספת של ${AIRPORT_SURCHARGE_ILS}\u00A0₪, שאינה כלולה במחיר המשוער.`
-      : `Please note: pickup or return at Ben Gurion Airport carries a ₪${AIRPORT_SURCHARGE_ILS} surcharge, not included in the estimate.`);
+      ? `שימו לב: איסוף או החזרה בנתב״ג כרוכים בתוספת של ${AIRPORT_SURCHARGE_ILS}\u00A0₪ לכל כיוון, שאינה כלולה במחיר המשוער.`
+      : `Please note: pickup or return at Ben Gurion Airport carries a ₪${AIRPORT_SURCHARGE_ILS} surcharge per direction, not included in the estimate.`);
+  }
+
+  if ([pickupLocation, returnLocation].some(location => deliveryLocationType(location) === 'address')) {
+    notices.push(deliveryRateNotice(isHe));
   }
 
   return notices;

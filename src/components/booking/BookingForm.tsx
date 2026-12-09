@@ -1,6 +1,7 @@
 'use client';
 
 import { RENTAL_DAMAGE_WAIVER_DAILY_PRICE } from '@/lib/pricing';
+import { deliveryLocationType, deliveryRateNotice } from '@/lib/delivery-pricing';
 
 import { useState, useEffect, useRef, useId } from 'react';
 import { useForm } from 'react-hook-form';
@@ -1021,6 +1022,9 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
             <span className="text-[#B64916]">₪{grandTotal.toLocaleString()}</span>
           </div>
           <p className="rounded-lg border border-[#B8D8D8] bg-white p-3 text-sm font-bold text-[#0D2B2B]">{isHe ? 'זה אינו המחיר הסופי. נציג יאשר בכתב את המחיר הסופי והתנאים.' : 'This is not the final price. A representative will confirm the final price and terms in writing.'}</p>
+          {[pickupLocation, dropoffLocation].some(location => deliveryLocationType(location) === 'address') && (
+            <p className="rounded-lg bg-white p-3 text-xs leading-relaxed text-gray-700">{deliveryRateNotice(isHe)}</p>
+          )}
           <p className="text-xs text-gray-600 text-center pt-1">
             {isHe
               ? `כולל מע"מ 18% • עד ${getRentalMileageAllowance(totalDays).toLocaleString()} ק"מ • דלק מלא`
