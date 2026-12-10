@@ -9,18 +9,16 @@ import { createAdminClient } from '@/lib/supabase/server';
  * unauthenticated — a driver matching a physical car needs the plate, so
  * this is its own driver-or-admin-gated route rather than reusing that one.
  */
-export async function GET(request: Request) {
+export async function GET() {
   const { ok } = await requireDriverOrAdmin();
   if (!ok) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // ?all=1: garage / wash jobs may be for a car that is off the rental list right now.
-  const all = new URL(request.url).searchParams.get('all') === '1';
+  // Staff can match bookings against the full fleet, including vehicles
+  // deliberately not listed in the public online catalogue.
   const supabase = createAdminClient();
-  let query = supabase.from('vehicles').select('id, make, model, license_plate, price_per_day');
-  if (!all) query = query.eq('is_available', true);
-  const { data, error } = await query.order('make', { ascending: true }).order('model', { ascending: true });
+  const { data, error } = await supabase.from('vehicles').select('id, make, model, license_plate, price_per_day').order('make', { ascending: true }).order('model', { ascending: true });
 
   if (error) {
     console.error('[driver/vehicles] lookup failed:', error.message);

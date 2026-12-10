@@ -290,7 +290,7 @@ export default function AdminVehiclesPage() {
                     onChange={e => set('is_available', e.target.checked)}
                     className="rounded"
                   />
-                  פנוי להשכרה
+                  מוצג בקטלוג האתר
                 </label>
               </div>
             </div>
@@ -346,8 +346,8 @@ export default function AdminVehiclesPage() {
                     <h2 className="text-lg font-black text-[#0D2B2B]">{v.make} {v.model}</h2>
                     <p className="mt-0.5 text-sm text-gray-500">{v.year} · {v.category} · {v.color_he || v.color || 'ללא צבע'}</p>
                   </div>
-                  <button onClick={() => handleToggle(v.id, v.is_available)} className={`min-h-10 rounded-full px-3 text-sm font-bold ${v.is_available ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
-                    {v.is_available ? 'פנוי' : 'תפוס'}
+                  <button onClick={() => handleToggle(v.id, v.is_available)} aria-label={v.is_available ? 'הסר מהקטלוג הציבורי' : 'הצג בקטלוג הציבורי'} className={`min-h-10 rounded-full px-3 text-sm font-bold ${v.is_available ? 'bg-[#E5F3F3] text-[#2D5F5F]' : 'bg-gray-100 text-gray-600'}`}>
+                    {v.is_available ? 'מוצג באתר' : 'צי פנימי'}
                   </button>
                 </div>
                 <p className="mt-3 text-lg font-black text-[#2D5F5F]">₪{v.price_per_day} <span className="text-sm font-medium text-gray-500">ליום</span></p>
@@ -366,7 +366,7 @@ export default function AdminVehiclesPage() {
                   <th className="p-4 font-semibold text-gray-500">קטגוריה</th>
                   <th className="p-4 font-semibold text-gray-500">צבע</th>
                   <th className="p-4 font-semibold text-gray-500">מחיר/יום</th>
-                  <th className="p-4 font-semibold text-gray-500">סטטוס</th>
+                  <th className="p-4 font-semibold text-gray-500">תצוגה באתר</th>
                   <th className="p-4 font-semibold text-gray-500">פעולות</th>
                 </tr>
               </thead>
@@ -379,14 +379,14 @@ export default function AdminVehiclesPage() {
                     <td className="p-4 text-gray-700 font-semibold">₪{v.price_per_day}</td>
                     <td className="p-4">
                       <button
-                        onClick={() => handleToggle(v.id, v.is_available)}
+                        onClick={() => handleToggle(v.id, v.is_available)} aria-label={v.is_available ? 'הסר מהקטלוג הציבורי' : 'הצג בקטלוג הציבורי'}
                         className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
                           v.is_available
-                            ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                            : 'bg-red-100 text-red-700 hover:bg-red-200'
+                            ? 'bg-[#E5F3F3] text-[#2D5F5F] hover:bg-[#D5E4E4]'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                         }`}
                       >
-                        {v.is_available ? '✅ פנוי' : '❌ תפוס'}
+                        {v.is_available ? 'מוצג באתר' : 'צי פנימי'}
                       </button>
                     </td>
                     <td className="p-4">

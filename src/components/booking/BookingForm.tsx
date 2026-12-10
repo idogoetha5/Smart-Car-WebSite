@@ -543,10 +543,6 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
         }),
       });
 
-      if (res.status === 409) {
-        setToast({ message: t('unavailable_message'), type: 'error' });
-        return;
-      }
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error ?? 'Booking failed');
@@ -582,14 +578,11 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
       }
 
       router.push(`/${locale}/booking-confirmation`);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : '';
+    } catch {
       setToast({
-        message: msg.includes('not available')
-          ? t('unavailable_message')
-          : (isHe
+        message: isHe
               ? 'לא הצלחנו לשלוח את הבקשה. נסו שוב או התקשרו אלינו בטלפון 09-9509757.'
-              : 'We could not send the request. Please try again or call us on 09-9509757.'),
+              : 'We could not send the request. Please try again or call us on 09-9509757.',
         type: 'error',
       });
     } finally {
