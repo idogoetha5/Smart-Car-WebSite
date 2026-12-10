@@ -289,7 +289,7 @@ export default async function BranchDetailPage({
             🗺 {isHe ? 'מפות' : 'Maps'}
           </a>
           <Link
-            href={`/${locale}/rental`}
+            href={`/${locale}/rental?pickupLocation=${branch.id}&returnLocation=${branch.id}`}
             className="flex-1 bg-[#C24E17] text-white py-3 px-4 rounded-xl text-center font-bold hover:opacity-90 transition-opacity text-sm min-w-[120px]"
           >
             {isHe ? 'בחרו רכב ושלחו בקשה' : 'Choose a Car and Send a Request'}

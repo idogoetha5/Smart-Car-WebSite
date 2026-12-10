@@ -164,6 +164,7 @@ export function serviceVehicles(type: string, fleet: readonly Vehicle[]): Vehicl
 }
 
 export const RELATED_PAGES: { path: string; he: string; en: string }[] = [
+  { path: 'guide', he: 'מדריך מחירי השכרת רכב', en: 'Car rental price guide' },
   { path: 'services/daily', he: 'השכרת רכב ליום', en: 'Daily car rental' },
   { path: 'services/delivery', he: 'השכרת רכב עד הבית', en: 'Car rental delivery' },
   { path: 'services/monthly', he: 'השכרת רכב לחודש', en: 'Monthly car rental' },

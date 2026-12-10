@@ -25,7 +25,7 @@ export default function RentalResults({ initialVehicles, criteria = rentalSearch
   const { pickupDate, returnDate, location, pickupLocation, returnLocation } = criteria;
 
   const [categoryFilter, setCategoryFilter]         = useState(criteria.category);
-  const [seatsFilter, setSeatsFilter]               = useState('');
+  const [seatsFilter, setSeatsFilter]               = useState(criteria.seats);
   const [transmissionFilter, setTransmissionFilter] = useState('');
 
   const filteredVehicles = useMemo(() => {

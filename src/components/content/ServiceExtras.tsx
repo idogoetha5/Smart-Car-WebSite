@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import type { Vehicle } from '@/types';
 import { RELATED_PAGES, SERVICE_QUESTIONS, serviceVehicles } from '@/lib/service-page-content';
 import { vehicleType } from '@/lib/vehicle-search-metadata';
@@ -25,7 +26,7 @@ export default function ServiceExtras({ type, locale, fleet }: { type: string; l
                   : (isHe ? 'דוגמאות מהצי' : 'Examples from our fleet')}
             </h2>
             <p className="mb-4 text-start text-gray-700 leading-relaxed">
-              {isHe ? 'אלה רק כמה דוגמאות מתוך הצי. את כל הרכבים אפשר לראות בדף הרכבים.' : 'These are only a few examples from the fleet. All the cars are on the cars page.'}
+              {isHe ? 'דוגמאות מתוך הצי. המחיר הסופי תלוי בתאריכים ובתנאי ההשכרה, והזמינות תאושר לאחר שליחת בקשה.' : 'Examples from the fleet. Final prices depend on dates and rental terms; availability is confirmed after you send a request.'}
             </p>
             <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {vehicles.map(vehicle => {
@@ -35,19 +36,22 @@ export default function ServiceExtras({ type, locale, fleet }: { type: string; l
                   <li key={vehicle.id}>
                     <Link
                       href={`/${locale}/rental/${vehicle.id}`}
-                      className="flex h-full min-h-14 flex-col justify-center rounded-xl border border-gray-200 bg-gray-50 px-4 py-3 text-start hover:border-[#2D5F5F] hover:bg-white transition-colors"
+                      className="flex h-full min-h-14 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-start hover:border-[#2D5F5F] transition-colors"
                     >
-                      <span className="font-bold text-[#0D2B2B]">{isHe ? `${name} להשכרה` : `${name} rental`}</span>
-                      <span className="text-sm text-gray-600">
-                        {[kind, vehicle.seats ? `${vehicle.seats} ${isHe ? 'מושבים' : 'seats'}` : ''].filter(Boolean).join(' · ')}
-                      </span>
+                      {vehicle.imageUrls?.[0] && <div className="relative h-36 w-full bg-gray-50"><Image src={vehicle.imageUrls[0]} alt={`${name} ${vehicle.year}`} fill loading="lazy" className="object-contain" sizes="(max-width: 640px) 100vw, 33vw" /></div>}
+                      <div className="flex flex-1 flex-col gap-1 p-4">
+                        <span className="font-bold text-[#0D2B2B]">{isHe ? `${name} להשכרה` : `${name} rental`}</span>
+                        <span className="text-sm text-gray-600">{[kind, vehicle.seats ? `${vehicle.seats} ${isHe ? 'מושבים' : 'seats'}` : '', vehicle.year].filter(Boolean).join(' · ')}</span>
+                        {(vehicle.displayPricePerDay ?? vehicle.pricePerDay) > 0 && <span className="text-sm font-semibold text-[#2D5F5F]">{isHe ? 'החל מ־' : 'From '}₪{(vehicle.displayPricePerDay ?? vehicle.pricePerDay).toLocaleString(isHe ? 'he-IL' : 'en-US')}{isHe ? ' ליום' : '/day'}</span>}
+                        <span className="mt-1 text-sm font-bold text-[#2D5F5F] underline">{isHe ? 'בחירת תאריכים ובקשת השכרה' : 'Choose dates and request rental'}</span>
+                      </div>
                     </Link>
                   </li>
                 );
               })}
             </ul>
             <p className="mt-4 text-sm text-start">
-              <Link href={`/${locale}/${type === 'commercial' ? 'rental?category=COMMERCIAL' : 'rental'}`} className="font-semibold text-[#2D5F5F] underline underline-offset-4">
+              <Link href={`/${locale}/${type === 'commercial' ? 'rental?category=COMMERCIAL' : type === '7-seater' ? 'rental?seats=7' : type === '8-seater' ? 'rental?seats=8' : 'rental'}`} className="font-semibold text-[#2D5F5F] underline underline-offset-4">
                 {isHe ? 'לכל הרכבים בצי' : 'See the whole fleet'}
               </Link>
             </p>

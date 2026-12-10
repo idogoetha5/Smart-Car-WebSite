@@ -105,7 +105,7 @@ export default async function RentalPage({
           </div>
         }
       >
-        <RentalResults key={criteria.category} initialVehicles={initialVehicles} criteria={criteria} />
+        <RentalResults key={`${criteria.category}:${criteria.seats}`} initialVehicles={initialVehicles} criteria={criteria} />
       </Suspense>
       <div className="max-w-3xl mx-auto mt-12">
         <PublicRentalAdvice advice={NATIONAL_RENTAL_ADVICE} locale={locale} />

@@ -71,6 +71,13 @@ describe('server-seeded rental discovery without changing dated pricing', () => 
     expect(html).toContain('<h1 class="text-4xl font-black text-gray-900 mb-3">השכרת רכב בישראל</h1>');
     expect(html).toContain('שלחו בקשת השכרה');
   });
+  it('honours a seats deep link without choosing a different capacity', async () => {
+    state.fetchFleet.mockResolvedValue([{...fleet[0],seats:5},{...fleet[2],seats:8}]);
+    const html = renderToStaticMarkup(await RentalPage({ params: Promise.resolve({ locale: 'he' }), searchParams: Promise.resolve({ seats: '8' }) }));
+    expect(html).toContain('/he/rental/van');
+    expect(html).not.toContain('/he/rental/corolla-white');
+    expect(rentalSearchCriteria({ seats:'999' }).seats).toBe('');
+  });
   it('honours the existing commercial category link in server-rendered cards', async () => {
     const html = renderToStaticMarkup(await RentalPage({ params: Promise.resolve({ locale: 'he' }), searchParams: Promise.resolve({ category: 'VAN' }) }));
     expect(html).toContain('/he/rental/van');
@@ -112,7 +119,7 @@ describe('server-seeded rental discovery without changing dated pricing', () => 
 
 describe('rental URL criteria preserve existing locations and validate category', () => {
   it('preserves dates and both distinct locations', () => {
-    expect(rentalSearchCriteria({ pickup: '2026-12-20', return: '2026-12-23', location: 'legacy', pickupLocation: 'airport', returnLocation: 'telaviv', category: 'VAN' })).toEqual({ pickupDate: '2026-12-20', returnDate: '2026-12-23', location: 'legacy', pickupLocation: 'airport', returnLocation: 'telaviv', category: 'VAN' });
+    expect(rentalSearchCriteria({ pickup: '2026-12-20', return: '2026-12-23', location: 'legacy', pickupLocation: 'airport', returnLocation: 'telaviv', category: 'VAN' })).toEqual({ pickupDate: '2026-12-20', returnDate: '2026-12-23', location: 'legacy', pickupLocation: 'airport', returnLocation: 'telaviv', category: 'VAN', seats: '' });
   });
   it('preserves the old single-location fallback and first query value', () => {
     expect(rentalSearchCriteria({ location: ['כתובת אחרת', 'ignored'] })).toMatchObject({ location: 'כתובת אחרת', pickupLocation: 'כתובת אחרת', returnLocation: 'כתובת אחרת' });

@@ -98,6 +98,7 @@ export default function Footer() {
                 { href: `/${locale}`,         label: tNav('home') },
                 { href: `/${locale}/catalog`, label: tNav('catalog') },
                 { href: `/${locale}/rental`,  label: tNav('rental') },
+                { href: `/${locale}/guide`, label: locale === 'he' ? 'מדריך מחירי השכרה' : 'Rental price guide' },
                 { href: `/${locale}/leasing`, label: tNav('leasing') },
                 { href: `/${locale}/about`,   label: locale === 'he' ? 'אודות' : 'About' },
                 // Branch pages, linked from every page: they are the pages meant
