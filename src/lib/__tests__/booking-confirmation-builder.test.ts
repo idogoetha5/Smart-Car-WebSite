@@ -90,12 +90,16 @@ describe('dedicated booking confirmation flow', () => {
 
   it('loads only the selected booking into an isolated document and never sends on open', async () => {
     search.bookingId = 'synthetic-id';
-    const data = bookingDocumentData({ id: search.bookingId, customer_name: 'Synthetic guest', customer_phone: '0501234567', customer_email: 'guest@example.test', pickup_date: '2026-12-10', dropoff_date: '2026-12-13', pickup_time: '11:00', return_time: '11:00', pickup_location: 'herzliya', dropoff_location: 'herzliya', total_price: 1455, price_per_day: 485, vehicle:{make:'Jaecoo',model:'7'} }, 'confirmation');
-    fetchMock.mockImplementation(async (path) => ({ ok:true, status:200, json:async () => String(path).includes('/document?') ? {document:data} : [] }));
+    const data = bookingDocumentData({ id: search.bookingId, customer_name: 'Synthetic guest', customer_phone: '0501234567', customer_email: 'guest@example.test', pickup_date: '2026-12-10', dropoff_date: '2026-12-13', pickup_time: '11:00', return_time: '11:00', pickup_location: 'herzliya', dropoff_location: 'herzliya', total_price: 1455, price_per_day: 485, vehicle:{make:'Jaecoo',model:'7',year:2025,image_urls:['/images/vehicle-gallery/jaecoo-7-2025-front-v2.webp']} }, 'confirmation');
+    fetchMock.mockImplementation(async (path) => ({ ok:true, status:200, json:async () => String(path).includes('/document?') ? {document:data,vehicleId:'booked-variant'} : [{id:'other-variant',make:'Jaecoo',model:'7',year:2025,price_per_day:999},{id:'booked-variant',make:'Jaecoo',model:'7',year:2025,price_per_day:800}] }));
     await act(async () => root.render(createElement(BookingConfirmationsPage)));
     expect(fetchMock).toHaveBeenCalledWith('/api/admin/bookings/synthetic-id/document?mode=confirmation', expect.objectContaining({ cache:'no-store' }));
     expect(currentData()).toMatchObject({ customerName:'Synthetic guest', customerEmail:'guest@example.test', pickupDate:'2026-12-10', documentMode:'confirmation', vehicles:[{name:'Jaecoo 7',dailyPrice:485}] });
     expect(draft.mock.calls.at(-1)![4]).toBe(false);
+    expect(container.querySelector<HTMLSelectElement>('#rental-vehicles select')?.value).toBe('booked-variant');
+    expect(container.querySelector('#rental-vehicles img[alt="Jaecoo 7"]')?.getAttribute('src')).toBe('https://www.smartcar.co.il/images/vehicle-gallery/jaecoo-7-2025-front-v2.webp');
+    expect(container.textContent).toContain('רכב מהמאגר');
+    expect(currentData().vehicles[0].dailyPrice).toBe(485);
     expect(container.textContent).toContain('פרטי ההזמנה מולאו אוטומטית');
     expect(fetchMock.mock.calls.every(args => !String(args[0]).includes('quote-email') && !String(args[0]).includes('quote-whatsapp'))).toBe(true);
   });

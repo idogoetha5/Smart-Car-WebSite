@@ -35,6 +35,7 @@ import {
   rentalQuoteBodyHTML,
   rentalQuoteHeadHTML,
   rentalQuoteNumber,
+  rentalVehicleImageUrl,
   type ExtraBilling,
   type RentalDocumentMode,
   type RentalQuoteData,
@@ -299,7 +300,7 @@ function BookingDocumentEntryInner({ adminLocale, confirmationOnly }: { adminLoc
   return <BookingDocumentLoader key={`${bookingId}:${confirmationOnly}`} bookingId={bookingId} adminLocale={adminLocale} confirmationOnly={confirmationOnly} />;
 }
 function BookingDocumentLoader({ bookingId, adminLocale, confirmationOnly }: { bookingId: string; adminLocale: string; confirmationOnly: boolean }) {
-  const [result, setResult] = useState<{ document?: RentalQuoteData; error?: string } | null>(null);
+  const [result, setResult] = useState<{ document?: RentalQuoteData; vehicleId?: string; error?: string } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const he = adminLocale === 'he';
   useEffect(() => {
@@ -309,11 +310,11 @@ function BookingDocumentLoader({ bookingId, adminLocale, confirmationOnly }: { b
       const body = await res.json();
       const parsed = rentalDraftSchema.safeParse(body.document);
       if (!parsed.success) throw new Error('invalid document');
-      if (!controller.signal.aborted) setResult({ document: parsed.data });
+      if (!controller.signal.aborted) setResult({ document: parsed.data, vehicleId: typeof body.vehicleId === 'string' ? body.vehicleId : undefined });
     }).catch(() => { if (!controller.signal.aborted) setResult({ error: he ? 'לא הצלחנו לטעון את ההזמנה. נסו שוב או חזרו להזמנות.' : 'Could not load the booking. Try again or return to bookings.' }); });
     return () => controller.abort();
   }, [bookingId, confirmationOnly, he, attempt]);
-  if (result?.document) return <RentalQuoteBuilder key={bookingId} adminLocale={adminLocale} confirmationOnly={confirmationOnly} initialData={result.document} bookingId={bookingId} />;
+  if (result?.document) return <RentalQuoteBuilder key={bookingId} adminLocale={adminLocale} confirmationOnly={confirmationOnly} initialData={result.document} initialInventoryVehicleId={result.vehicleId} bookingId={bookingId} />;
   return <div className="m-4 rounded-3xl border border-[#B8D8D8] bg-white p-5 text-center" role={result?.error ? 'alert' : 'status'}><p className="font-bold text-[#2D5F5F]">{result?.error ?? (he ? 'טוען את פרטי ההזמנה…' : 'Loading booking details…')}</p><div className="mt-4 flex justify-center gap-3"><a className="flex min-h-12 items-center rounded-xl border px-4 text-[#2D5F5F]" href={`/${adminLocale}/admin/bookings?booking=${encodeURIComponent(bookingId)}`}>{he ? 'חזרה להזמנה' : 'Back to booking'}</a>{result?.error && <button className="min-h-12 rounded-xl bg-[#2D5F5F] px-4 font-bold text-white" onClick={() => {setResult(null); setAttempt(n=>n+1)}}>{he ? 'נסה שוב' : 'Retry'}</button>}</div></div>;
 }
 
@@ -322,12 +323,14 @@ export function RentalQuoteBuilder({
   loginUrl = `/${adminLocale}/admin/login`,
   confirmationOnly = false,
   initialData,
+  initialInventoryVehicleId,
   bookingId,
 }: {
   adminLocale: string;
   loginUrl?: string;
   confirmationOnly?: boolean;
   initialData?: RentalQuoteData;
+  initialInventoryVehicleId?: string;
   bookingId?: string;
 }) {
   const isHe = adminLocale === 'he';
@@ -392,7 +395,7 @@ export function RentalQuoteBuilder({
   const [mobileStep, setMobileStep] = useState(1);
   const [vehiclePickerIndex, setVehiclePickerIndex] = useState<number | null>(null);
   const [inventorySearch, setInventorySearch] = useState('');
-  const [inventorySelection, setInventorySelection] = useState<Record<number, string>>({});
+  const [inventorySelection, setInventorySelection] = useState<Record<number, string>>((): Record<number, string> => initialInventoryVehicleId ? { 0: initialInventoryVehicleId } : {});
   const previewWrapRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [previewScale, setPreviewScale] = useState(0.5);
@@ -565,7 +568,7 @@ export function RentalQuoteBuilder({
       year: String(inventoryVehicle.year ?? ''),
       category: inventoryVehicle.category ?? '',
       dailyPrice: Number(inventoryVehicle.price_per_day) || 0,
-      imageUrl: inventoryVehicle.image_urls?.[0] ?? '',
+      imageUrl: (inventoryVehicle.image_urls ?? []).map(rentalVehicleImageUrl).find(Boolean) ?? '',
     });
     if (
       inventoryVehicle.deposit_amount &&
@@ -1110,13 +1113,10 @@ export function RentalQuoteBuilder({
                       {vehicles.length > 1 ? (
                         <button
                           type="button"
-                          onClick={() =>
-                            setVehicles((current) =>
-                              current.filter(
-                                (_, itemIndex) => itemIndex !== index
-                              )
-                            )
-                          }
+                          onClick={() => {
+                            setVehicles((current) => current.filter((_, itemIndex) => itemIndex !== index));
+                            setInventorySelection(current => Object.fromEntries(Object.entries(current).filter(([key]) => Number(key) !== index).map(([key, value]) => [Number(key) > index ? Number(key) - 1 : Number(key), value])));
+                          }}
                           aria-label={`${t.removeVehicle} ${index + 1}`}
                           className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-red-500 hover:bg-red-50"
                         >
@@ -1124,6 +1124,13 @@ export function RentalQuoteBuilder({
                         </button>
                       ) : null}
                     </div>
+
+                    {inventorySelection[index] && inventorySelection[index] !== MANUAL_VEHICLE && (
+                      <div className="mb-3 flex items-center gap-3 rounded-xl border border-[#B8D8D8] bg-[#F0F7F5] p-3">
+                        {rentalVehicleImageUrl(vehicle.imageUrl) ? <img src={rentalVehicleImageUrl(vehicle.imageUrl)} alt={vehicle.name} className="h-16 w-24 shrink-0 rounded-lg bg-white object-contain" /> : <span className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg bg-white text-xl">🚗</span>}
+                        <div className="min-w-0"><p className="text-xs font-bold text-[#2D5F5F]">{isHe ? 'רכב מהמאגר' : 'Inventory vehicle'}</p><p className="font-black text-[#0D2B2B]">{vehicle.name} {vehicle.year}</p></div>
+                      </div>
+                    )}
 
                     <div className="mb-3 sm:hidden">
                       <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#EEF6F2] p-1.5">
@@ -1163,9 +1170,9 @@ export function RentalQuoteBuilder({
                           </label>
                           <div className="mt-2 max-h-72 space-y-2 overflow-y-auto pe-0.5">
                             {inventory.filter((item) => `${item.make} ${item.model} ${item.category} ${item.year}`.toLocaleLowerCase().includes(inventorySearch.trim().toLocaleLowerCase())).map((item) => {
-                              const selected = vehicle.name === `${item.make} ${item.model}` && vehicle.year === String(item.year);
+                              const selected = inventorySelection[index] === item.id;
                               return <button key={item.id} type="button" onClick={() => { fillVehicleFromInventory(index, item.id); setVehiclePickerIndex(null); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-2 text-start transition-colors ${selected ? 'border-[#2D5F5F] bg-[#E5F3F3]' : 'border-slate-200 bg-white'}`}>
-                                {item.image_urls?.[0] ? <img src={item.image_urls[0]} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" /> : <span className="flex h-12 w-16 shrink-0 items-center justify-center rounded-lg bg-[#DDEDEC] text-xl text-[#2D5F5F]">🚗</span>}
+                                {(item.image_urls ?? []).some(image => rentalVehicleImageUrl(image)) ? <img src={(item.image_urls ?? []).map(rentalVehicleImageUrl).find(Boolean)} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" /> : <span className="flex h-12 w-16 shrink-0 items-center justify-center rounded-lg bg-[#DDEDEC] text-xl text-[#2D5F5F]">🚗</span>}
                                 <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-[#0D2B2B]">{item.make} {item.model}</span><span className="mt-0.5 block text-xs font-semibold text-slate-500">{item.category || '—'} · {item.year}</span></span>
                                 <span className="shrink-0 text-sm font-black text-[#1F5A56]">₪{money(Number(item.price_per_day) || 0, adminLocale)}</span>
                               </button>;
@@ -1181,13 +1188,14 @@ export function RentalQuoteBuilder({
                         {t.inventory}
                       </span>
                       <select
-                        defaultValue={MANUAL_VEHICLE}
+                        value={inventorySelection[index] ?? MANUAL_VEHICLE}
                         onChange={(event) =>
                           fillVehicleFromInventory(index, event.target.value)
                         }
                         className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:ring-2 focus:ring-[#2D5F5F]"
                       >
                         <option value={MANUAL_VEHICLE}>{t.manual}</option>
+                        {inventorySelection[index] && inventorySelection[index] !== MANUAL_VEHICLE && !inventory.some(item => item.id === inventorySelection[index]) && <option value={inventorySelection[index]}>{vehicle.name} {vehicle.year}</option>}
                         {inventory.map((item) => (
                           <option key={item.id} value={item.id}>
                             {item.make} {item.model} {item.year}

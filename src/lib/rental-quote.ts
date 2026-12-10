@@ -192,19 +192,29 @@ function escapeHtml(value: string | number): string {
  * the same Supabase storage host next.config.ts's image remotePatterns
  * already trusts; a `data:` URI never leaves the process, so it's unrestricted.
  */
-function safeImageUrl(value: string): string {
+export function rentalVehicleImageUrl(value: string): string {
   const url = value.trim();
-  if (/^data:image\//i.test(url)) return escapeHtml(url);
+  if (/^data:image\//i.test(url)) return url;
 
+  // The site's catalog uses published, same-site gallery assets. The PDF
+  // renderer has no page origin, so use the canonical HTTPS origin explicitly.
+  const local = url.replace(/^https:\/\/www\.smartcar\.co\.il(?=\/images\/vehicle-gallery\/)/, '');
+  if (/^\/images\/vehicle-gallery\/[A-Za-z0-9_-]+\.(?:webp|png|jpe?g)$/i.test(local)) {
+    return 'https://www.smartcar.co.il' + local;
+  }
   try {
     const parsed = new URL(url);
     if (parsed.protocol === 'https:' && parsed.hostname === 'iovpoxmdsgsstaduggvb.supabase.co') {
-      return escapeHtml(url);
+      return url;
     }
   } catch {
-    // Not a valid absolute URL — falls through to the empty-string default.
+    // Not an allowed absolute URL.
   }
   return '';
+}
+
+function safeImageUrl(value: string): string {
+  return escapeHtml(rentalVehicleImageUrl(value));
 }
 
 function money(value: number, locale: RentalQuoteLocale): string {
