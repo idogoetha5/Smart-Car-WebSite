@@ -124,3 +124,8 @@ export function approvalResultMessage(
     ok: false,
   };
 }
+
+/** Only the booking identifier, never customer details, travels in the document URL. */
+export function bookingDocumentHref(locale: string, id: string, mode: 'quote' | 'confirmation'): string {
+  return `/${locale === 'en' ? 'en' : 'he'}/admin/${mode === 'confirmation' ? 'booking-confirmations' : 'rental-quotes'}?bookingId=${encodeURIComponent(id)}`;
+}

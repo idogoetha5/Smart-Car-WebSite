@@ -11,6 +11,8 @@ import { useToast } from '@/components/ui/AppToast';
 import { approvalResultMessage, filterAdminBookings, isOfficeBooking, type AdminBooking, type BookingFilters } from '@/lib/admin-bookings';
 import { numericOrderReference } from '@/lib/order-reference';
 import { useBookingContext } from '@/lib/use-booking-context';
+import { bookingDocumentHref } from '@/lib/admin-bookings';
+import { FileText, CalendarCheck } from 'lucide-react';
 
 function formatDate(val?: string) {
   if (!val) return 'לא צוין';
@@ -236,8 +238,8 @@ export default function AdminBookingsPage() {
                     {pending && <button onClick={() => handleStatusChange(b.id, 'confirmed', b)} className="min-h-14 rounded-2xl bg-gradient-to-bl from-[#3A7A7A] to-[#164443] px-3 text-base font-black text-white shadow-[0_8px_18px_rgba(22,68,67,0.24)] transition active:scale-[0.98]">אישור הזמנה</button>}
                     {pending && <button onClick={() => handleStatusChange(b.id, 'rejected', b)} className="min-h-14 rounded-2xl border border-red-200 bg-gradient-to-bl from-red-50 to-[#FFF8F7] px-3 text-base font-black text-red-700 shadow-sm transition hover:border-red-300 hover:bg-red-100 active:scale-[0.98]">סירוב</button>}
                     {waLink(b.customer_phone) && <a href={waLink(b.customer_phone)!} target="_blank" rel="noopener noreferrer" className="col-span-2 flex min-h-12 items-center justify-center rounded-2xl bg-gradient-to-bl from-[#2ACB69] to-[#128C4A] text-sm font-black text-white shadow-[0_8px_18px_rgba(18,140,74,0.22)] transition hover:brightness-105 active:scale-[0.99]">פתיחת WhatsApp עם הלקוח</a>}
-                    <a href={`/${locale}/admin/inspections/new?bookingId=${b.id}&type=pickup`} className="flex min-h-11 items-center justify-center rounded-2xl border border-[#F4C7A8] bg-[#FFF4EC] text-sm font-black text-[#B94C18] shadow-sm transition hover:bg-[#FFE7D7] active:scale-[0.99]">בדיקת מסירה</a>
-                    <a href={`/${locale}/admin/inspections/new?bookingId=${b.id}&type=return`} className="flex min-h-11 items-center justify-center rounded-2xl border border-[#B8D8D8] bg-[#EAF4F4] text-sm font-black text-[#1F5A56] shadow-sm transition hover:bg-[#D9ECEC] active:scale-[0.99]">בדיקת החזרה</a>
+                    <a href={bookingDocumentHref(locale, b.id, 'confirmation')} className="flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border border-[#B8D8D8] bg-[#EAF4F4] px-2 text-center text-sm font-black text-[#1F5A56] shadow-sm focus-visible:ring-2 focus-visible:ring-[#2D5F5F]"><CalendarCheck className="h-5 w-5 shrink-0" aria-hidden="true" />אישור וסיכום עסקה</a>
+                    <a href={bookingDocumentHref(locale, b.id, 'quote')} className="flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border border-[#F4C7A8] bg-[#FFF4EC] px-2 text-center text-sm font-black text-[#B94C18] shadow-sm focus-visible:ring-2 focus-visible:ring-[#B94C18]"><FileText className="h-5 w-5 shrink-0" aria-hidden="true" />הצעת מחיר</a>
                     {isDecided(b.status) && (
                       <button
                         type="button"
@@ -341,18 +343,8 @@ export default function AdminBookingsPage() {
                     </td>
                     <td className="p-4">
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <a
-                          href={`/${locale}/admin/inspections/new?bookingId=${b.id}&type=pickup`}
-                          className="rounded-lg border border-[#F4C7A8] bg-[#FFF4EC] px-3 py-1.5 text-xs font-bold text-[#B94C18] shadow-sm transition-colors hover:bg-[#FFE7D7] whitespace-nowrap"
-                        >
-                          🚗 בדיקת מסירה
-                        </a>
-                        <a
-                          href={`/${locale}/admin/inspections/new?bookingId=${b.id}&type=return`}
-                          className="rounded-lg border border-[#B8D8D8] bg-[#EAF4F4] px-3 py-1.5 text-xs font-bold text-[#1F5A56] shadow-sm transition-colors hover:bg-[#D9ECEC] whitespace-nowrap"
-                        >
-                          🔁 בדיקת החזרה
-                        </a>
+                        <a href={bookingDocumentHref(locale, b.id, 'confirmation')} className="rounded-lg border border-[#B8D8D8] bg-[#EAF4F4] px-3 py-2 text-xs font-bold text-[#1F5A56]">אישור וסיכום עסקה</a>
+                        <a href={bookingDocumentHref(locale, b.id, 'quote')} className="rounded-lg border border-[#F4C7A8] bg-[#FFF4EC] px-3 py-2 text-xs font-bold text-[#B94C18]">הצעת מחיר</a>
                         {(b.status === 'pending' || b.status === 'PENDING') && (
                           <>
                             <button
@@ -410,7 +402,7 @@ export default function AdminBookingsPage() {
           {selectedBooking.customer_phone && <a href={`tel:${selectedBooking.customer_phone.replace(/[^+\d]/g, '')}`} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl border border-[#B8D8D8] bg-[#EAF4F4] font-bold text-[#1F5A56]"><Phone className="h-4 w-4" />התקשרות</a>}
         </div>
       </div>}>
-        {selectedBooking && <><BookingDetails booking={selectedBooking} /><div className="mt-5 grid grid-cols-2 gap-2"><a href={`/${locale}/admin/inspections/new?bookingId=${selectedBooking.id}&type=pickup`} className="flex min-h-12 items-center justify-center rounded-xl bg-orange-50 text-sm font-bold text-orange-800">בדיקת מסירה</a><a href={`/${locale}/admin/inspections/new?bookingId=${selectedBooking.id}&type=return`} className="flex min-h-12 items-center justify-center rounded-xl bg-[#EAF4F4] text-sm font-bold text-[#1F5A56]">בדיקת החזרה</a></div>
+        {selectedBooking && <><BookingDetails booking={selectedBooking} /><div className="mt-5 grid grid-cols-2 gap-2"><a href={bookingDocumentHref(locale, selectedBooking.id, 'confirmation')} className="flex min-h-14 items-center justify-center rounded-xl bg-[#EAF4F4] text-center text-sm font-bold text-[#1F5A56]">אישור וסיכום עסקה</a><a href={bookingDocumentHref(locale, selectedBooking.id, 'quote')} className="flex min-h-14 items-center justify-center rounded-xl bg-orange-50 text-sm font-bold text-orange-800">הצעת מחיר</a></div><div className="mt-3 grid grid-cols-2 gap-2"><a href={`/${locale}/admin/inspections/new?bookingId=${selectedBooking.id}&type=pickup`} className="flex min-h-12 items-center justify-center rounded-xl bg-orange-50 text-sm font-bold text-orange-800">בדיקת מסירה</a><a href={`/${locale}/admin/inspections/new?bookingId=${selectedBooking.id}&type=return`} className="flex min-h-12 items-center justify-center rounded-xl bg-[#EAF4F4] text-sm font-bold text-[#1F5A56]">בדיקת החזרה</a></div>
         {isDecided(selectedBooking.status) && <button type="button" disabled={!!actingId} onClick={() => handleDelete(selectedBooking.id, selectedBooking.customer_name || 'לקוח')} className="mt-4 min-h-12 w-full rounded-xl border border-red-200 text-sm font-bold text-red-700 disabled:opacity-40">מחיקת הזמנה</button>}</>}
       </AdminSheet>
       <AdminSheet open={!!pendingAction} onClose={() => setPendingAction(null)} busy={!!actingId} alert title={pendingAction?.status === 'delete' ? 'מחיקת הזמנה לצמיתות' : pendingAction?.status === 'confirmed' ? 'אישור הזמנה' : 'סירוב להזמנה'} description={pendingAction ? `הזמנה של ${pendingAction.name} · #${numericOrderReference(pendingAction.id)}` : undefined} footer={<div className="grid grid-cols-2 gap-2"><button type="button" disabled={!!actingId} onClick={() => setPendingAction(null)} className="min-h-12 rounded-xl border border-slate-200 font-bold disabled:opacity-40">חזרה</button><button type="button" disabled={!!actingId} onClick={performAction} className={`min-h-12 rounded-xl font-black text-white disabled:opacity-50 ${pendingAction?.status === 'confirmed' ? 'bg-[#2D5F5F]' : 'bg-red-700'}`}>{actingId ? 'מבצע…' : pendingAction?.status === 'delete' ? 'מחיקה לצמיתות' : pendingAction?.status === 'confirmed' ? 'אישור ההזמנה' : 'סירוב להזמנה'}</button></div>}>

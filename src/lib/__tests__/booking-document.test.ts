@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import { bookingDocumentData, type BookingDocumentSource } from '@/lib/booking-document';
+import { bookingDocumentHref } from '@/lib/admin-bookings';
+import { calculateRentalQuoteTotals } from '@/lib/rental-quote';
+import { rentalQuoteEmailContent } from '@/lib/rental-quote-email';
+
+const booking: BookingDocumentSource = { id: 'test-booking', customer_name: 'Synthetic Customer', customer_phone: '0501234567', customer_email: 'synthetic@example.test', pickup_date: '2026-12-10', dropoff_date: '2026-12-13', pickup_time: '11:00:00', return_time: '12:00:00', pickup_location: 'herzliya', dropoff_location: 'airport', total_days: 3, total_price: 1455, price_per_day: 485, consent_locale: 'he', vehicle: { make: 'Jaecoo', model: '7', year: 2026, category: 'SUV' } };
+
+describe('booking document from saved record', () => {
+  it('prefills every saved field and exact total, without delivery or current inventory repricing', () => {
+    const d = bookingDocumentData(booking, 'confirmation', '2026-12-10');
+    expect(d).toMatchObject({ documentMode: 'confirmation', customerName: 'Synthetic Customer', customerPhone: '0501234567', customerEmail: 'synthetic@example.test', pickupDate: '2026-12-10', returnDate: '2026-12-13', pickupTime: '11:00', returnTime: '12:00', vehicles: [{ name: 'Jaecoo 7', year: '2026', dailyPrice: 485, quantity: 1 }], deliveryFee: 0, insuranceCoverage: '' });
+    expect(calculateRentalQuoteTotals(d).total).toBe(1455);
+    expect(d.pickupLocation).not.toBe('herzliya');
+    expect(d.returnLocation).not.toBe('airport');
+  });
+  it('reconciles matching extras; historical prices are not recalculated', () => {
+    const current = bookingDocumentData({ ...booking, extras: ['insurance'], total_price: 1665 }, 'quote');
+    expect(current.extras.find(e => e.id === 'insurance')?.price).toBe(70);
+    expect(calculateRentalQuoteTotals(current).total).toBe(1665);
+    const old = bookingDocumentData({ ...booking, extras: ['insurance', 'highway6'], total_price: 1600 }, 'quote');
+    expect(calculateRentalQuoteTotals(old).total).toBeCloseTo(1600);
+    expect(old.extras.filter(e => e.selected).map(e => e.price)).toEqual([0,0]);
+    expect(old.notes).toContain('הסכום הכולל שנשמר');
+  });
+  it('never carries contact details in URL or chooses unrecorded times', () => {
+    expect(bookingDocumentHref('he', booking.id, 'quote')).toBe('/he/admin/rental-quotes?bookingId=test-booking');
+    expect(bookingDocumentHref('en', booking.id, 'confirmation')).toBe('/en/admin/booking-confirmations?bookingId=test-booking');
+    const d = bookingDocumentData({ ...booking, pickup_time: null, total_price: null, consent_locale: 'en' }, 'quote');
+    expect(d.pickupTime).toBe(''); expect(d.locale).toBe('en'); expect(d.notes).toContain('No saved total');
+  });
+  it('formats escaped localized email with the selected document type', () => {
+    const d = bookingDocumentData({ ...booking, customer_name: '<test>', consent_locale: 'en' }, 'confirmation');
+    const email = rentalQuoteEmailContent(d);
+    expect(email.subject).toContain('Booking confirmation');
+    expect(email.html).toContain('&lt;test&gt;'); expect(email.html).not.toContain('<test>');
+    expect(rentalQuoteEmailContent({ ...d, locale: 'he', documentMode: 'quote' }).subject).toContain('הצעת מחיר');
+  });
+});
