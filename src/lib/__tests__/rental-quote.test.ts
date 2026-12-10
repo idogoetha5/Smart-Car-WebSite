@@ -7,6 +7,7 @@ import {
   isoToday,
   normalizeWhatsAppPhone,
   rentalQuoteNumber,
+  rentalVehicleImageUrl,
   rentalQuoteWhatsAppMessage,
   type RentalQuoteData,
 } from '@/lib/rental-quote';
@@ -86,6 +87,17 @@ describe('rental document vehicle image', () => {
       ],
     });
     expect(html).toContain('src="https://iovpoxmdsgsstaduggvb.supabase.co/storage/v1/object/public/vehicles/car.png"');
+  });
+
+  it('renders a published catalog gallery image in both preview and PDF HTML', () => {
+    const path = '/images/vehicle-gallery/kia-picanto-2025-front-v2.webp';
+    const absolute = 'https://www.smartcar.co.il' + path;
+    expect(rentalVehicleImageUrl(path)).toBe(absolute);
+    expect(rentalVehicleImageUrl(absolute)).toBe(absolute);
+    expect(generateRentalQuoteHTML({ ...quote, vehicles: [{ ...quote.vehicles[0], imageUrl: path }] })).toContain(`src="${absolute}"`);
+    for (const unsafe of ['https://example.com' + path, 'https://www.smartcar.co.il.evil.test' + path, '/images/vehicle-gallery/../private.png', 'https://www.smartcar.co.il/api/private', path + '?redirect=evil']) {
+      expect(rentalVehicleImageUrl(unsafe)).toBe('');
+    }
   });
 
   it('drops a non-image data URI and other unsafe schemes', () => {

@@ -14,6 +14,11 @@ describe('booking document from saved record', () => {
     expect(d.pickupLocation).not.toBe('herzliya');
     expect(d.returnLocation).not.toBe('airport');
   });
+  it('uses the original booked gallery image without changing the booked price', () => {
+    const d = bookingDocumentData({ ...booking, vehicle_id: 'exact-variant', vehicle: { ...booking.vehicle, image_urls: ['', '/images/vehicle-gallery/jaecoo-7-2025-front-v2.webp'] } }, 'quote');
+    expect(d.vehicles[0].imageUrl).toBe('https://www.smartcar.co.il/images/vehicle-gallery/jaecoo-7-2025-front-v2.webp');
+    expect(calculateRentalQuoteTotals(d).total).toBe(1455);
+  });
   it('reconciles matching extras; historical prices are not recalculated', () => {
     const current = bookingDocumentData({ ...booking, extras: ['insurance'], total_price: 1665 }, 'quote');
     expect(current.extras.find(e => e.id === 'insurance')?.price).toBe(70);
