@@ -1,0 +1,4 @@
+# WhatsApp inbox media and layout
+The inbox uses a responsive conversation list and thread, attachment previews, a recorder (supported browser formats only), search of loaded messages and provider delivery checks. Existing staff and mobile-app replies remain compatible.
+Uploads use a dedicated private Supabase bucket, signed per-file upload authorization and a single send-attempt claim. The server validates the selected file and sends through the existing YCloud transport using its uploaded media ID. No public media URLs or new subscription are required. Incoming provider media is archived on a best-effort basis; historical placeholders cannot be reconstructed. The provider's free-form customer-service window still applies.
+Supported outbound sizes: images 5 MiB, audio/video 16 MiB, supported documents 25 MiB. Microphone access is restricted to the inbox document and requires browser consent; no recording is sent until explicitly selected for sending.

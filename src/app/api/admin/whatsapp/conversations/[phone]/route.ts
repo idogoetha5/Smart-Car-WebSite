@@ -1,4 +1,6 @@
-import { decodeInboxMedia, fetchInboxMedia, inboxMediaView } from '@/lib/whatsapp-inbox-media';
+import { readUploadTicket, privateInboxBucket } from '@/lib/whatsapp-inbox-storage';
+import { sendWhatsAppAttachment } from '@/lib/whatsapp-send-media';
+import { decodeInboxMedia, encodeInboxStoredMedia, fetchInboxMedia, inboxMediaView } from '@/lib/whatsapp-inbox-media';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -8,6 +10,8 @@ import { logWhatsAppMessage } from '@/lib/whatsapp-conversations';
 import { reportBotIncident } from '@/lib/whatsapp-incidents';
 
 /** See src/app/api/admin/whatsapp/conversations/route.ts for why two cookies. */
+export const maxDuration = 60;
+
 async function checkAuth() {
   const cookieStore = await cookies();
   const adminOk = await verifyAdminToken(cookieStore.get('admin_auth')?.value ?? '');
@@ -35,7 +39,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ phon
     const { data: row, error } = await supabase.from('whatsapp_messages').select('body, wa_message_id').eq('phone', phone).eq('id', mediaId).maybeSingle();
     if (error || !row) return NextResponse.json({ error: 'Media unavailable' }, { status: 404 });
     const media = decodeInboxMedia(phone, row.wa_message_id, row.body);
-    return media ? fetchInboxMedia(media) : NextResponse.json({ error: 'Media unavailable' }, { status: 404 });
+    return media ? fetchInboxMedia(media, phone, row.wa_message_id, request.headers.get('range')) : NextResponse.json({ error: 'Media unavailable' }, { status: 404 });
   }
   if (deliveryId) {
     // Only a representative's message already in this authenticated thread
@@ -79,9 +83,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ pho
   if (!(await checkAuth())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const { phone } = await params;
 
-  const body = (await request.json().catch(() => null)) as { message?: string } | null;
+  const body = (await request.json().catch(() => null)) as { message?: string; mediaTicket?: string } | null;
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
-  if (!message || message.length > 4096) return NextResponse.json({ error: 'יש להזין הודעה באורך תקין' }, { status: 400 });
+  const ticket = body?.mediaTicket === undefined ? null : readUploadTicket(phone, body.mediaTicket);
+  if (!/^\d{9,15}$/.test(phone) || body?.mediaTicket !== undefined && !ticket || ticket && (message.length > 1024 || ticket.kind === 'audio' && !!message) || !ticket && (!message || message.length > 4096)) return NextResponse.json({ error: 'יש להזין הודעה באורך תקין' }, { status: 400 });
 
   // A free-form WhatsApp reply is only available during the customer's
   // service window. Refuse locally rather than showing a provider acceptance
@@ -94,7 +99,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ pho
     return NextResponse.json({ error: 'חלפו 24 שעות מהודעת הלקוח האחרונה. אי אפשר לשלוח הודעה חופשית; יש להתקשר או להשתמש בתבנית WhatsApp מאושרת.' }, { status: 409 });
   }
 
-  const result = await sendWhatsAppMessage(phone, message);
+  let file: Blob | null = null;
+  if (ticket) {
+    try {
+      const bucket = await privateInboxBucket();
+      const { data, error } = await bucket.download(ticket.path);
+      if (error || !data || data.size !== ticket.bytes || data.type.split(';')[0].toLowerCase() !== ticket.mime) throw new Error('Invalid file');
+      // An upload ticket authorizes only one send attempt. Atomic creation prevents
+      // two tabs or a retried request from sending the same attachment twice.
+      const claim = await bucket.upload('claims/' + ticket.path.slice(4), new Blob(['claimed'], { type: 'text/plain' }), { upsert: false, contentType: 'text/plain' });
+      if (claim.error) return NextResponse.json({ error: 'הקובץ כבר שימש לניסיון שליחה או שאינו זמין. בדקו את השיחה לפני ניסיון נוסף.', code: 'delivery_uncertain' }, { status: 409 });
+      file = data;
+    } catch { return NextResponse.json({ error: 'הקובץ אינו זמין או השתנה. לא נשלחה הודעה.' }, { status: 400 }); }
+  }
+  const result = ticket && file ? await sendWhatsAppAttachment(phone, file, ticket.filename, message) : await sendWhatsAppMessage(phone, message);
   if (!result.ok) {
     await reportBotIncident('delivery_failed').catch(() => false);
     return NextResponse.json({ error: 'השליחה לא אושרה. יש לבדוק את השיחה לפני ניסיון נוסף.', code: result.outcome === 'uncertain' ? 'delivery_uncertain' : 'delivery_failed' }, { status: result.outcome === 'uncertain' ? 409 : 502 });
@@ -102,7 +120,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ pho
 
   let historySynced = true;
   try {
-    await logWhatsAppMessage({ phone, source: 'human_reply', body: message, waMessageId: result.waMessageId });
+    await logWhatsAppMessage({ phone, source: 'human_reply', body: ticket && result.waMessageId ? encodeInboxStoredMedia(phone, result.waMessageId, ticket.kind, ticket.path, message, ticket.filename) ?? '[קובץ מצורף]' : message, waMessageId: result.waMessageId });
   } catch {
     historySynced = false;
     await reportBotIncident('processing_failed').catch(() => false);
