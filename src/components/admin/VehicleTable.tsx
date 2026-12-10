@@ -43,8 +43,8 @@ export default function VehicleTable({
                 ₪{v.pricePerDay}
               </td>
               <td className="py-3 pe-4">
-                <Badge color={v.isAvailable ? 'green' : 'red'}>
-                  {v.isAvailable ? 'Available' : 'Unavailable'}
+                <Badge color={v.isAvailable ? 'green' : 'gray'}>
+                  {v.isAvailable ? 'Listed online' : 'Internal fleet'}
                 </Badge>
               </td>
               <td className="py-3">

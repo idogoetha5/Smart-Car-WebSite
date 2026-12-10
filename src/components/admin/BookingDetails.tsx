@@ -66,8 +66,8 @@ export default function BookingDetails({
         <BookingStatusBadge status={b.status} variant="admin" size="md" />
       </div>
       {b.match_status === "MANUAL_MATCH_REQUIRED" && (
-        <p className="rounded-xl bg-amber-50 p-3 text-sm font-bold text-amber-800">
-          נדרשת התאמה ידנית של רכב לפני אישור ההזמנה.
+        <p className="rounded-xl bg-[#EEF6F2] p-3 text-sm font-bold text-[#2D5F5F]">
+          בדקו את הצי המלא והתאימו את הרכב לפני האישור.
         </p>
       )}
       <section>

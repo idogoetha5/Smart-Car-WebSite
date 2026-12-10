@@ -80,7 +80,7 @@ function StatusPill({ v }: { v: FleetVehicle }) {
   if (v.inGarage) return <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-black text-[#5B5BD6]">במוסך</span>;
   if (v.toWash) return <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-xs font-black text-sky-700">לשטיפה</span>;
   if (v.withCustomer) return <span className="rounded-full bg-[#eef6f6] px-2.5 py-0.5 text-xs font-black text-[#2D5F5F]">אצל לקוח</span>;
-  if (!v.available) return <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-black text-gray-500">לא זמין</span>;
+  if (!v.available) return <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-black text-gray-500">צי פנימי</span>;
   return <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-black text-emerald-700">בסניף</span>;
 }
 
@@ -450,7 +450,7 @@ export default function VehiclesView() {
           </div>
           <label className="flex min-h-12 items-center gap-3 rounded-2xl bg-gray-50 px-4 text-sm font-bold text-gray-700">
             <input type="checkbox" checked={form.available} onChange={(e) => setField('available', e.target.checked)} className="h-5 w-5 accent-[#2D5F5F]" />
-            הרכב זמין להזמנות
+            מוצג בקטלוג באתר
           </label>
           {formError && <p role="alert" className="rounded-2xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{formError}</p>}
         </form>

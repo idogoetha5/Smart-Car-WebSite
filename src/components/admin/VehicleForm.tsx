@@ -160,7 +160,7 @@ export default function VehicleForm({
       <div className="flex items-center gap-6">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" {...register('isAvailable')} />
-          Available
+          Listed on the website
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" {...register('isFeatured')} />

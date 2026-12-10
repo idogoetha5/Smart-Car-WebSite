@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useTranslations } from 'next-intl';
-import { CheckCircle, XCircle, Loader2 } from 'lucide-react';
+import { CheckCircle } from 'lucide-react';
 import { useAvailability } from '@/hooks/useAvailability';
 
 interface AvailabilityCheckerProps {
@@ -33,32 +33,13 @@ export function AvailabilityChecker({
     if (!isChecking) onResult?.(available);
   }, [available, isChecking, onResult]);
 
-  if (isChecking) {
-    return (
-      <div className="flex items-center gap-2 text-sm text-gray-600 bg-gray-50 rounded-lg px-4 py-3">
-        <Loader2 className="w-4 h-4 animate-spin" />
-        <span>{t('availability_check')}...</span>
-      </div>
-    );
-  }
-
-  if (available === null) return null;
-
+  // The website is a sample of the fleet. Show the same positive request
+  // message for every result, including an exhausted online allocation or
+  // a failed lookup. The internal match flag is still reported above.
   return (
-    <div
-      className={`flex items-center gap-2 text-sm rounded-lg px-4 py-3 ${
-        available
-          ? 'bg-green-50 text-green-700'
-          : 'bg-amber-50 text-amber-800'
-      }`}
-      role="status"
-    >
-      {available ? (
-        <CheckCircle className="w-4 h-4 shrink-0" />
-      ) : (
-        <XCircle className="w-4 h-4 shrink-0" />
-      )}
-      <span>{available ? t('available_message') : t('unavailable_message')}</span>
+    <div className="flex items-center gap-2 text-sm rounded-lg px-4 py-3 bg-[#EEF6F2] text-[#2D5F5F]" role="status">
+      <CheckCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+      <span>{t('available_message')}</span>
     </div>
   );
 }

@@ -327,8 +327,8 @@ export default function AdminBookingsPage() {
                         </div>
                       )}
                       {b.match_status === 'MANUAL_MATCH_REQUIRED' && (
-                        <div className="mt-1 inline-block bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
-                          ⚠️ נדרשת התאמה ידנית מהצי המלא
+                        <div className="mt-1 inline-block bg-[#E5F3F3] text-[#2D5F5F] px-2 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap">
+                          בדיקת הצי המלא
                         </div>
                       )}
                     </td>
