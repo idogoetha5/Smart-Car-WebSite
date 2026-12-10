@@ -206,6 +206,14 @@ export async function proxy(request: NextRequest) {
     }
   }
 
+  // The authenticated inbox alone needs explicit microphone consent for voice
+  // messages. Do not alter the global CSP or the camera/geolocation policy.
+  if (/^\/(?:he|en)\/admin\/inbox(?:\/\d{9,15})?\/?$/u.test(pathname)) {
+    const response = intlMiddleware(request);
+    response.headers.set('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
+    return response;
+  }
+
   // Driver app pages — own login, redirect there if neither a driver nor an
   // admin session is present. Not locale-prefixed, unlike /admin, and never
   // passed to intlMiddleware below (it has its own root-level layout).

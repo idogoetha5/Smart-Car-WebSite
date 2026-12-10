@@ -6,7 +6,11 @@ import useSWR from 'swr';
 import { fetcher } from '@/lib/swr';
 import { WhatsAppThreadFeed, type ThreadMessage as Message, type ThreadPage } from '@/lib/whatsapp-thread-feed';
 import { inboxDay, inboxDate, inboxTime } from '@/lib/whatsapp-inbox-format';
-import { ArrowRight, Send } from 'lucide-react';
+import { ArrowRight, Send, Paperclip, Search, X, FileText, Check, CheckCheck, Phone, ImagePlus } from 'lucide-react';
+import WhatsAppConversationList from '@/components/admin/WhatsAppConversationList';
+import WhatsAppVoiceRecorder from '@/components/admin/WhatsAppVoiceRecorder';
+import { createClient } from '@/lib/supabase/client';
+import { INBOX_FILE_ACCEPT, validateInboxUpload } from '@/lib/whatsapp-upload-types';
 
 
 function formatPhone(phone: string): string {
@@ -29,10 +33,13 @@ const SOURCE_LABEL: Record<Message['source'], string> = {
 
 export default function AdminInboxThreadPage() {
   const params = useParams();
+  const phone = params?.phone as string;
+  return <InboxThread key={phone} phone={phone} />;
+}
+function InboxThread({ phone }: { phone: string }) {
+  const params = useParams();
   const router = useRouter();
   const locale = (params?.locale as string) || 'he';
-  const phone = params?.phone as string;
-
   const feed = useMemo(() => new WhatsAppThreadFeed(`/api/admin/whatsapp/conversations/${encodeURIComponent(phone ?? '')}`, fetcher<ThreadPage>), [phone]);
   const { data, error, isLoading, mutate } = useSWR(phone ? ['whatsapp-thread', phone] : null, () => feed.refresh(), { refreshInterval: 2500, revalidateOnFocus: true, revalidateOnReconnect: true });
   const messages = data?.messages ?? [];
@@ -41,6 +48,22 @@ export default function AdminInboxThreadPage() {
   const draft = draftState.phone === phone ? draftState.text : '';
   const setDraft = (text: string) => setDraftState({ phone, text });
   const [sending, setSending] = useState(false);
+  const [stage, setStage] = useState('');
+  const [attachmentState, setAttachment] = useState<{ phone: string; file: File; url: string } | null>(null);
+  const attachment = attachmentState?.phone === phone ? attachmentState : null;
+  const [search, setSearch] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [sendUncertain, setSendUncertain] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
+  const { data: list } = useSWR<{ data: { phone: string; displayName?: string; escalated?: boolean }[] }>('/api/admin/whatsapp/conversations', fetcher, { refreshInterval: 2500 });
+  const contact = list?.data.find(c => c.phone === phone);
+  useEffect(() => { return () => { if (attachmentState?.url) URL.revokeObjectURL(attachmentState.url); }; }, [attachmentState]);
+  function selectFile(file: File) {
+    const spec = validateInboxUpload(file.type, file.size, file.name);
+    if (!spec) { setActionError('סוג הקובץ או גודלו אינם נתמכים. תמונות JPG/PNG עד 5MB, שמע ווידאו עד 16MB ומסמכים עד 25MB.'); return; }
+    setAttachment({ phone, file, url: URL.createObjectURL(file) }); setActionError(''); setSendUncertain(false);
+  }
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [actionError, setActionError] = useState('');
   const [deliveryId, setDeliveryId] = useState<string | null>(null);
@@ -91,23 +114,38 @@ export default function AdminInboxThreadPage() {
   };
 
   const handleSend = async () => {
-    const message = draft.trim();
-    if (!message || sending) return;
+    const audioAttachment = !!attachment?.file.type.startsWith('audio/');
+    const message = audioAttachment ? '' : draft.trim();
+    if ((!message && !attachment) || sending || sendUncertain) return;
     setSending(true);
     setActionError('');
+    let finalSendStarted = false;
     try {
-      const res = await fetch(`/api/admin/whatsapp/conversations/${phone}`, {
+      let mediaTicket: string | undefined;
+      if (attachment) {
+        setStage('מעלה קובץ…');
+        const file = attachment.file;
+        const result = await fetch(`/api/admin/whatsapp/conversations/${encodeURIComponent(phone)}/upload`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: file.type, size: file.size, filename: file.name }), signal: AbortSignal.timeout(15000) });
+        const prepared = await result.json();
+        if (!result.ok) { setActionError(prepared.error ?? 'הקובץ לא הועלה.'); return; }
+        const { error: uploadError } = await createClient().storage.from(prepared.bucket).uploadToSignedUrl(prepared.path, prepared.token, file, { contentType: file.type.split(';')[0] });
+        if (uploadError) { setActionError('הקובץ לא הועלה. לא נשלחה הודעה.'); return; }
+        mediaTicket = prepared.ticket;
+      }
+      setStage('שולח…'); finalSendStarted = true;
+      const res = await fetch(`/api/admin/whatsapp/conversations/${encodeURIComponent(phone)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
-        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ message, ...(mediaTicket ? { mediaTicket } : {}) }),
+        signal: AbortSignal.timeout(60000),
       });
       if (!res.ok) {
-        const failure = await res.json().catch(() => null) as { error?: string } | null;
+        const failure = await res.json().catch(() => null) as { error?: string; code?: string } | null;
+        if (failure?.code === 'delivery_uncertain' || res.status >= 500 && !failure?.code) setSendUncertain(true);
         setActionError(failure?.error ?? 'השליחה לא אושרה. הטיוטה נשמרה; יש לבדוק את השיחה לפני ניסיון נוסף.');
       } else {
         const sent = await res.json().catch(() => null);
-        setDraft('');
+        if (!audioAttachment) setDraft(''); setAttachment(null); setSendUncertain(false);
         if (typeof sent?.data?.messageId === 'string') {
           setDeliveryStatus(previous => ({ ...previous, [sent.data.messageId]: 'accepted' }));
           setDeliveryId(sent.data.messageId);
@@ -117,85 +155,105 @@ export default function AdminInboxThreadPage() {
         await mutate().catch(() => setActionError('הספק קיבל את ההודעה, אך לא הצלחנו לעדכן את ההיסטוריה. בדקו מסירה לפני ניסיון נוסף.'));
       }
     } catch {
-      setActionError('לא התקבל אישור מסירה. הטיוטה נשמרה; יש לבדוק אם ההודעה נשלחה לפני ניסיון נוסף.');
+      if (finalSendStarted) { setSendUncertain(true); setActionError('לא התקבל אישור מסירה. בדקו את השיחה לפני ניסיון נוסף.'); }
+      else setActionError('העלאת הקובץ נכשלה. לא נשלחה הודעה.');
     } finally {
-      setSending(false);
+      setSending(false); setStage('');
     }
   };
 
   return (
-    <div className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] flex-col bg-[#edf1ed] md:h-dvh">
+    <div dir="rtl" className="grid h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] min-h-0 bg-[#edf3f0] md:h-dvh lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+      <aside className="hidden min-h-0 overflow-hidden border-e border-[#dce8e4] lg:block"><WhatsAppConversationList activePhone={phone} /></aside>
+      <section className="flex min-h-0 min-w-0 flex-col bg-[#edf3f0]">
       <header className="sticky top-0 z-20 flex items-center gap-2 bg-[#0D2B2B] text-white border-b px-3 py-3">
         <button
           type="button"
           onClick={() => router.push(`/${locale}/admin/inbox`)}
           aria-label="חזרה לרשימת השיחות"
-          className="flex h-11 w-11 shrink-0 items-center justify-center -ms-1 rounded-lg hover:bg-white/10"
+          className="flex h-11 w-11 shrink-0 items-center justify-center -ms-1 rounded-lg hover:bg-white/10 lg:hidden"
         >
           <ArrowRight className="w-5 h-5" aria-hidden="true" />
         </button>
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#2D5F5F] text-lg" aria-hidden="true">☎</span>
-        <h1 className="font-bold text-white" dir="ltr">{phone ? formatPhone(phone) : ''}</h1>
+        <div className="min-w-0 flex-1"><h1 className="truncate font-bold text-white" dir="auto">{contact?.displayName || formatPhone(phone || '')}</h1><p className="truncate text-xs text-[#bcdbd2]" dir="auto">{contact?.escalated ? 'ממתין לטיפול נציג' : formatPhone(phone || '')}</p></div>
+        <button type="button" onClick={() => { setSearchOpen(!searchOpen); setSearch(''); }} aria-label="חיפוש בשיחה" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10"><Search className="size-5" /></button>
+        <a href={`tel:+${phone}`} aria-label="התקשר ללקוח" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-white/10"><Phone className="size-5" /></a>
       </header>
+      {searchOpen && <div className="flex items-center gap-2 border-b bg-white px-3 py-2"><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="חיפוש בהודעות שנטענו" aria-label="חיפוש בהודעות" className="min-h-11 min-w-0 flex-1 rounded-xl bg-[#edf3f0] px-3" /><button type="button" onClick={() => { setSearchOpen(false); setSearch(''); }} aria-label="סגור חיפוש" className="grid size-11 place-items-center"><X className="size-5" /></button></div>}
 
       <div ref={scrollRef} onScroll={() => {
         const scroll = scrollRef.current;
         if (scroll) nearBottom.current = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
-      }} className="flex min-h-0 flex-1 overflow-y-auto px-3 py-4 flex-col gap-2">
+      }} className="flex min-h-0 flex-1 overflow-y-auto px-3 py-4 flex-col gap-2 sm:px-6 lg:px-8" style={{ backgroundImage: "radial-gradient(#c7d7d0 0.7px, transparent 0.7px)", backgroundSize: "22px 22px" }}>
         {isLoading && <p className="text-gray-500 text-sm">טוען...</p>}
         {error && <p role="alert" className="text-sm text-red-700">לא הצלחנו לעדכן את השיחה. ההודעות שכבר נטענו נשמרו.</p>}
         {data?.hasOlder && <button type="button" disabled={loadingOlder} onClick={loadOlder} className="min-h-11 rounded-xl border bg-white px-4 text-sm text-[#2D5F5F] disabled:opacity-50">{loadingOlder ? 'טוען הודעות קודמות…' : 'הודעות קודמות'}</button>}
-        {messages.map((m, index) => (
+        {messages.map((m, index) => { if (search && ![m.body, m.media?.label, m.media?.filename].join(' ').toLowerCase().includes(search.toLowerCase())) return null; return (
           <Fragment key={m.id}>
           {(index === 0 || inboxDay(messages[index - 1].created_at) !== inboxDay(m.created_at)) && <div className="sticky top-0 z-10 mx-auto my-2 rounded-full bg-white/95 px-3 py-1 text-xs font-medium text-[#2D5F5F] shadow-sm">{inboxDate(m.created_at)}</div>}
-          <div key={m.id} className={`max-w-[85%] rounded-2xl px-4 py-2 flex flex-col ${BUBBLE_STYLE[m.source]}`}>
+          <div key={m.id} className={`max-w-[88%] sm:max-w-[75%] lg:max-w-[65%] rounded-2xl px-3 py-2 flex flex-col shadow-sm ${BUBBLE_STYLE[m.source]}`}>
             <span className="text-[11px] text-gray-400 mb-0.5">{SOURCE_LABEL[m.source]}</span>
-            <p className="whitespace-pre-wrap break-words">{m.body}</p>
+            {m.body && <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-relaxed"><MessageText text={m.body} /></p>}
             {m.media && <InboxAttachment message={m} phone={phone} />}
             {!m.media && m.body === '[הודעה לא טקסטואלית]' && <span className="text-xs text-gray-500">הקובץ המקורי לא נשמר בעת קליטת הודעה זו.</span>}
-            {m.source === 'human_reply' && m.wa_message_id && (
-              <button type="button" onClick={() => void checkDelivery(m.wa_message_id!)} className="mt-1 min-h-11 self-start text-xs underline text-[#2D5F5F]">
-                {deliveryStatus[m.wa_message_id] === 'delivered' || deliveryStatus[m.wa_message_id] === 'read' ? 'נמסר ללקוח ✓' :
-                  deliveryStatus[m.wa_message_id] === 'failed' ? 'המסירה נכשלה — בדוק שוב' :
-                  deliveryStatus[m.wa_message_id] === 'accepted' || deliveryStatus[m.wa_message_id] === 'sent' ? 'ממתין לאישור מסירה — בדוק שוב' : 'בדוק מסירה ללקוח'}
-              </button>
-            )}
-            <span className="text-[11px] text-gray-400 mt-1 self-end">{inboxTime(m.created_at)}</span>
+            <div className="mt-1 flex items-center gap-1 self-end text-[11px] text-[#647c77]" dir="ltr">
+              <span>{inboxTime(m.created_at)}</span>
+              {m.source === 'human_reply' && m.wa_message_id && <button type="button" onClick={() => void checkDelivery(m.wa_message_id!)} aria-label="בדוק סטטוס מסירה" title="בדוק סטטוס מסירה" className="min-h-8 min-w-8 grid place-items-center rounded-full hover:bg-white/60">
+                {deliveryStatus[m.wa_message_id] === 'read' ? <CheckCheck className="size-4 text-sky-600" /> : deliveryStatus[m.wa_message_id] === 'delivered' ? <CheckCheck className="size-4" /> : deliveryStatus[m.wa_message_id] === 'failed' ? <span className="text-red-600">!</span> : deliveryStatus[m.wa_message_id] === 'sent' ? <Check className="size-4" /> : <span>·</span>}
+              </button>}
+            </div>
           </div>
           </Fragment>
-        ))}
+        ); })}
       </div>
 
       <div
-        className="sticky bottom-0 bg-white border-t px-3 py-3 flex flex-wrap items-end gap-2"
+        className="sticky bottom-0 bg-white border-t border-[#dae6e2] px-3 py-3 flex flex-wrap items-end gap-1.5 sm:px-5"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
         {actionError && <p role="alert" className="basis-full text-sm text-red-700">{actionError}</p>}
+        {sendUncertain && <button type="button" onClick={() => { setSendUncertain(false); setAttachment(null); setDraft(''); }} className="basis-full text-sm text-[#2D5F5F] underline">בדקתי את השיחה — נקה טיוטה</button>}
+        {attachment && <div className="basis-full flex items-center gap-3 rounded-2xl bg-[#edf5f1] p-3">
+          {attachment.file.type.startsWith('image/') ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={attachment.url} alt="תצוגת הקובץ לפני שליחה" className="size-20 rounded-xl object-cover" />
+          ) : attachment.file.type.startsWith('audio/') ? <audio controls src={attachment.url} className="min-w-0 max-w-[220px]" /> : attachment.file.type.startsWith('video/') ? <video controls src={attachment.url} className="max-h-24 max-w-36 rounded-xl" /> : <FileText className="size-9 shrink-0 text-[#2D5F5F]" />}
+          <div className="min-w-0 flex-1 truncate text-sm">{attachment.file.name}<div className="text-xs text-gray-500">{Math.ceil(attachment.file.size / 1024)} KB</div></div>
+          <button type="button" disabled={sending} onClick={() => setAttachment(null)} aria-label="הסר קובץ" className="grid size-11 place-items-center"><X className="size-5" /></button>
+        </div>}
+        {stage && <p role="status" className="basis-full text-xs font-semibold text-[#2D5F5F]">{stage}</p>}
+        <input type="file" ref={fileInput} accept={INBOX_FILE_ACCEPT} className="hidden" onChange={e => { const picked = e.target.files?.[0]; if (picked) selectFile(picked); e.target.value = ''; }} />
+        <input type="file" ref={imageInput} accept="image/jpeg,image/png" className="hidden" onChange={e => { const picked = e.target.files?.[0]; if (picked) selectFile(picked); e.target.value = ''; }} />
+        <button type="button" disabled={sending || sendUncertain} onClick={() => fileInput.current?.click()} aria-label="צרף קובץ" className="grid size-11 shrink-0 place-items-center rounded-full text-[#2D5F5F] hover:bg-[#e6f0ec]"><Paperclip className="size-5" /></button>
+        <button type="button" disabled={sending || sendUncertain} onClick={() => imageInput.current?.click()} aria-label="צרף תמונה" className="grid size-11 shrink-0 place-items-center rounded-full text-[#2D5F5F] hover:bg-[#e6f0ec]"><ImagePlus className="size-5" /></button>
         <textarea
           value={draft}
-          disabled={sending}
+          disabled={sending || !!attachment?.file.type.startsWith('audio/')}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && (!window.matchMedia('(pointer: coarse)').matches || e.ctrlKey || e.metaKey)) {
               e.preventDefault();
               handleSend();
             }
           }}
           rows={1}
           placeholder="הקלד תשובה..."
-          className="min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-gray-300 px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5F5F] max-h-32"
+          className="min-h-11 min-w-0 flex-1 resize-none rounded-3xl border border-[#dce6e3] bg-[#f4f8f6] px-3 py-2.5 text-base focus:outline-none focus:ring-2 focus:ring-[#2D5F5F] max-h-32" dir="auto"
         />
+        {!attachment && <WhatsAppVoiceRecorder key={phone} disabled={sending || sendUncertain || !!draft.trim()} onFile={selectFile} onError={setActionError} />}
         <button
           type="button"
           onClick={handleSend}
-          disabled={sending || !draft.trim()}
+          disabled={sending || sendUncertain || (!draft.trim() && !attachment)}
           aria-busy={sending}
           aria-label="שלח"
-          className="flex items-center justify-center w-11 h-11 rounded-xl bg-[#2D5F5F] text-white disabled:opacity-40 hover:bg-[#174747]"
+          className="flex items-center justify-center w-11 h-11 rounded-full bg-[#2D5F5F] text-white disabled:opacity-40 hover:bg-[#174747]"
         >
           <Send className="w-5 h-5" aria-hidden="true" />
         </button>
       </div>
+      </section>
     </div>
   );
 }
@@ -215,4 +273,14 @@ function InboxAttachment({ message, phone }: { message: Message; phone: string }
   if (media.kind === 'audio') return <audio className="w-full max-w-[240px]" controls preload="none" src={url} onError={() => setFailed(true)} />;
   if (media.kind === 'video') return <video className="max-h-80 max-w-full rounded-xl" controls preload="metadata" src={url} onError={() => setFailed(true)} />;
   return <a href={url} className="min-h-11 rounded-xl border border-gray-300 px-3 py-3 text-sm underline break-all">{media.filename || media.label} · הורדה</a>;
+}
+
+function MessageText({ text }: { text: string }) {
+  return <>{text.split(/(https?:\/\/[^\s<>]+)/gu).map((part, index) => {
+    try {
+      const url = new URL(part);
+      if (url.protocol === 'https:' || url.protocol === 'http:') return <a key={index} href={url.href} target="_blank" rel="noopener noreferrer" className="break-all text-[#176151] underline">{part}</a>;
+    } catch { /* Normal message text. */ }
+    return <Fragment key={index}>{part}</Fragment>;
+  })}</>;
 }

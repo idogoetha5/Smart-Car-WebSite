@@ -127,7 +127,9 @@ export default function AdminSidebar() {
       <nav className="flex-1 p-4 space-y-2 overflow-y-auto">
         {links.map((link) => {
           const Icon = link.icon;
-          const isActive = pathname === link.href;
+          const inboxPath = `/${locale}/admin/inbox`;
+          const isInbox = (href: string) => href === inboxPath || href.startsWith(inboxPath + '/');
+          const isActive = pathname === link.href || link.href === inboxPath && isInbox(pathname);
           return (
             <Link
               key={link.href}
@@ -137,6 +139,7 @@ export default function AdminSidebar() {
               // that would be a setState inside an effect, which is the very
               // pattern this codebase just finished removing.
               onClick={() => setOpen(false)}
+              onNavigate={event => { if (isInbox(pathname) !== isInbox(link.href)) { event.preventDefault(); window.location.assign(link.href); } }}
               className={`flex min-h-14 items-center gap-3 rounded-xl py-3 pe-4 ps-4 text-base font-bold transition-colors ${
                 isActive ? 'bg-[#2D5F5F] text-white shadow-[0_8px_20px_rgba(45,95,95,0.24)]' : 'hover:bg-[#1A3A3A] hover:text-white'
               }`}
@@ -207,7 +210,7 @@ export default function AdminSidebar() {
           const active = pathname === link.href;
           const label = link.href.endsWith('/admin') ? (isHe ? 'ראשי' : 'Home') : link.href.endsWith('/bookings') ? (isHe ? 'הזמנות' : 'Bookings') : link.href.endsWith('/booking-confirmations') ? (isHe ? 'אישור הזמנה' : 'Confirm') : (isHe ? 'הצעת השכרה' : 'Rental quote');
           return (
-            <Link key={link.href} href={link.href} aria-current={active ? 'page' : undefined} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#2D5F5F] ${active ? 'text-[#0D2B2B]' : 'text-slate-500'}`}>
+            <Link key={link.href} href={link.href} onNavigate={event => { if (pathname.startsWith(`/${locale}/admin/inbox`)) { event.preventDefault(); window.location.assign(link.href); } }} aria-current={active ? 'page' : undefined} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#2D5F5F] ${active ? 'text-[#0D2B2B]' : 'text-slate-500'}`}>
               <span className={`flex h-8 w-12 items-center justify-center rounded-xl ${active ? 'bg-[#e8f1f1] text-[#2D5F5F]' : ''}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
               <span className="whitespace-nowrap">{label}</span>
             </Link>

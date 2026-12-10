@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const mocks = vi.hoisted(() => ({ authenticated: true, failed: false, rows: [] as { id: number; body: string; source: string; created_at: string; escalated_at: null; wa_message_id?: string }[], queried: vi.fn(), send: vi.fn(), delivery: vi.fn(), log: vi.fn(), incident: vi.fn() }));
+const mocks = vi.hoisted(() => ({ authenticated: true, failed: false, rows: [] as { id: number; body: string; source: string; created_at: string; escalated_at: null; wa_message_id?: string }[], queried: vi.fn(), send: vi.fn(), delivery: vi.fn(), log: vi.fn(), incident: vi.fn(), sendMedia: vi.fn(), download: vi.fn(), claim: vi.fn() }));
 vi.mock('@/lib/whatsapp', () => ({ sendWhatsAppMessage: mocks.send, getWhatsAppDeliveryStatus: mocks.delivery }));
+vi.mock('@/lib/whatsapp-send-media', () => ({ sendWhatsAppAttachment: mocks.sendMedia }));
+vi.mock('@/lib/whatsapp-inbox-storage', async importOriginal => {
+  const real = await importOriginal<typeof import('@/lib/whatsapp-inbox-storage')>();
+  return { ...real, privateInboxBucket: async () => ({ download: mocks.download, upload: mocks.claim }) };
+});
 vi.mock('@/lib/whatsapp-conversations', () => ({ logWhatsAppMessage: mocks.log }));
 vi.mock('@/lib/whatsapp-incidents', () => ({ reportBotIncident: mocks.incident }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => ({ value: 'fictional' }) }) }));
@@ -20,8 +25,15 @@ vi.mock('@/lib/supabase/server', () => ({ createAdminClient: () => ({ from: () =
   }; return chain;
 } }) }));
 import { GET, POST } from './route';
+import { makeUploadTicket } from '@/lib/whatsapp-inbox-storage';
+import { validateInboxUpload } from '@/lib/whatsapp-upload-types';
+import { afterEach } from 'vitest';
 const call = (query = '') => GET(new Request(`http://localhost/api/admin/whatsapp/conversations/972501234567${query}`), { params: Promise.resolve({ phone: '972501234567' }) });
 beforeEach(() => {
+  vi.stubEnv('WHATSAPP_YCLOUD_WEBHOOK_SECRET', 'fixture-secret');
+  mocks.sendMedia.mockReset().mockResolvedValue({ ok: true, waMessageId: 'media-fixture-id', status: 200, outcome: 'accepted' });
+  mocks.download.mockReset().mockResolvedValue({ data: new Blob(['photo'], { type: 'image/jpeg' }), error: null });
+  mocks.claim.mockReset().mockResolvedValue({ error: null });
   mocks.authenticated = true; mocks.failed = false; mocks.queried.mockClear();
   mocks.send.mockReset().mockResolvedValue({ ok: true, waMessageId: 'fictional-provider-id', status: 200, outcome: 'accepted' });
   mocks.log.mockReset().mockResolvedValue(true);
@@ -29,6 +41,8 @@ beforeEach(() => {
   mocks.delivery.mockReset().mockResolvedValue({ status: 'delivered' });
   mocks.rows = Array.from({ length: 1020 }, (_, i) => ({ id: i + 1, body: `fictional ${i + 1}`, source: 'customer_inbound', created_at: '2030-01-01T00:00:00Z', escalated_at: null }));
 });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('human reply delivery acknowledgement', () => {
   const send = (message: unknown = 'fictional reply') => POST(new Request('http://localhost/api/admin/whatsapp/conversations/972501234567', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message }) }), { params: Promise.resolve({ phone: '972501234567' }) });
@@ -100,5 +114,40 @@ describe('authenticated thread cursor API', () => {
   });
   it('does not disguise database failures as an empty conversation', async () => {
     mocks.failed = true; expect((await call()).status).toBe(500);
+  });
+});
+
+describe('private media send route', () => {
+  const prepare = () => makeUploadTicket('972501234567', validateInboxUpload('image/jpeg', 5, 'photo.jpg')!);
+  const send = (mediaTicket: string, phone = '972501234567') => POST(new Request('http://localhost/api/admin/whatsapp/conversations/' + phone, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ message: 'caption', mediaTicket }) }), { params: Promise.resolve({ phone }) });
+  it('archives an accepted attachment under its provider ID without exposing the storage path', async () => {
+    const { ticket, path } = prepare();
+    const response = await send(ticket);
+    expect(response.status).toBe(200);
+    expect(mocks.download).toHaveBeenCalledWith(path);
+    expect(mocks.sendMedia).toHaveBeenCalledTimes(1);
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.log).toHaveBeenCalledWith(expect.objectContaining({ source: 'human_reply', waMessageId: 'media-fixture-id', body: expect.stringContaining('[smartcar-media-v1]') }));
+    expect(JSON.stringify(await response.json())).not.toContain(path);
+  });
+  it('does not reuse a claimed upload ticket', async () => {
+    mocks.claim.mockResolvedValue({ error: { message: 'already exists' } });
+    expect((await send(prepare().ticket)).status).toBe(409);
+    expect(mocks.sendMedia).not.toHaveBeenCalled();
+  });
+  it('refuses a ticket belonging to another conversation', async () => {
+    expect((await send(prepare().ticket, '972501234568')).status).toBe(400);
+    expect(mocks.download).not.toHaveBeenCalled();
+    expect(mocks.sendMedia).not.toHaveBeenCalled();
+  });
+  it('rejects a changed or missing attachment rather than sending incorrect bytes', async () => {
+    mocks.download.mockResolvedValue({ data: new Blob(['changed'], { type: 'image/jpeg' }), error: null });
+    expect((await send(prepare().ticket)).status).toBe(400);
+    expect(mocks.sendMedia).not.toHaveBeenCalled();
+  });
+  it('rejects media sends after the service window has closed', async () => {
+    mocks.rows = [{ id: 1, body: 'old fixture', source: 'customer_inbound', created_at: '2020-01-01T00:00:00Z', escalated_at: null }];
+    expect((await send(prepare().ticket)).status).toBe(409);
+    expect(mocks.download).not.toHaveBeenCalled();
   });
 });
