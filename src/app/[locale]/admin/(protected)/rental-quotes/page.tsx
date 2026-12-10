@@ -376,14 +376,14 @@ export function RentalQuoteBuilder({
   const [discount, setDiscount] = useState(initialData?.discount ?? 0);
   const [vatMode, setVatMode] = useState<VatMode>(initialData?.vatMode ?? 'included');
   const [mileageAllowance, setMileageAllowance] = useState<string>(
-    initialData?.mileageAllowance ?? t.defaultMileage
+    initialData?.mileageAllowance ?? TEXT[quoteLocale].defaultMileage
   );
   const [insuranceCoverage, setInsuranceCoverage] = useState(initialData?.insuranceCoverage ?? '');
-  const [deposit, setDeposit] = useState<string>(t.defaultDeposit);
+  const [deposit, setDeposit] = useState<string>(initialData?.deposit ?? TEXT[quoteLocale].defaultDeposit);
   // Left empty on purpose: the deductible is a concrete amount or condition,
   // and a vague default printed as if it were agreed is worse than a dash.
   const [deductible, setDeductible] = useState(initialData?.deductible ?? '');
-  const [fuelPolicy, setFuelPolicy] = useState<string>(t.defaultFuel);
+  const [fuelPolicy, setFuelPolicy] = useState<string>(initialData?.fuelPolicy ?? TEXT[quoteLocale].defaultFuel);
   const [notes, setNotes] = useState(initialData?.notes ?? '');
   const [inventory, setInventory] = useState<InventoryVehicle[]>([]);
   const [busy, setBusy] = useState<'pdf' | 'whatsapp' | 'email' | null>(null);
@@ -572,13 +572,13 @@ export function RentalQuoteBuilder({
     });
     if (
       inventoryVehicle.deposit_amount &&
-      deposit === t.defaultDeposit
+      deposit === TEXT[quoteLocale].defaultDeposit
     ) {
       setDeposit(`₪${money(inventoryVehicle.deposit_amount, adminLocale)}`);
     }
     if (
       inventoryVehicle.mileage_limit &&
-      mileageAllowance === t.defaultMileage
+      mileageAllowance === TEXT[quoteLocale].defaultMileage
     ) {
       setMileageAllowance(
         isHe
@@ -947,9 +947,14 @@ export function RentalQuoteBuilder({
                   </span>
                   <select
                     value={quoteLocale}
-                    onChange={(event) =>
-                      setQuoteLocale(event.target.value as RentalQuoteLocale)
-                    }
+                    onChange={(event) => {
+                      const next = event.target.value as RentalQuoteLocale;
+                      const previousDefaults = TEXT[quoteLocale], nextDefaults = TEXT[next];
+                      if (deposit === previousDefaults.defaultDeposit) setDeposit(nextDefaults.defaultDeposit);
+                      if (mileageAllowance === previousDefaults.defaultMileage) setMileageAllowance(nextDefaults.defaultMileage);
+                      if (fuelPolicy === previousDefaults.defaultFuel) setFuelPolicy(nextDefaults.defaultFuel);
+                      setQuoteLocale(next);
+                    }}
                     className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:ring-2 focus:ring-[#2D5F5F]"
                   >
                     <option value="he">{t.hebrew}</option>

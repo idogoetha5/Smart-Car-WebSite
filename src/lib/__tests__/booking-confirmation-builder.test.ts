@@ -88,6 +88,12 @@ describe('dedicated booking confirmation flow', () => {
     expect(popup.location.href).toContain('https://wa.me/');
   });
 
+  it('keeps an English booking document and its default terms in English in the Hebrew admin', async () => {
+    const data = bookingDocumentData({ id:'english-booking', consent_locale:'en', vehicle:{make:'Kia',model:'Picanto'}, pickup_date:'2026-12-10', dropoff_date:'2026-12-11' }, 'quote');
+    await act(async () => root.render(createElement(RentalQuoteBuilder, { adminLocale:'he', initialData:data, bookingId:'english-booking' })));
+    expect(currentData()).toMatchObject({locale:'en', deposit:'Based on the vehicle group and rental terms', mileageAllowance:'Based on the rental period and quotation terms', fuelPolicy:'Return with the same fuel level as received'});
+  });
+
   it('loads only the selected booking into an isolated document and never sends on open', async () => {
     search.bookingId = 'synthetic-id';
     const data = bookingDocumentData({ id: search.bookingId, customer_name: 'Synthetic guest', customer_phone: '0501234567', customer_email: 'guest@example.test', pickup_date: '2026-12-10', dropoff_date: '2026-12-13', pickup_time: '11:00', return_time: '11:00', pickup_location: 'herzliya', dropoff_location: 'herzliya', total_price: 1455, price_per_day: 485, vehicle:{make:'Jaecoo',model:'7',year:2025,image_urls:['/images/vehicle-gallery/jaecoo-7-2025-front-v2.webp']} }, 'confirmation');
