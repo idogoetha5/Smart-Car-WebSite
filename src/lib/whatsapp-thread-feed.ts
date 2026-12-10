@@ -5,6 +5,7 @@ export interface ThreadMessage {
   created_at: string;
   escalated_at: string | null;
   wa_message_id?: string | null;
+  media?: { kind: 'image' | 'sticker' | 'audio' | 'video' | 'document'; label: string; filename: string };
 }
 export type ThreadPage = { data: ThreadMessage[]; pagination: { hasMore: boolean; before: number | null; after: number | null } };
 export type ThreadSnapshot = { messages: ThreadMessage[]; hasOlder: boolean };
@@ -23,7 +24,7 @@ export class WhatsAppThreadFeed {
   private older: Promise<ThreadSnapshot> | null = null;
   constructor(private readonly url: string, private readonly read: (url: string) => Promise<ThreadPage>) {}
   snapshot(): ThreadSnapshot {
-    return { messages: [...this.messages.values()].sort((a, b) => a.id - b.id), hasOlder: this.hasOlder };
+    return { messages: [...this.messages.values()].sort((a, b) => (Date.parse(a.created_at) - Date.parse(b.created_at)) || a.id - b.id), hasOlder: this.hasOlder };
   }
   private merge(page: ThreadPage) {
     for (const message of page.data) {

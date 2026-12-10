@@ -1,3 +1,4 @@
+import { decodeInboxMedia, fetchInboxMedia, inboxMediaView } from '@/lib/whatsapp-inbox-media';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -21,6 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ phon
   const before = search.get('before');
   const after = search.get('after');
   const deliveryId = search.get('delivery');
+  const mediaId = search.get('media');
   const validCursor = (value: string | null) => value === null || (/^[1-9]\d{0,15}$/.test(value) && Number.isSafeInteger(Number(value)));
   if (!/^\+?\d{9,15}$/.test(phone) || !validCursor(before) || !validCursor(after) || (before && after)
     || (deliveryId !== null && (before !== null || after !== null || !/^[A-Za-z0-9._-]{1,128}$/.test(deliveryId)))) {
@@ -28,6 +30,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ phon
   }
 
   const supabase = createAdminClient();
+  if (mediaId !== null) {
+    if (!validCursor(mediaId) || before || after || deliveryId) return NextResponse.json({ error: 'Invalid media request' }, { status: 400 });
+    const { data: row, error } = await supabase.from('whatsapp_messages').select('body, wa_message_id').eq('phone', phone).eq('id', mediaId).maybeSingle();
+    if (error || !row) return NextResponse.json({ error: 'Media unavailable' }, { status: 404 });
+    const media = decodeInboxMedia(phone, row.wa_message_id, row.body);
+    return media ? fetchInboxMedia(media) : NextResponse.json({ error: 'Media unavailable' }, { status: 404 });
+  }
   if (deliveryId) {
     // Only a representative's message already in this authenticated thread
     // may be queried. This does not expose provider IDs for other customers.
@@ -55,7 +64,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ phon
 
   const page = (data ?? []).slice(0, 100);
   if (!after) page.reverse();
-  return NextResponse.json({ data: page, pagination: {
+  return NextResponse.json({ data: page.map(row => ({ ...row, ...inboxMediaView(phone, row.wa_message_id, row.body) })), pagination: {
     hasMore: (data?.length ?? 0) > 100,
     before: page[0]?.id ?? null, after: page.at(-1)?.id ?? null,
   } }, { headers: { 'Cache-Control': 'private, no-store' } });

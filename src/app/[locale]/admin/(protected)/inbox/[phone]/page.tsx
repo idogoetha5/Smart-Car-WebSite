@@ -1,10 +1,11 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/swr';
 import { WhatsAppThreadFeed, type ThreadMessage as Message, type ThreadPage } from '@/lib/whatsapp-thread-feed';
+import { inboxDay, inboxDate, inboxTime } from '@/lib/whatsapp-inbox-format';
 import { ArrowRight, Send } from 'lucide-react';
 
 
@@ -13,14 +14,11 @@ function formatPhone(phone: string): string {
   return local.replace(/(\d{3})(\d{3})(\d{4})/, '$1-$2-$3');
 }
 
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
-}
 
 const BUBBLE_STYLE: Record<Message['source'], string> = {
   customer_inbound: 'bg-white border border-gray-200 self-start text-gray-900',
-  bot_outbound: 'bg-blue-50 border border-blue-100 self-end text-gray-900',
-  human_reply: 'bg-green-50 border border-green-100 self-end text-gray-900',
+  bot_outbound: 'bg-[#e2f1e9] border border-[#c7e2d3] self-end text-gray-900',
+  human_reply: 'bg-[#d9eee3] border border-[#b7d7c6] self-end text-gray-900',
 };
 
 const SOURCE_LABEL: Record<Message['source'], string> = {
@@ -36,7 +34,7 @@ export default function AdminInboxThreadPage() {
   const phone = params?.phone as string;
 
   const feed = useMemo(() => new WhatsAppThreadFeed(`/api/admin/whatsapp/conversations/${encodeURIComponent(phone ?? '')}`, fetcher<ThreadPage>), [phone]);
-  const { data, error, isLoading, mutate } = useSWR(phone ? ['whatsapp-thread', phone] : null, () => feed.refresh(), { refreshInterval: 4000 });
+  const { data, error, isLoading, mutate } = useSWR(phone ? ['whatsapp-thread', phone] : null, () => feed.refresh(), { refreshInterval: 2500, revalidateOnFocus: true, revalidateOnReconnect: true });
   const messages = data?.messages ?? [];
 
   const [draftState, setDraftState] = useState({ phone, text: '' });
@@ -126,17 +124,18 @@ export default function AdminInboxThreadPage() {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] flex-col bg-gray-50 md:h-dvh">
-      <header className="sticky top-0 z-20 flex items-center gap-2 bg-white border-b px-3 py-3">
+    <div className="flex h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] flex-col bg-[#edf1ed] md:h-dvh">
+      <header className="sticky top-0 z-20 flex items-center gap-2 bg-[#0D2B2B] text-white border-b px-3 py-3">
         <button
           type="button"
           onClick={() => router.push(`/${locale}/admin/inbox`)}
           aria-label="חזרה לרשימת השיחות"
-          className="flex h-11 w-11 shrink-0 items-center justify-center -ms-1 rounded-lg hover:bg-gray-100"
+          className="flex h-11 w-11 shrink-0 items-center justify-center -ms-1 rounded-lg hover:bg-white/10"
         >
           <ArrowRight className="w-5 h-5" aria-hidden="true" />
         </button>
-        <h1 className="font-bold text-gray-900" dir="ltr">{phone ? formatPhone(phone) : ''}</h1>
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#2D5F5F] text-lg" aria-hidden="true">☎</span>
+        <h1 className="font-bold text-white" dir="ltr">{phone ? formatPhone(phone) : ''}</h1>
       </header>
 
       <div ref={scrollRef} onScroll={() => {
@@ -146,10 +145,14 @@ export default function AdminInboxThreadPage() {
         {isLoading && <p className="text-gray-500 text-sm">טוען...</p>}
         {error && <p role="alert" className="text-sm text-red-700">לא הצלחנו לעדכן את השיחה. ההודעות שכבר נטענו נשמרו.</p>}
         {data?.hasOlder && <button type="button" disabled={loadingOlder} onClick={loadOlder} className="min-h-11 rounded-xl border bg-white px-4 text-sm text-[#2D5F5F] disabled:opacity-50">{loadingOlder ? 'טוען הודעות קודמות…' : 'הודעות קודמות'}</button>}
-        {messages.map((m) => (
+        {messages.map((m, index) => (
+          <Fragment key={m.id}>
+          {(index === 0 || inboxDay(messages[index - 1].created_at) !== inboxDay(m.created_at)) && <div className="sticky top-0 z-10 mx-auto my-2 rounded-full bg-white/95 px-3 py-1 text-xs font-medium text-[#2D5F5F] shadow-sm">{inboxDate(m.created_at)}</div>}
           <div key={m.id} className={`max-w-[85%] rounded-2xl px-4 py-2 flex flex-col ${BUBBLE_STYLE[m.source]}`}>
             <span className="text-[11px] text-gray-400 mb-0.5">{SOURCE_LABEL[m.source]}</span>
             <p className="whitespace-pre-wrap break-words">{m.body}</p>
+            {m.media && <InboxAttachment message={m} phone={phone} />}
+            {!m.media && m.body === '[הודעה לא טקסטואלית]' && <span className="text-xs text-gray-500">הקובץ המקורי לא נשמר בעת קליטת הודעה זו.</span>}
             {m.source === 'human_reply' && m.wa_message_id && (
               <button type="button" onClick={() => void checkDelivery(m.wa_message_id!)} className="mt-1 min-h-11 self-start text-xs underline text-[#2D5F5F]">
                 {deliveryStatus[m.wa_message_id] === 'delivered' || deliveryStatus[m.wa_message_id] === 'read' ? 'נמסר ללקוח ✓' :
@@ -157,8 +160,9 @@ export default function AdminInboxThreadPage() {
                   deliveryStatus[m.wa_message_id] === 'accepted' || deliveryStatus[m.wa_message_id] === 'sent' ? 'ממתין לאישור מסירה — בדוק שוב' : 'בדוק מסירה ללקוח'}
               </button>
             )}
-            <span className="text-[11px] text-gray-400 mt-1 self-end">{formatTime(m.created_at)}</span>
+            <span className="text-[11px] text-gray-400 mt-1 self-end">{inboxTime(m.created_at)}</span>
           </div>
+          </Fragment>
         ))}
       </div>
 
@@ -187,11 +191,28 @@ export default function AdminInboxThreadPage() {
           disabled={sending || !draft.trim()}
           aria-busy={sending}
           aria-label="שלח"
-          className="flex items-center justify-center w-11 h-11 rounded-xl bg-blue-600 text-white disabled:opacity-40 hover:bg-blue-700"
+          className="flex items-center justify-center w-11 h-11 rounded-xl bg-[#2D5F5F] text-white disabled:opacity-40 hover:bg-[#174747]"
         >
           <Send className="w-5 h-5" aria-hidden="true" />
         </button>
       </div>
     </div>
   );
+}
+
+function InboxAttachment({ message, phone }: { message: Message; phone: string }) {
+  const [failed, setFailed] = useState(false);
+  const media = message.media!;
+  const url = `/api/admin/whatsapp/conversations/${encodeURIComponent(phone)}?media=${message.id}`;
+  if (failed) return <p className="text-sm text-gray-600">הקובץ אינו זמין עוד אצל ספק הוואטסאפ.</p>;
+  if (media.kind === 'image' || media.kind === 'sticker') return (
+    <a href={url} target="_blank" rel="noopener noreferrer" className="block min-w-0" aria-label="פתח תמונה בגודל מלא">
+      {/* Media is private, authenticated, and must not be optimized or cached by Next.js. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={url} alt={media.label} loading="lazy" onError={() => setFailed(true)} className="max-h-80 max-w-full rounded-xl object-contain" />
+    </a>
+  );
+  if (media.kind === 'audio') return <audio className="w-full max-w-[240px]" controls preload="none" src={url} onError={() => setFailed(true)} />;
+  if (media.kind === 'video') return <video className="max-h-80 max-w-full rounded-xl" controls preload="metadata" src={url} onError={() => setFailed(true)} />;
+  return <a href={url} className="min-h-11 rounded-xl border border-gray-300 px-3 py-3 text-sm underline break-all">{media.filename || media.label} · הורדה</a>;
 }

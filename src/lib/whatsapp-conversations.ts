@@ -25,6 +25,7 @@ export async function logWhatsAppMessage(params: {
   body: string;
   waMessageId?: string | null;
   escalatedAt?: string | null;
+  sentAt?: string;
 }): Promise<boolean> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
@@ -36,6 +37,7 @@ export async function logWhatsAppMessage(params: {
         body: params.body,
         wa_message_id: params.waMessageId ?? null,
         escalated_at: params.escalatedAt ?? null,
+        ...(params.sentAt ? { created_at: params.sentAt } : {}),
       },
       { onConflict: 'wa_message_id', ignoreDuplicates: true }
     )

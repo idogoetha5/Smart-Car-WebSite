@@ -133,9 +133,9 @@ export function getSmartCarApprovedFacts(locale: ServiceLocale): SmartCarApprove
     { id: 'minimum_rental', text: locale === 'he'
       ? 'אפשר לשכור רכב גם ליום אחד.'
       : 'A car can be rented for as little as one day.' },
-    { id: 'no_commercial_vehicles', text: locale === 'he'
-      ? 'אין בצי רכבים מסחריים או טנדרים. יש רכבים פרטיים, משפחתיים, רכבי פנאי (SUV) ורכבי 7 מקומות.'
-      : 'The fleet has no commercial vehicles or vans. It has private cars, family cars, SUVs and seven-seaters.' },
+    { id: 'commercial_vehicle_rental', text: locale === 'he'
+      ? 'SmartCar משכירה גם רכבים מסחריים. יש לבדוק עם נציג את הדגם, מידות תא המטען, העומס המותר, המחיר והתנאים; אין להבטיח טנדר או דגם מסוים ללא אישור.'
+      : 'SmartCar also rents commercial vehicles. Confirm the exact model, cargo dimensions, payload, price and terms with a representative; do not promise a pickup truck or specific model without confirmation.' },
     { id: 'late_return', text: locale === 'he'
       ? 'איחור של עד שעה בהחזרת הרכב זה בסדר. באיחור של יותר משעה צריך להתקשר למשרד ולעדכן.'
       : 'Returning the car up to an hour late is fine. For more than an hour, the customer should call the office to update.' },

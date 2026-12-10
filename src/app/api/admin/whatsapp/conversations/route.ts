@@ -1,8 +1,10 @@
+import { inboxMediaView } from '@/lib/whatsapp-inbox-media';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
 import { verifyAdminToken, verifyInboxToken } from '@/lib/admin-auth';
-import { getYCloudContactName } from '@/lib/whatsapp-contact-names';
+import { after } from 'next/server';
+import { cachedYCloudContactName, hasCachedYCloudContactName, getYCloudContactName } from '@/lib/whatsapp-contact-names';
 
 export const maxDuration = 30;
 
@@ -25,8 +27,10 @@ async function checkAuth() {
 }
 
 interface MessageRow {
+  id: number;
   phone: string;
   body: string;
+  wa_message_id?: string | null;
   source: string;
   created_at: string;
   escalated_at: string | null;
@@ -39,6 +43,11 @@ interface ConversationSummary {
   lastMessageAt: string;
   lastSource: string;
   escalated: boolean;
+}
+
+function inboxPreview(row: MessageRow): string {
+  const view = inboxMediaView(row.phone, row.wa_message_id, row.body);
+  return view.media ? [view.media.label, view.body].filter(Boolean).join(' · ') : view.body;
 }
 
 /** Rows must already be ordered created_at desc. */
@@ -66,7 +75,7 @@ function summarize(rows: MessageRow[]): ConversationSummary[] {
     const latest = list[0];
     summaries.push({
       phone,
-      lastMessage: latest.body,
+      lastMessage: inboxPreview(latest),
       lastMessageAt: latest.created_at,
       lastSource: latest.source,
       escalated,
@@ -76,22 +85,26 @@ function summarize(rows: MessageRow[]): ConversationSummary[] {
   return summaries.sort((a, b) => (a.lastMessageAt < b.lastMessageAt ? 1 : -1));
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   if (!(await checkAuth())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
+  const before = new URL(request.url).searchParams.get('before');
+  if (before !== null && (!/^[1-9]\d{0,15}$/.test(before) || !Number.isSafeInteger(Number(before)))) return NextResponse.json({ error: 'Invalid cursor' }, { status: 400 });
   const supabase = createAdminClient();
-  const { data, error } = await supabase
+  let query = supabase
     .from('whatsapp_messages')
-    .select('phone, body, source, created_at, escalated_at')
-    .order('created_at', { ascending: false })
-    .limit(500);
+    .select('id, phone, body, source, created_at, escalated_at, wa_message_id');
+  if (before) query = query.lt('id', before);
+  const { data, error } = await query.order('id', { ascending: false }).limit(501);
 
   if (error) {
     console.error('[admin/whatsapp/conversations]', error.message);
     return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 });
   }
 
-  const summaries = summarize((data ?? []) as MessageRow[]);
+  const rows = ((data ?? []) as MessageRow[]).slice(0, 500);
+  const cursor = rows.at(-1)?.id ?? null;
+  const summaries = summarize(rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id - a.id));
   if (summaries.length) {
     const { data: states, error: namesError } = await supabase
       .from('whatsapp_conversation_states')
@@ -105,12 +118,10 @@ export async function GET() {
     // predate local profile-name persistence. Bound each request and cache
     // results so the five-second inbox refresh does not flood the provider.
     const missing = summaries.filter(summary => !summary.displayName).slice(0, 80);
-    for (let i = 0; i < missing.length; i += 10) {
-      await Promise.all(missing.slice(i, i + 10).map(async summary => {
-        summary.displayName = await getYCloudContactName(summary.phone);
-      }));
-    }
+    for (const summary of missing) summary.displayName = cachedYCloudContactName(summary.phone);
+    const uncached = missing.filter(summary => !hasCachedYCloudContactName(summary.phone)).slice(0, 10);
+    if (uncached.length) after(async () => { await Promise.all(uncached.map(summary => getYCloudContactName(summary.phone))); });
   }
 
-  return NextResponse.json({ data: summaries });
+  return NextResponse.json({ data: summaries, pagination: { hasMore: (data?.length ?? 0) > 500, before: cursor } }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
