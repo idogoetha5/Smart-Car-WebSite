@@ -8,6 +8,7 @@ import { WhatsAppThreadFeed, type ThreadMessage as Message, type ThreadPage } fr
 import { inboxDay, inboxDate, inboxTime } from '@/lib/whatsapp-inbox-format';
 import { ArrowRight, Send, Paperclip, Search, X, FileText, Check, CheckCheck, Phone, ImagePlus } from 'lucide-react';
 import WhatsAppConversationList from '@/components/admin/WhatsAppConversationList';
+import WhatsAppTemplateComposer from '@/components/admin/WhatsAppTemplateComposer';
 import WhatsAppVoiceRecorder from '@/components/admin/WhatsAppVoiceRecorder';
 import { createClient } from '@/lib/supabase/client';
 import { INBOX_FILE_ACCEPT, validateInboxUpload } from '@/lib/whatsapp-upload-types';
@@ -53,6 +54,11 @@ function InboxThread({ phone }: { phone: string }) {
   const attachment = attachmentState?.phone === phone ? attachmentState : null;
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
+  const [templateOpen, setTemplateOpen] = useState(false);
+  const lastInbound = [...messages].reverse().find(message => message.source === 'customer_inbound');
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 60000); return () => window.clearInterval(timer); }, []);
+  const serviceWindowOpen = !!lastInbound && clock - Date.parse(lastInbound.created_at) < 86400000;
   const [sendUncertain, setSendUncertain] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const imageInput = useRef<HTMLInputElement>(null);
@@ -163,7 +169,7 @@ function InboxThread({ phone }: { phone: string }) {
   };
 
   return (
-    <div dir="rtl" className="grid h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] min-h-0 bg-[#edf3f0] md:h-dvh lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
+    <div dir="rtl" className="grid grid-cols-[minmax(0,1fr)] w-full max-w-full min-w-0 overflow-hidden h-[calc(100dvh-8.75rem-env(safe-area-inset-bottom))] min-h-0 bg-[#edf3f0] md:h-dvh lg:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
       <aside className="hidden min-h-0 overflow-hidden border-e border-[#dce8e4] lg:block"><WhatsAppConversationList activePhone={phone} /></aside>
       <section className="flex min-h-0 min-w-0 flex-col bg-[#edf3f0]">
       <header className="sticky top-0 z-20 flex items-center gap-2 bg-[#0D2B2B] text-white border-b px-3 py-3">
@@ -186,6 +192,7 @@ function InboxThread({ phone }: { phone: string }) {
         const scroll = scrollRef.current;
         if (scroll) nearBottom.current = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 80;
       }} className="flex min-h-0 flex-1 overflow-y-auto px-3 py-4 flex-col gap-2 sm:px-6 lg:px-8" style={{ backgroundImage: "radial-gradient(#c7d7d0 0.7px, transparent 0.7px)", backgroundSize: "22px 22px" }}>
+        {!isLoading && !error && messages.length === 0 && <div className="mx-auto my-auto max-w-sm rounded-2xl bg-white p-5 text-center shadow-sm"><h2 className="font-bold text-[#0D2B2B]">שיחה חדשה</h2><p className="mt-2 text-sm text-gray-600">אין הודעות קודמות עם המספר הזה. ניתן להתחיל פנייה באמצעות תבנית מאושרת.</p><button type="button" onClick={() => setTemplateOpen(true)} className="mt-4 min-h-11 rounded-xl bg-[#2D5F5F] px-4 text-sm font-bold text-white">בחר תבנית לפתיחת שיחה</button></div>}
         {isLoading && <p className="text-gray-500 text-sm">טוען...</p>}
         {error && <p role="alert" className="text-sm text-red-700">לא הצלחנו לעדכן את השיחה. ההודעות שכבר נטענו נשמרו.</p>}
         {data?.hasOlder && <button type="button" disabled={loadingOlder} onClick={loadOlder} className="min-h-11 rounded-xl border bg-white px-4 text-sm text-[#2D5F5F] disabled:opacity-50">{loadingOlder ? 'טוען הודעות קודמות…' : 'הודעות קודמות'}</button>}
@@ -212,6 +219,7 @@ function InboxThread({ phone }: { phone: string }) {
         className="sticky bottom-0 bg-white border-t border-[#dae6e2] px-3 py-3 flex flex-wrap items-end gap-1.5 sm:px-5"
         style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
       >
+        {!serviceWindowOpen && !isLoading && messages.length > 0 && <button type="button" onClick={() => setTemplateOpen(true)} className="basis-full rounded-xl bg-[#edf5f1] py-2 text-sm font-semibold text-[#2D5F5F]">שליחת תבנית מאושרת מחוץ לחלון השירות</button>}
         {actionError && <p role="alert" className="basis-full text-sm text-red-700">{actionError}</p>}
         {sendUncertain && <button type="button" onClick={() => { setSendUncertain(false); setAttachment(null); setDraft(''); }} className="basis-full text-sm text-[#2D5F5F] underline">בדקתי את השיחה — נקה טיוטה</button>}
         {attachment && <div className="basis-full flex items-center gap-3 rounded-2xl bg-[#edf5f1] p-3">
@@ -254,6 +262,12 @@ function InboxThread({ phone }: { phone: string }) {
         </button>
       </div>
       </section>
+      {templateOpen && <WhatsAppTemplateComposer phone={phone} onClose={() => setTemplateOpen(false)} onSent={(id, synced) => {
+        setTemplateOpen(false); nearBottom.current = true;
+        if (id) { setDeliveryStatus(previous => ({ ...previous, [id]: 'accepted' })); setDeliveryId(id); }
+        if (!synced) setActionError('הספק קיבל את ההודעה אך היסטוריית השיחה עדיין לא התעדכנה. אין לשלוח שוב.');
+        void mutate();
+      }} />}
     </div>
   );
 }

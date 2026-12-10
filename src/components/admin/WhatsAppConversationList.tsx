@@ -1,12 +1,13 @@
 'use client';
 
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useState } from 'react';
 import { inboxDate, inboxDay, inboxTime } from '@/lib/whatsapp-inbox-format';
 import useSWR from 'swr';
+import { normalizeNewChatNumber } from '@/lib/whatsapp-new-chat';
 import { fetcher } from '@/lib/swr';
-import { MessageCircle, AlertCircle, Search } from 'lucide-react';
+import { MessageCircle, AlertCircle, Search, MessageSquarePlus, X } from 'lucide-react';
 
 interface ConversationSummary {
   phone: string;
@@ -38,6 +39,10 @@ export default function WhatsAppConversationList({ activePhone }: { activePhone?
   const params = useParams();
   const locale = (params?.locale as string) || 'he';
 
+  const router = useRouter();
+  const [newChat, setNewChat] = useState(false);
+  const [phoneInput, setPhoneInput] = useState('');
+  const [phoneError, setPhoneError] = useState('');
   const [search, setSearch] = useState('');
   const [waitingOnly, setWaitingOnly] = useState(false);
   type Page = { data: ConversationSummary[]; pagination: { hasMore: boolean; before: number | null } };
@@ -64,12 +69,24 @@ export default function WhatsAppConversationList({ activePhone }: { activePhone?
   };
 
   return (
-    <div dir="rtl" className="flex h-full min-h-0 flex-col bg-white text-[#0D2B2B]">
+    <div dir="rtl" className="flex h-full w-full min-w-0 max-w-full min-h-0 flex-col overflow-x-hidden bg-white text-[#0D2B2B]">
       <header className="sticky top-0 z-10 border-b border-[#e1ebe8] bg-white px-4 pb-3 pt-5 sm:px-5">
-        <h1 className="text-2xl tracking-tight font-bold flex items-center gap-2">
-          <MessageCircle className="w-5 h-5 text-[#2D5F5F]" aria-hidden="true" />
-          שיחות
-        </h1>
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <h1 className="text-2xl tracking-tight font-bold flex items-center gap-2"><MessageCircle className="w-5 h-5 text-[#2D5F5F]" aria-hidden="true" />שיחות</h1>
+          <button type="button" onClick={() => { setNewChat(!newChat); setPhoneError(''); }} className="flex h-10 shrink-0 items-center gap-2 rounded-xl bg-[#2D5F5F] px-3 text-sm font-bold text-white" aria-label="שיחה חדשה"><MessageSquarePlus className="size-5" /> שיחה חדשה</button>
+        </div>
+        {newChat && <form onSubmit={event => {
+          event.preventDefault();
+          const number = normalizeNewChatNumber(phoneInput);
+          if (!number) { setPhoneError('יש להזין מספר נייד תקין, כולל קידומת מדינה אם המספר מחו״ל.'); return; }
+          setNewChat(false); setPhoneInput(''); setPhoneError('');
+          router.push(`/${locale}/admin/inbox/${number}`);
+        }} className="mt-3 rounded-2xl border border-[#dce9e4] bg-[#eef5f2] p-3">
+          <div className="flex items-center justify-between"><label htmlFor="new-chat-phone" className="text-sm font-bold">מספר הטלפון של הלקוח</label><button type="button" onClick={() => setNewChat(false)} aria-label="סגור" className="grid size-9 place-items-center"><X className="size-5" /></button></div>
+          <input id="new-chat-phone" autoComplete="tel" inputMode="tel" dir="ltr" value={phoneInput} onChange={event => { setPhoneInput(event.target.value); setPhoneError(''); }} placeholder="050-123-4567" className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-[#dce9e4] bg-white px-3 text-base" />
+          {phoneError && <p role="alert" className="mt-2 text-sm text-red-700">{phoneError}</p>}
+          <button type="submit" className="mt-2 min-h-11 w-full rounded-xl bg-[#2D5F5F] text-sm font-bold text-white">פתח שיחה</button>
+        </form>}
         <div className="relative mt-4"><Search aria-hidden="true" className="absolute start-3 top-3.5 h-4 w-4 text-[#647c77]" /><input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="חיפוש לפי שם, מספר או הודעה" aria-label="חיפוש שיחות" className="min-h-11 w-full rounded-2xl border border-[#e1ebe8] bg-[#f4f7f7] ps-10 pe-3 text-base outline-none focus:ring-2 focus:ring-[#2D5F5F]" /></div>
         <div className="mt-3 flex gap-2"><button type="button" aria-pressed={!waitingOnly} onClick={() => setWaitingOnly(false)} className={`min-h-9 rounded-full px-4 text-sm font-semibold ${!waitingOnly ? "bg-[#2D5F5F] text-white" : "bg-[#edf4f1]"}`}>הכול</button><button type="button" aria-pressed={waitingOnly} onClick={() => setWaitingOnly(true)} className={`min-h-9 rounded-full px-4 text-sm font-semibold ${waitingOnly ? "bg-[#2D5F5F] text-white" : "bg-[#edf4f1]"}`}>ממתינים לנציג · {conversations.filter(c => c.escalated).length}</button></div>
       </header>
@@ -81,30 +98,24 @@ export default function WhatsAppConversationList({ activePhone }: { activePhone?
         <p className="p-4 text-gray-500 text-sm">אין שיחות עדיין.</p>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto"><ul className="divide-y divide-[#edf1ef]">
+      <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden"><ul className="w-full min-w-0 divide-y divide-[#edf1ef]">
         {conversations.filter(c => (!waitingOnly || c.escalated) && [c.displayName, c.phone, formatPhone(c.phone), c.lastMessage].join(" ").toLowerCase().includes(search.trim().toLowerCase())).map((c) => (
           <li key={c.phone}>
             <Link
               href={`/${locale}/admin/inbox/${c.phone}`}
-              aria-current={activePhone === c.phone ? "page" : undefined} className={`relative block min-w-0 ps-[4.5rem] pe-4 py-4 transition-colors ${activePhone === c.phone ? "bg-[#e2f0ec]" : "bg-white hover:bg-[#f5f9f7] active:bg-[#e2f0ec]"}`}
+              aria-current={activePhone === c.phone ? "page" : undefined} className={`flex w-full max-w-full min-w-0 items-center gap-3 overflow-hidden px-4 py-3 transition-colors ${activePhone === c.phone ? "bg-[#e2f0ec]" : "bg-white hover:bg-[#f5f9f7] active:bg-[#e2f0ec]"}`}
             >
-              <span aria-hidden="true" className="absolute start-3 top-4 grid h-12 w-12 place-items-center rounded-full bg-[#dce9e8] font-bold text-[#2D5F5F]">{c.displayName?.trim().charAt(0) || "☎"}</span>
-              <div className="flex min-w-0 items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <span className="font-semibold text-[#102f2e] truncate" dir="auto">{c.displayName || formatPhone(c.phone)}</span>
-                  {c.escalated && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-red-700 bg-red-50 px-2 py-0.5 rounded-full">
-                      <AlertCircle className="w-3 h-3" aria-hidden="true" />
-                      דורש טיפול
-                    </span>
-                  )}
+              <span aria-hidden="true" className="grid size-12 shrink-0 place-items-center rounded-full bg-[#dce9e8] text-base font-bold text-[#2D5F5F]">{c.displayName?.trim().charAt(0) || "☎"}</span>
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <div className="flex min-w-0 items-center justify-between gap-2">
+                  <span className="min-w-0 flex-1 truncate font-semibold text-[#102f2e]" dir="auto">{c.displayName || formatPhone(c.phone)}</span>
+                  <time className="shrink-0 whitespace-nowrap text-xs font-medium text-[#647c77]" dir="ltr">{relativeTime(c.lastMessageAt)}</time>
                 </div>
-                <span className="text-xs text-gray-500 shrink-0 whitespace-nowrap">{relativeTime(c.lastMessageAt)}</span>
+                <div className="mt-1 flex min-w-0 items-center gap-2">
+                  <p className="min-w-0 flex-1 truncate text-[13px] leading-5 text-gray-600" dir="auto"><span className="text-gray-500">{SOURCE_LABEL[c.lastSource] ?? c.lastSource}:</span>{' '}{c.lastMessage}</p>
+                  {c.escalated && <span aria-label="דורש טיפול" title="דורש טיפול" className="inline-flex shrink-0 items-center gap-1 rounded-full bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700"><AlertCircle className="size-3" aria-hidden="true" /><span>לטיפול</span></span>}
+                </div>
               </div>
-              <p className="mt-1.5 line-clamp-2 break-words text-sm leading-6 text-gray-600">
-                <span className="text-gray-500">{SOURCE_LABEL[c.lastSource] ?? c.lastSource}:</span>{' '}
-                {c.lastMessage}
-              </p>
             </Link>
           </li>
         ))}
