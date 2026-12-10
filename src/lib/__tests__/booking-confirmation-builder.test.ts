@@ -5,10 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RentalQuoteData } from '@/lib/rental-quote';
 
 const draft = vi.hoisted(() => vi.fn());
+const search = vi.hoisted(() => ({ bookingId: '' }));
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams(search.bookingId ? { bookingId: search.bookingId } : {}) }));
 vi.mock('@/lib/use-quote-draft', () => ({ useQuoteDraft: draft }));
 vi.mock('next-intl', () => ({ useLocale: () => 'he' }));
 import BookingConfirmationsPage from '@/app/[locale]/admin/(protected)/booking-confirmations/page';
 import { RentalQuoteBuilder } from '@/app/[locale]/admin/(protected)/rental-quotes/page';
+import { bookingDocumentData } from '@/lib/booking-document';
 
 let root: Root;
 let container: HTMLDivElement;
@@ -23,6 +26,7 @@ beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => [] }));
   vi.stubGlobal('fetch', fetchMock);
+  search.bookingId = '';
   draft.mockReset();
   draft.mockReturnValue({ discard: vi.fn(), storageError: false });
   container = document.createElement('div');
@@ -83,4 +87,17 @@ describe('dedicated booking confirmation flow', () => {
     expect(JSON.parse(sent[1].body).customerName).toBe('Fictional test');
     expect(popup.location.href).toContain('https://wa.me/');
   });
+
+  it('loads only the selected booking into an isolated document and never sends on open', async () => {
+    search.bookingId = 'synthetic-id';
+    const data = bookingDocumentData({ id: search.bookingId, customer_name: 'Synthetic guest', customer_phone: '0501234567', customer_email: 'guest@example.test', pickup_date: '2026-12-10', dropoff_date: '2026-12-13', pickup_time: '11:00', return_time: '11:00', pickup_location: 'herzliya', dropoff_location: 'herzliya', total_price: 1455, price_per_day: 485, vehicle:{make:'Jaecoo',model:'7'} }, 'confirmation');
+    fetchMock.mockImplementation(async (path) => ({ ok:true, status:200, json:async () => String(path).includes('/document?') ? {document:data} : [] }));
+    await act(async () => root.render(createElement(BookingConfirmationsPage)));
+    expect(fetchMock).toHaveBeenCalledWith('/api/admin/bookings/synthetic-id/document?mode=confirmation', expect.objectContaining({ cache:'no-store' }));
+    expect(currentData()).toMatchObject({ customerName:'Synthetic guest', customerEmail:'guest@example.test', pickupDate:'2026-12-10', documentMode:'confirmation', vehicles:[{name:'Jaecoo 7',dailyPrice:485}] });
+    expect(draft.mock.calls.at(-1)![4]).toBe(false);
+    expect(container.textContent).toContain('פרטי ההזמנה מולאו אוטומטית');
+    expect(fetchMock.mock.calls.every(args => !String(args[0]).includes('quote-email') && !String(args[0]).includes('quote-whatsapp'))).toBe(true);
+  });
+
 });

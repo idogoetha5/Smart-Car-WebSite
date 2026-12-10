@@ -7,12 +7,14 @@ import {
   Download,
   Eye,
   MessageCircle,
+  Mail,
   Plus,
   Search,
   Trash2,
 } from 'lucide-react';
 import { useLocale } from 'next-intl';
 import {
+  Suspense,
   useEffect,
   useCallback,
   useLayoutEffect,
@@ -44,6 +46,8 @@ import {
 import { rentalDraftSchema } from '@/lib/quote-drafts';
 import { useQuoteDraft } from '@/lib/use-quote-draft';
 import QuoteDraftControls from '@/components/admin/QuoteDraftControls';
+import { useSearchParams } from 'next/navigation';
+import AdminSheet from '@/components/admin/AdminSheet';
 
 const A4_WIDTH = 794;
 const A4_HEIGHT = 1123;
@@ -282,17 +286,49 @@ function money(value: number, locale: string) {
 
 export default function RentalQuotesPage() {
   const adminLocale = useLocale();
-  return <RentalQuoteBuilder adminLocale={adminLocale} />;
+  return <BookingDocumentEntry adminLocale={adminLocale} />;
+}
+
+/** Booking-linked documents never restore or overwrite a standalone draft. Only the ID travels in the URL. */
+export function BookingDocumentEntry({ adminLocale, confirmationOnly = false }: { adminLocale: string; confirmationOnly?: boolean }) {
+  return <Suspense fallback={<p className="p-6 text-[#2D5F5F]">טוען מסמך…</p>}><BookingDocumentEntryInner adminLocale={adminLocale} confirmationOnly={confirmationOnly} /></Suspense>;
+}
+function BookingDocumentEntryInner({ adminLocale, confirmationOnly }: { adminLocale: string; confirmationOnly: boolean }) {
+  const bookingId = useSearchParams()?.get('bookingId');
+  if (!bookingId) return <RentalQuoteBuilder adminLocale={adminLocale} confirmationOnly={confirmationOnly} />;
+  return <BookingDocumentLoader key={`${bookingId}:${confirmationOnly}`} bookingId={bookingId} adminLocale={adminLocale} confirmationOnly={confirmationOnly} />;
+}
+function BookingDocumentLoader({ bookingId, adminLocale, confirmationOnly }: { bookingId: string; adminLocale: string; confirmationOnly: boolean }) {
+  const [result, setResult] = useState<{ document?: RentalQuoteData; error?: string } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const he = adminLocale === 'he';
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/api/admin/bookings/${encodeURIComponent(bookingId)}/document?mode=${confirmationOnly ? 'confirmation' : 'quote'}`, { signal: controller.signal, cache: 'no-store' }).then(async res => {
+      if (!res.ok) throw new Error('load failed');
+      const body = await res.json();
+      const parsed = rentalDraftSchema.safeParse(body.document);
+      if (!parsed.success) throw new Error('invalid document');
+      if (!controller.signal.aborted) setResult({ document: parsed.data });
+    }).catch(() => { if (!controller.signal.aborted) setResult({ error: he ? 'לא הצלחנו לטעון את ההזמנה. נסו שוב או חזרו להזמנות.' : 'Could not load the booking. Try again or return to bookings.' }); });
+    return () => controller.abort();
+  }, [bookingId, confirmationOnly, he, attempt]);
+  if (result?.document) return <RentalQuoteBuilder key={bookingId} adminLocale={adminLocale} confirmationOnly={confirmationOnly} initialData={result.document} bookingId={bookingId} />;
+  return <div className="m-4 rounded-3xl border border-[#B8D8D8] bg-white p-5 text-center" role={result?.error ? 'alert' : 'status'}><p className="font-bold text-[#2D5F5F]">{result?.error ?? (he ? 'טוען את פרטי ההזמנה…' : 'Loading booking details…')}</p><div className="mt-4 flex justify-center gap-3"><a className="flex min-h-12 items-center rounded-xl border px-4 text-[#2D5F5F]" href={`/${adminLocale}/admin/bookings?booking=${encodeURIComponent(bookingId)}`}>{he ? 'חזרה להזמנה' : 'Back to booking'}</a>{result?.error && <button className="min-h-12 rounded-xl bg-[#2D5F5F] px-4 font-bold text-white" onClick={() => {setResult(null); setAttempt(n=>n+1)}}>{he ? 'נסה שוב' : 'Retry'}</button>}</div></div>;
 }
 
 export function RentalQuoteBuilder({
   adminLocale,
   loginUrl = `/${adminLocale}/admin/login`,
   confirmationOnly = false,
+  initialData,
+  bookingId,
 }: {
   adminLocale: string;
   loginUrl?: string;
   confirmationOnly?: boolean;
+  initialData?: RentalQuoteData;
+  bookingId?: string;
 }) {
   const isHe = adminLocale === 'he';
   const baseText = TEXT[isHe ? 'he' : 'en'];
@@ -310,47 +346,48 @@ export function RentalQuoteBuilder({
   } : baseText;
   const today = useMemo(() => isoToday(), []);
 
-  const [quoteNumber, setQuoteNumber] = useState(() => rentalQuoteNumber());
-  const [quoteDate, setQuoteDate] = useState(today);
+  const [quoteNumber, setQuoteNumber] = useState(() => initialData?.quoteNumber ?? rentalQuoteNumber());
+  const [quoteDate, setQuoteDate] = useState(initialData?.date ?? today);
   const [quoteLocale, setQuoteLocale] = useState<RentalQuoteLocale>(
-    isHe ? 'he' : 'en'
+    initialData?.locale ?? (isHe ? 'he' : 'en')
   );
   const [documentMode, setDocumentMode] =
-    useState<RentalDocumentMode>(confirmationOnly ? 'confirmation' : 'quote');
+    useState<RentalDocumentMode>(initialData?.documentMode ?? (confirmationOnly ? 'confirmation' : 'quote'));
   // A rental quotation holds for a month, and the customer's document link
   // expires with this date — so it is the default, not a week.
-  const [validUntil, setValidUntil] = useState(() => addIsoDays(today, 30));
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [customerEmail, setCustomerEmail] = useState('');
-  const [pickupDate, setPickupDate] = useState(today);
-  const [returnDate, setReturnDate] = useState(() => addIsoDays(today, 1));
-  const [pickupTime, setPickupTime] = useState('09:00');
-  const [returnTime, setReturnTime] = useState('09:00');
-  const [pickupLocation, setPickupLocation] = useState('');
-  const [returnLocation, setReturnLocation] = useState('');
-  const [vehicles, setVehicles] = useState<RentalQuoteVehicle[]>([
-    emptyRentalVehicle(),
-  ]);
+  const [validUntil, setValidUntil] = useState(() => initialData?.validUntil ?? addIsoDays(today, 30));
+  const [customerName, setCustomerName] = useState(initialData?.customerName ?? '');
+  const [customerPhone, setCustomerPhone] = useState(initialData?.customerPhone ?? '');
+  const [customerEmail, setCustomerEmail] = useState(initialData?.customerEmail ?? '');
+  const [pickupDate, setPickupDate] = useState(initialData?.pickupDate ?? today);
+  const [returnDate, setReturnDate] = useState(() => initialData?.returnDate ?? addIsoDays(today, 1));
+  const [pickupTime, setPickupTime] = useState(initialData?.pickupTime ?? '09:00');
+  const [returnTime, setReturnTime] = useState(initialData?.returnTime ?? '09:00');
+  const [pickupLocation, setPickupLocation] = useState(initialData?.pickupLocation ?? '');
+  const [returnLocation, setReturnLocation] = useState(initialData?.returnLocation ?? '');
+  const [vehicles, setVehicles] = useState<RentalQuoteVehicle[]>(() => initialData?.vehicles ?? [emptyRentalVehicle()]);
   const [extras, setExtras] = useState<RentalQuoteExtra[]>(() =>
-    RENTAL_EXTRA_PRESETS.map((extra) => ({ ...extra }))
+    initialData?.extras ?? RENTAL_EXTRA_PRESETS.map((extra) => ({ ...extra }))
   );
-  const [deliveryFee, setDeliveryFee] = useState(0);
-  const [discount, setDiscount] = useState(0);
-  const [vatMode, setVatMode] = useState<VatMode>('included');
+  const [deliveryFee, setDeliveryFee] = useState(initialData?.deliveryFee ?? 0);
+  const [discount, setDiscount] = useState(initialData?.discount ?? 0);
+  const [vatMode, setVatMode] = useState<VatMode>(initialData?.vatMode ?? 'included');
   const [mileageAllowance, setMileageAllowance] = useState<string>(
-    t.defaultMileage
+    initialData?.mileageAllowance ?? t.defaultMileage
   );
-  const [insuranceCoverage, setInsuranceCoverage] = useState('');
+  const [insuranceCoverage, setInsuranceCoverage] = useState(initialData?.insuranceCoverage ?? '');
   const [deposit, setDeposit] = useState<string>(t.defaultDeposit);
   // Left empty on purpose: the deductible is a concrete amount or condition,
   // and a vague default printed as if it were agreed is worse than a dash.
-  const [deductible, setDeductible] = useState('');
+  const [deductible, setDeductible] = useState(initialData?.deductible ?? '');
   const [fuelPolicy, setFuelPolicy] = useState<string>(t.defaultFuel);
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(initialData?.notes ?? '');
   const [inventory, setInventory] = useState<InventoryVehicle[]>([]);
-  const [busy, setBusy] = useState<'pdf' | 'whatsapp' | null>(null);
+  const [busy, setBusy] = useState<'pdf' | 'whatsapp' | 'email' | null>(null);
   const [error, setError] = useState('');
+  const [emailConfirm, setEmailConfirm] = useState(false);
+  const [emailSent, setEmailSent] = useState('');
+  const emailInFlight = useRef(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [mobileStep, setMobileStep] = useState(1);
   const [vehiclePickerIndex, setVehiclePickerIndex] = useState<number | null>(null);
@@ -449,7 +486,7 @@ export function RentalQuoteBuilder({
     setMileageAllowance(saved.mileageAllowance); setInsuranceCoverage(saved.insuranceCoverage);
     setDeposit(saved.deposit); setDeductible(saved.deductible); setFuelPolicy(saved.fuelPolicy); setNotes(saved.notes);
   }, [confirmationOnly]);
-  const officeDraft = !loginUrl.startsWith('/driver/');
+  const officeDraft = !bookingId && !loginUrl.startsWith('/driver/');
   const draft = useQuoteDraft(confirmationOnly ? 'rental-confirmation' : 'rental', quoteData, rentalDraftSchema, restoreDraft, officeDraft);
 
   const totals = useMemo(
@@ -583,6 +620,7 @@ export function RentalQuoteBuilder({
         pickupDate &&
         returnDate &&
         returnDate >= pickupDate &&
+        (!bookingId || (pickupTime && returnTime && totals.total > 0)) &&
         pickupLocation.trim() &&
         returnLocation.trim() &&
         vehicles.some((vehicle) => vehicle.name.trim())
@@ -696,6 +734,26 @@ export function RentalQuoteBuilder({
     }
   };
 
+  const requestEmail = () => {
+    setError(''); setEmailSent('');
+    if (!validateForm()) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())) { setError(isHe ? 'יש להזין כתובת דוא״ל תקינה של הלקוח.' : 'Enter a valid customer email address.'); return; }
+    if (validUntil < today) { setError(t.validUntilPast); return; }
+    setEmailConfirm(true);
+  };
+  const handleEmail = async () => {
+    if (emailInFlight.current) return;
+    emailInFlight.current = true; setBusy('email'); setError('');
+    try {
+      const response = await fetch('/api/admin/rental-quote-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(quoteData) });
+      if (response.status === 401) { setEmailConfirm(false); handleExpiredSession(); return; }
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok || !body.ok) { setError(body.error || (isHe ? 'שליחת המייל נכשלה. בדקו לפני ניסיון נוסף.' : 'Email failed. Check before retrying.')); return; }
+      setEmailConfirm(false); setEmailSent(isHe ? `המסמך נשלח ל־${customerEmail.trim()}` : `Document sent to ${customerEmail.trim()}`);
+    } catch { setError(isHe ? 'לא התקבל אישור שליחה. בדקו לפני ניסיון נוסף.' : 'Delivery was not confirmed. Check before retrying.'); }
+    finally { emailInFlight.current = false; setBusy(null); }
+  };
+
   const changeMobileStep = (step: number) => {
     if (confirmationOnly && step > mobileStep) {
       if (!customerName.trim() || !customerPhone.trim() || !pickupDate || !returnDate || returnDate < pickupDate || !pickupLocation.trim() || !returnLocation.trim()) {
@@ -732,7 +790,7 @@ export function RentalQuoteBuilder({
 
   return (
     <main
-      className={`mx-auto max-w-[1500px] p-3 pb-40 sm:p-5 sm:pb-40 ${confirmationOnly ? '' : 'lg:pb-5'}`}
+      className={`mx-auto max-w-[1500px] p-3 pb-56 sm:p-5 sm:pb-56 ${confirmationOnly ? '' : 'lg:pb-5'}`}
       dir={isHe ? 'rtl' : 'ltr'}
     >
       <header className="mb-4 overflow-hidden rounded-3xl bg-[#0D2B2B] px-5 py-5 text-white shadow-[0_16px_36px_rgba(13,43,43,0.16)] lg:flex lg:items-center lg:justify-between">
@@ -761,9 +819,11 @@ export function RentalQuoteBuilder({
             <MessageCircle className="h-4 w-4" aria-hidden="true" />
             {busy === 'whatsapp' ? t.preparingWhatsapp : t.whatsapp}
           </button>
+          {!loginUrl.startsWith('/driver/') && <button type="button" onClick={requestEmail} disabled={busy !== null} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-[#2D5F5F] disabled:opacity-50"><Mail className="h-4 w-4" />{isHe ? 'שליחה במייל' : 'Send by email'}</button>}
         </div>
       </header>
-
+      {bookingId && <div className="mb-4 rounded-2xl border border-[#B8D8D8] bg-[#EDF5F1] p-4 text-sm font-medium text-[#1F5A56]"><p className="font-bold">{isHe ? 'פרטי ההזמנה מולאו אוטומטית' : 'Booking details filled automatically'}</p><p className="mt-1">{isHe ? 'בדקו את המחיר והתנאים, השלימו פרטים חסרים ואז שלחו. הכנת המסמך לא משנה את סטטוס ההזמנה.' : 'Review price and terms, complete missing details, then send. Preparing the document does not change the booking status.'}</p><a href={`/${adminLocale}/admin/bookings?booking=${encodeURIComponent(bookingId)}`} className="mt-2 inline-flex min-h-11 items-center font-bold underline">{isHe ? 'חזרה להזמנה' : 'Back to booking'}</a></div>}
+      {emailSent && <div role="status" className="mb-4 rounded-xl bg-green-50 p-3 font-bold text-green-800">{emailSent}</div>}
       {officeDraft && <QuoteDraftControls confirmation={confirmationOnly} onDiscard={draft.discard} storageError={draft.storageError} english={!isHe} />}
       {error ? (
         <div
@@ -1475,7 +1535,7 @@ export function RentalQuoteBuilder({
       </div>
 
       <div className={`fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-[#CFE2D8] bg-white/95 px-3 py-3 shadow-[0_-10px_30px_rgba(13,43,43,0.12)] backdrop-blur md:bottom-0 md:start-64 ${confirmationOnly ? '' : 'lg:hidden'}`} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-        <div className="mx-auto flex max-w-xl gap-2">
+        <div className="mx-auto flex max-w-xl flex-wrap gap-2">
           {confirmationOnly && mobileStep > 1 && <button type="button" onClick={() => changeMobileStep(mobileStep - 1)} className="min-h-12 shrink-0 rounded-2xl border border-[#B8D8D8] px-4 text-sm font-bold text-[#2D5F5F]">{isHe ? 'חזרה' : 'Back'}</button>}
           {mobileStep < 4 ? (
             <button type="button" onClick={() => changeMobileStep(mobileStep + 1)} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0D2B2B] text-sm font-black text-white shadow-[0_10px_20px_rgba(13,43,43,0.2)]">
@@ -1484,10 +1544,12 @@ export function RentalQuoteBuilder({
             </button>
           ) : <>
             <button type="button" onClick={handleDownload} disabled={busy !== null} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-2xl border border-[#B8D8D8] bg-white text-sm font-black text-[#1F5A56] disabled:opacity-50"><Download className="h-4 w-4" />{busy === 'pdf' ? t.downloading : t.download}</button>
-            <button type="button" onClick={handleWhatsApp} disabled={busy !== null} className="flex min-h-12 flex-[1.25] items-center justify-center gap-2 rounded-2xl bg-[#17a857] text-sm font-black text-white shadow-[0_10px_20px_rgba(23,168,87,0.24)] disabled:opacity-50"><MessageCircle className="h-5 w-5" />{busy === 'whatsapp' ? t.preparingWhatsapp : t.whatsapp}</button>
+            <button type="button" onClick={handleWhatsApp} disabled={busy !== null} className="flex min-h-12 min-w-[130px] flex-[1.25] items-center justify-center gap-2 rounded-2xl bg-[#17a857] text-sm font-black text-white shadow-[0_10px_20px_rgba(23,168,87,0.24)] disabled:opacity-50"><MessageCircle className="h-5 w-5" />{busy === 'whatsapp' ? t.preparingWhatsapp : t.whatsapp}</button>
+            {!loginUrl.startsWith('/driver/') && <button type="button" onClick={requestEmail} disabled={busy !== null} className="flex min-h-12 basis-full items-center justify-center gap-1.5 rounded-2xl bg-[#2D5F5F] px-2 text-sm font-black text-white disabled:opacity-50"><Mail className="h-4 w-4 shrink-0" />{isHe ? 'שליחה במייל' : 'Send by email'}</button>}
           </>}
         </div>
       </div>
+      <AdminSheet open={emailConfirm} onClose={() => {if (!busy) setEmailConfirm(false)}} title={isHe ? 'שליחת מסמך במייל' : 'Send document by email'} busy={busy === 'email'} footer={<div className="grid grid-cols-2 gap-2"><button type="button" disabled={busy !== null} onClick={() => setEmailConfirm(false)} className="min-h-12 rounded-xl border font-bold">{isHe ? 'ביטול' : 'Cancel'}</button><button type="button" disabled={busy !== null} onClick={handleEmail} className="min-h-12 rounded-xl bg-[#2D5F5F] font-bold text-white">{busy === 'email' ? (isHe ? 'שולח…' : 'Sending…') : (isHe ? 'שלח PDF ללקוח' : 'Send PDF')}</button></div>}><p className="break-all text-base">{isHe ? 'המסמך המעוצב יישלח לכתובת:' : 'The PDF will be sent to:'} <bdi className="font-bold">{customerEmail}</bdi></p>{error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}</AdminSheet>
     </main>
   );
 }

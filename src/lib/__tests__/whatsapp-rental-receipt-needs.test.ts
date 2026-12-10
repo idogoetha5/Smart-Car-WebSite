@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRebuiltBotReply, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
+
+// These recorded scenarios contain explicit Dec 9, 2026 dates. Pin the test clock, not production.
+beforeEach(() => vi.setSystemTime(new Date('2026-12-08T10:00:00Z')));
+afterEach(() => vi.useRealTimers());
 
 const scenarios = [
   { locale: 'en' as const, start: 'I would like to rent a family car from Herzliya on 9 December 2026 and return it in Tel Aviv on 13 December 2026. I am 36, travelling with my partner and our child, with one suitcase.', name: 'My name is Avery Demo. No email please.', add: 'We would like one child seat for our three-year-old.', remove: 'Actually we do not need a child seat, we are bringing our own. Please remove it from the request.', confirm: 'I confirm', recall: 'So is the car already confirmed? Remind me which return city and date you kept, and did you keep a requested child seat?', needsRecall: 'Remind me how many passengers and bags you kept.', seatRecall: 'Did you keep a requested child seat?', noSeat: 'No child seat is requested', unknownSeat: 'No child-seat request detail was recorded', positiveSeat: 'Requested child seats: 1', passenger: 'Passengers: 3', bag: 'Bags: 1', location: 'Tel Aviv', unconfirmed: 'no car was confirmed' },

@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getRebuiltBotReply, isRebuiltSafetyMessage, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
+
+// These recorded scenarios contain explicit Dec 9, 2026 dates. Pin the test clock, not production.
+beforeEach(() => vi.setSystemTime(new Date('2026-12-08T10:00:00Z')));
+afterEach(() => vi.useRealTimers());
 
 function conversation() {
   let state: RebuildState | null = null;
