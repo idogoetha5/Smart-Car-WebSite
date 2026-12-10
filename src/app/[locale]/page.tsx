@@ -97,6 +97,7 @@ export default async function HomePage({
       ];
 
   const BRANCHES_DATA = BRANCHES.map((b) => ({
+    id: b.id,
     name: branchName(b, locale),
     image: b.image,
     address: branchAddress(b, locale),
@@ -198,19 +199,19 @@ export default async function HomePage({
           </h2>
           <p className="text-sm text-gray-600 text-center mb-8 max-w-2xl mx-auto">
             {isHe
-              ? 'ארבעה סניפים ומסירה בתיאום מראש בכל הארץ. בחרו סניף או כתובת, ונציג יתאם את הפרטים.'
-              : 'Four branches and coordinated delivery across Israel. Choose a branch or address, and our team will arrange the details.'}
+              ? 'שלושה סניפים, שירות נתב״ג ומסירה בתיאום מראש בכל הארץ. בחרו סניף או כתובת, ונציג יתאם את הפרטים.'
+              : 'Three branches, Ben Gurion Airport service and coordinated delivery across Israel. Choose a branch or address, and our team will arrange the details.'}
           </p>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {BRANCHES_DATA.map(b => (
               <div key={b.name} className="bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-shadow flex flex-col">
-                <Link href={`/${locale}/branches`} className="block shrink-0">
+                <Link href={`/${locale}/branches/${b.id}`} className="block shrink-0">
                   <div className="relative w-full h-36">
                     <Image src={b.image} alt={b.name} fill className="object-cover" sizes="(max-width: 640px) 50vw, 25vw" />
                   </div>
                 </Link>
                 <div className="p-4 text-start flex flex-col flex-1">
-                  <h3 className="font-bold text-[#0D2B2B] text-sm mb-1">{b.name}</h3>
+                  <h3 className="font-bold text-[#0D2B2B] text-sm mb-1"><Link href={`/${locale}/branches/${b.id}`} className="hover:underline">{b.id === 'airport' ? (isHe ? 'שירות נתב״ג' : 'Airport delivery') : b.name}</Link></h3>
                   <p className="text-xs text-gray-600 mb-2 leading-snug" style={{ minHeight: '33px' }}>📍 {b.address}</p>
                   <a href={`tel:${b.phone}`} className="text-xs text-[#B64916] font-semibold block mb-2">
                     📞 {b.phone}
@@ -230,6 +231,20 @@ export default async function HomePage({
         </div>
       </section>
 
+      <section className="bg-white py-10 px-4 sm:px-6" aria-labelledby="rental-planning">
+        <div className="max-w-5xl mx-auto">
+          <h2 id="rental-planning" className="mb-4 text-xl font-bold text-[#0D2B2B]">{isHe ? 'מתכננים את ההשכרה?' : 'Planning your rental?'}</h2>
+          <nav className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label={isHe ? 'מידע לפי צורכי ההשכרה' : 'Rental planning links'}>
+            {[
+              {path:'guide', he:'כמה עולה השכרת רכב? מדריך מחירים',en:'How much does car rental cost? Price guide'},
+              {path:'services/weekly',he:'השכרת רכב לשבוע',en:'Weekly car rental'},
+              {path:'services/7-seater',he:'השכרת רכב 7 מקומות',en:'7-seater car rental'},
+              {path:'services/8-seater',he:'השכרת רכב 8 מקומות',en:'8-seater car rental'},
+              {path:'services/delivery',he:'מסירה עד הבית – מחירון ואזורי שירות',en:'Door-to-door delivery rates and coverage'},
+            ].map(item => <Link key={item.path} href={`/${locale}/${item.path}`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-[#F4F8F7] px-4 py-3 text-sm font-semibold text-[#2D5F5F] hover:underline">{isHe ? item.he : item.en}</Link>)}
+          </nav>
+        </div>
+      </section>
       {/* ══ שאלות נפוצות ════════════════════════════════════════ */}
       <section className="py-14 bg-white">
         <div className="max-w-3xl mx-auto px-4 sm:px-6">

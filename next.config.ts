@@ -117,6 +117,7 @@ const nextConfig: NextConfig = {
       { source: '/:locale/my-bookings/:path*', headers: noIndexHeaders },
       { source: '/:locale/booking-confirmation/:path*', headers: noIndexHeaders },
       { source: '/:locale/condition-report/:path*', headers: noIndexHeaders },
+      { source: '/:locale/inspection-sign/:path*', headers: noIndexHeaders },
       { source: '/:locale/admin/:path*', headers: noIndexHeaders },
       { source: '/declaration', headers: noIndexHeaders },
       { source: '/declaration/en', headers: noIndexHeaders },

@@ -11,13 +11,6 @@ type Review = {
   date: string;
 };
 
-const FALLBACK_REVIEWS: Review[] = [
-  { id: '1', name: 'דניאל כהן', rating: 5, text: 'שירות מעולה מהתחלה ועד הסוף. הרכב הגיע נקי ומוכן, הנציג היה מקצועי ואדיב.', date: new Date('2026-05-01').toISOString() },
-  { id: '2', name: 'מיכל לוי', rating: 5, text: 'הזמנתי רכב לחתונה — הגיע בדיוק בזמן, מצוחצח ומוכן. SmartCar היא ה-go-to שלנו מעכשיו.', date: new Date('2026-04-15').toISOString() },
-  { id: '3', name: 'Yaron Shapiro', rating: 5, text: 'Used SmartCar for a week-long business trip. The SUV was spotless. Pickup at Ben Gurion was seamless.', date: new Date('2026-04-01').toISOString() },
-  { id: '4', name: 'רונית אברהם', rating: 5, text: 'הפתיע אותי כמה התהליך פשוט — מילאתי טופס, נציג התקשר תוך שעה, ובבוקר הרכב עמד מולי.', date: new Date('2026-03-20').toISOString() },
-  { id: '5', name: 'אורי גולן', rating: 4, text: 'שירות אישי ברמה גבוהה. הצי גדול, בחרתי SUV נוחה לטיול משפחתי. המחיר הוגן ביחס לאיכות.', date: new Date('2026-02-10').toISOString() },
-];
 
 function Stars({ n, size = 'sm', isHe = true }: { n: number; size?: 'sm' | 'lg'; isHe?: boolean }) {
   const cls = size === 'lg' ? 'w-6 h-6' : 'w-4 h-4';
@@ -74,6 +67,7 @@ export default function ReviewsSection({ locale }: { locale: string }) {
   const isHe = locale === 'he';
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [active, setActive] = useState(0);
 
   const [showForm, setShowForm] = useState(false);
@@ -88,19 +82,20 @@ export default function ReviewsSection({ locale }: { locale: string }) {
 
   useEffect(() => {
     fetch('/api/reviews')
-      .then(r => r.json())
+      .then(r => { if (!r.ok) throw new Error('reviews unavailable'); return r.json(); })
       .then(j => {
-        const d: Review[] = j.data ?? [];
-        setReviews(d.length > 0 ? d : FALLBACK_REVIEWS);
+        const d: Review[] = Array.isArray(j.data) ? j.data.filter((review: Review) => typeof review?.rating === 'number' && Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5 && typeof review.text === 'string' && typeof review.name === 'string') : [];
+        setReviews(d);
+        setActive(0);
       })
-      .catch(() => setReviews(FALLBACK_REVIEWS))
+      .catch(() => { setReviews([]); setLoadFailed(true); })
       .finally(() => setLoading(false));
   }, []);
 
   const total = reviews.length;
   const avgRating = total > 0
     ? (reviews.reduce((s, r) => s + r.rating, 0) / total).toFixed(1)
-    : '5.0';
+    : null;
 
   const prev = () => setActive(a => (a - 1 + total) % total);
   const next = () => setActive(a => (a + 1) % total);
@@ -143,14 +138,12 @@ export default function ReviewsSection({ locale }: { locale: string }) {
           <h2 className="text-2xl md:text-3xl font-bold text-[#0D2B2B]">
             {isHe ? 'ביקורות לקוחות' : 'Customer Reviews'}
           </h2>
-          <div className="flex items-center justify-center gap-2 mt-3">
-            <Stars n={5} isHe={isHe} />
+          {avgRating !== null && <div className="flex items-center justify-center gap-2 mt-3">
+            <Stars n={Math.round(Number(avgRating))} isHe={isHe} />
             <span className="text-sm text-gray-600 font-bold">{avgRating}</span>
             <span className="text-sm text-gray-600">/ 5</span>
-            {total > 0 && (
-              <span className="text-sm text-gray-600">({total} {isHe ? 'ביקורות' : 'reviews'})</span>
-            )}
-          </div>
+            <span className="text-sm text-gray-600">({total} {isHe ? 'ביקורות באתר' : 'website reviews'})</span>
+          </div>}
           {/* Google Reviews link */}
           <a
             href="https://www.google.com/search?q=smart+car#lrd=0x151d4894faff7625:0x11c7acfa1038271c,1,,,,"
@@ -171,6 +164,8 @@ export default function ReviewsSection({ locale }: { locale: string }) {
         {/* Carousel */}
         {loading ? (
           <div className="bg-white rounded-3xl shadow-md p-8 h-48 animate-pulse" />
+        ) : total === 0 ? (
+          <p className="rounded-2xl bg-white p-5 text-center text-sm text-gray-600">{loadFailed ? (isHe ? 'לא ניתן לטעון ביקורות כרגע.' : 'Reviews are temporarily unavailable.') : (isHe ? 'ביקורות המאושרות לפרסום יוצגו כאן.' : 'Approved website reviews will appear here.')}</p>
         ) : (
           <div className="relative">
             <div className="bg-white rounded-3xl shadow-md p-8 md:p-10 min-h-[200px]">

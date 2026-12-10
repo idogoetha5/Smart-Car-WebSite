@@ -416,7 +416,7 @@ export default async function ServicePage({
           {service.cta.map((btn) => (
             <Link
               key={btn.labelHe}
-              href={`/${locale}/${btn.href}`}
+              href={`/${locale}/${btn.href === 'rental' && type === '7-seater' ? 'rental?seats=7' : btn.href === 'rental' && type === '8-seater' ? 'rental?seats=8' : btn.href}`}
               className={`font-bold px-8 py-4 rounded-xl transition-colors text-lg ${
                 btn.style === 'primary'
                   ? 'bg-[#C24E17] text-white hover:bg-orange-600'

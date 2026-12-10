@@ -6,6 +6,7 @@ export type RentalSearchCriteria = {
   pickupLocation: string;
   returnLocation: string;
   category: string;
+  seats: string;
 };
 
 const CATEGORIES = new Set(['MINI', 'ECONOMY', 'COMPACT', 'ECONOMY_COMPACT', 'SEDAN', 'CROSSOVER', 'SUV', 'LUXURY', 'VAN', 'COMMERCIAL', 'ELECTRIC']);
@@ -22,5 +23,6 @@ export function rentalSearchCriteria(input: RentalSearchInput = {}): RentalSearc
     pickupLocation,
     returnLocation: first(input.returnLocation) || pickupLocation,
     category: CATEGORIES.has(category) ? category : '',
+    seats: ['4', '5', '7', '8'].includes(first(input.seats)) ? first(input.seats) : '',
   };
 }

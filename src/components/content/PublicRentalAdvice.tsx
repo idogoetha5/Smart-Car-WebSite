@@ -5,6 +5,7 @@ import { rentalCopy, type RentalAdvice } from '@/lib/public-rental-content';
 export default function PublicRentalAdvice({ advice, locale }: { advice: RentalAdvice; locale: string }) {
   const isHe = locale === 'he';
   const links = [
+    { path: 'guide', he: 'מחיר השכרת רכב ליום, לשבוע ולחודש', en: 'Car rental prices by day, week and month' },
     { path: 'rental', he: 'בחירת רכב ובקשת השכרה', en: 'Choose a car and request a rental' },
     { path: 'services/monthly', he: 'השכרת רכב לחודש', en: 'Monthly car rental' },
     { path: 'services/delivery', he: 'מסירת רכב עד הבית – מחירון ואזורי שירות', en: 'Door-to-door delivery rates and service areas' },
