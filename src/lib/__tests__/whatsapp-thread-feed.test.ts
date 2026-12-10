@@ -42,6 +42,14 @@ describe('complete paginated thread feed', () => {
     expect(feed.snapshot().hasOlder).toBe(true);
     expect((await feed.loadOlder()).messages).toHaveLength(200);
   });
+  it('orders late-arriving messages by provider timestamp without resetting the ID cursor', async () => {
+    const { rows, feed } = setup(2);
+    await feed.refresh();
+    rows.push({ ...row(3), created_at: '2029-12-31T23:59:00Z' });
+    expect((await feed.refresh()).messages.map(message => message.id)).toEqual([3, 1, 2]);
+    rows.push({ ...row(4), created_at: '2030-01-01T00:01:00Z' });
+    expect((await feed.refresh()).messages.map(message => message.id)).toEqual([3, 1, 2, 4]);
+  });
   it('coalesces overlapping polls', async () => {
     const { feed, read } = setup();
     const first = feed.refresh(); const second = feed.refresh();

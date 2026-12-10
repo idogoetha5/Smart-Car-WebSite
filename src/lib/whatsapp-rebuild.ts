@@ -84,12 +84,24 @@ function availabilityAnswer(locale: Locale): string {
     : 'We will be happy to check availability for your dates and suggest a suitable car. What dates do you need it?';
 }
 
-function language(input: string, previous: Locale): Locale {
-  if (/עברית|hebrew/i.test(input)) return 'he';
-  if (/english|אנגלית/i.test(input)) return 'en';
-  if (/^(?:hi|hey|yes|ok)[!?.\s]*$/i.test(input)) return 'en';
-  if (EMAIL.test(input.trim()) || /(?<![\d-])(?:\+972|0[2-9])[\d\s()-]{7,}/.test(input)) return previous;
-  return /[א-ת]/.test(input) ? 'he' : /[a-z]{3,}/i.test(input) ? 'en' : previous;
+function language(input: string, previous: Locale, established = false, lastBot = ''): Locale {
+  const value = input.trim();
+  // Only an actual language preference, not the mere occurrence of a
+  // language name, overrides the conversation. "I don't speak Hebrew" is English.
+  if (/\b(?:don['’]?t|do not|can['’]?t|cannot) (?:speak|read|understand) Hebrew\b|(?:לא|איני) (?:מדבר(?:ת)?|מבין(?:ה)?) עברית/iu.test(value)) return 'en';
+  if (/\b(?:don['’]?t|do not|can['’]?t|cannot) (?:speak|read|understand) English\b|(?:לא|איני) (?:מדבר(?:ת)?|מבין(?:ה)?) אנגלית/iu.test(value)) return 'he';
+  if (/^(?:english|אנגלית)(?: please| בבקשה)?[.!?\s]*$|(?:אפשר|תענה|תעני|לדבר|בבקשה).{0,18}(?:באנגלית|english)|\b(?:speak|reply|write|answer|prefer|switch to) (?:in )?English\b/iu.test(value)) return 'en';
+  if (/^(?:hebrew|עברית)(?: please| בבקשה)?[.!?\s]*$|(?:אפשר|תענה|תעני|לדבר|בבקשה).{0,18}(?:בעברית|hebrew)|\b(?:speak|reply|write|answer|prefer|switch to) (?:in )?Hebrew\b/iu.test(value)) return 'he';
+  if (EMAIL.test(value) || /(?<![\d-])(?:\+972|0[2-9])[\d\s()-]{7,}/.test(value)) return previous;
+  const hasHebrew = /[א-ת]/u.test(value);
+  const hasEnglish = /[a-z]{2,}/iu.test(value);
+  if (!established) return hasHebrew ? 'he' : hasEnglish ? 'en' : previous;
+  if (/^(?:hi|hey|hello|yes|no|ok(?:ay)?|sure|thanks?|תודה|כן|לא|סבבה|אוקיי|מעולה|בסדר)[!?.\s]*$/iu.test(value)) return previous;
+  if (/^(?:BMW|Kia|Hyundai|Toyota|Jaecoo|Chery|Fiat|Citroen|Mercedes|Skoda|Nissan|SUV|EV|compact|electric)\b[^?!.]{0,45}$/iu.test(value) && !/\b(?:I|we|want|need|have|please|is|are)\b/iu.test(value)) return previous;
+  if (/^(?:[\p{L}'׳’-]+\s+){0,5}[\p{L}'׳’-]+[.!]?$/u.test(value)
+    && /(?:שמך|שם מלא|באיזה שם|על איזה שם|your (?:full )?name|what name|where|מאיפה|איפה|סניף)/iu.test(lastBot)
+    && !/\b(?:I|we|you|please|want|need|can|could|would|how|what|where|when|the|is|are)\b|(?:אני|אנחנו|רוצה|צריך|אפשר|מה|איך|מתי|איפה)/iu.test(value)) return previous;
+  return hasHebrew ? 'he' : hasEnglish ? 'en' : previous;
 }
 
 function fresh(locale: Locale): RebuildState {
@@ -517,7 +529,7 @@ function explicitDateRange(input: string, nextWeek = false): { pickupDate: strin
     ? { pickupDate, returnDate } : null;
 }
 
-function singleDateAnswer(input: string, after?: string): string | null {
+function singleDateAnswer(input: string, after?: string, allowSame = false): string | null {
   const value = input.trim();
   const today = israelDate();
   const reference = after ?? today;
@@ -535,7 +547,7 @@ function singleDateAnswer(input: string, after?: string): string | null {
     const date = new Date(`${today}T00:00:00Z`);
     date.setUTCDate(date.getUTCDate() + (/מחרתיים|day after tomorrow/i.test(value) ? 2 : /מחר|tomorrow/i.test(value) ? 1 : 0));
     const result = date.toISOString().slice(0, 10);
-    return result > reference || !after && result >= today ? result : null;
+    return result > reference || allowSame && result === reference || !after && result >= today ? result : null;
   }
   let candidate = value.match(/^(20\d{2})-(\d{2})-(\d{2})$/)?.[0] ?? null;
   if (!candidate) {
@@ -548,7 +560,7 @@ function singleDateAnswer(input: string, after?: string): string | null {
     if (day && month && month >= 1 && month <= 12) {
       let numberYear = year ? Number(year) : Number(reference.slice(0, 4));
       candidate = `${numberYear}-${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`;
-      if (!year && candidate <= reference) {
+      if (!year && (candidate < reference || candidate === reference && !allowSame)) {
         if (after && month === Number(after.slice(5, 7))) return null;
         numberYear += 1;
         candidate = `${numberYear}-${String(month).padStart(2, '0')}-${day.padStart(2, '0')}`;
@@ -558,7 +570,7 @@ function singleDateAnswer(input: string, after?: string): string | null {
   if (!candidate && after && /^\d{1,2}$/.test(value)) candidate = `${after.slice(0, 8)}${value.padStart(2, '0')}`;
   const limit = new Date(`${today}T00:00:00Z`);
   limit.setUTCFullYear(limit.getUTCFullYear() + 2);
-  return candidate && validDate(candidate) && candidate >= today && (!after || candidate > after) && candidate <= limit.toISOString().slice(0, 10) ? candidate : null;
+  return candidate && validDate(candidate) && candidate >= today && (!after || candidate > after || allowSame && candidate === after) && candidate <= limit.toISOString().slice(0, 10) ? candidate : null;
 }
 
 const VAGUE_DATE_PHRASE = /\b(?:next week|next month|in a week|in a month|about a week|about a month|(?:early|mid|late)\s+[a-z]+)\b|(?:מ|ב)?עוד\s+(?:כשבוע|כחודש|שבוע|חודש)|מ?עוד\s*שבוע|(?:ב|מ)שבוע הבא|(?:ב|מ)חודש הבא|(?:ב|מ|ל)?(?:תחילת|ראשית|אמצע|סוף)\s+(?:חודש\s+)?(?:ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר)/iu;
@@ -640,12 +652,13 @@ function applyPromptedDate(input: string, state: RebuildState, lastBot: string):
     const date = singleDateAnswer(input);
     if (date) state.booking.pickupDate = date;
   } else if (/באיזה תאריך.{0,25}תחזיר|תאריך החזרה|what date.{0,25}return/i.test(lastBot)) {
-    const date = singleDateAnswer(input, state.booking.pickupDate);
+    const date = singleDateAnswer(input, state.booking.pickupDate, true);
     if (date) state.booking.returnDate = date;
   }
 }
 
 function temporalLocation(value: string): boolean {
+  if (/^(?:ב?סביבות|בערך|בשעה|לקראת|around|about|at)\s+(?:\d{1,2}(?::\d{2})?|אחת|שתיים|שלוש|ארבע|חמש|שש|שבע|שמונה|תשע|עשר|one|two|three|four|five|six|seven|eight|nine|ten)(?:\s*(?:בבוקר|בערב|אחר הצהריים|am|pm|a\.m\.|p\.m\.))?[.!]?$/iu.test(value.trim())) return true;
   return /^(?:ב[-־]?\s*)?(?:(?:ב)?אותו\s+(?:יום|ערב|בוקר|לילה)|(?:יום\s+)?(?:ראשון|שני|שלישי|רביעי|חמישי|שישי|שבת)|היום|מחר(?:תיים)?|מוצ["״']?ש|מוצאי שבת|הבוקר|הערב|בערב|בבוקר|בצהריים|הלילה)(?:\s|$)|^(?:on\s+)?(?:the\s+)?(?:same\s+(?:day|evening|morning|night)|monday|tuesday|wednesday|thursday|friday|saturday|sunday|today|tomorrow)(?:\s|$)|^\d{1,4}[-/.]\d/i.test(value.trim());
 }
 
@@ -895,8 +908,8 @@ function plainLocationAnswer(input: string, locale: Locale): string | null {
   const location = input.trim().replace(/^(?:ב?סניף\s+|(?:the\s+)?branch\s+(?:in\s+)?)/i, '');
   if (temporalLocation(location)) return null;
   if (sameLocationAnswer(location)) return location;
-  if (!/^[\p{L}'׳״ -]{2,45}$/u.test(location) || location.split(/\s+/).length > 3 || /^(?:כן|לא|לא יודע|תודה|yes|no|not sure)$/i.test(location)
-    || /רכב|מעדיף|בעצם|רוצה|צריך|מחפש|מחיר|תאריך|זמינ|שאלה|ליסינג|לקנות|rent|prefer|price|booking/i.test(location)
+  if (!/^[\p{L}\d'׳״., -]{2,80}$/u.test(location) || !/\p{L}/u.test(location) || location.split(/\s+/).length > (/\d/u.test(location) ? 8 : 3) || /^(?:כן|לא|לא יודע|תודה|yes|no|not sure)$/i.test(location)
+    || explicitVehicleNeed(location, locale) || /רכב|מעדיף|בעצם|רוצה|צריך|מחפש|מחיר|תאריך|זמינ|שאלה|ליסינג|לקנות|rent|prefer|price|booking/i.test(location)
     // A car category ("compact", "קטן", "SUV") answers the car question, never the place.
     || /^(?:a |an |the )?(?:compact|small|big|large|family|suv|jeep|sedan|van|minivan|seven[- ]?seat(?:er)?|7[- ]?seat(?:er)?|economy|cheap(?:est)?|קטן|קטנה|גדול|גדולה|משפחתי|משפחתית|קומפקטי|קומפקטית|פנאי|ג['׳]?יפ|ג['׳]?יפון|חסכוני|זול|7 מקומות|שבעה מקומות)(?: car| one| רכב)?$/iu.test(location.trim())) return null;
   if (/לא בטוח|לא יודעת|לא יודע|not sure|don['’]?t know|do not know/i.test(location)) return null;
@@ -1077,6 +1090,11 @@ function applyExplicitNeeds(input: string, draft: BookingDraft): void {
 }
 
 function explicitVehicleNeed(input: string, locale: Locale): string | null {
+  if (!/(?:לא|בלי|not|without)\s+(?:רכב\s+|an?\s+)?(?:חשמלי|מסחרי|electric|commercial)/iu.test(input)) {
+    if (/רכב חשמלי|^חשמלית?[.!]?\s*$|\belectric (?:car|vehicle)\b|^\s*(?:electric|EV)[.!]?\s*$/iu.test(input)) return locale === 'he' ? 'רכב חשמלי' : 'electric car';
+    if (/רכב מסחרי|^מסחרית?[.!]?\s*$|\b(?:commercial (?:car|vehicle|van)|cargo van)\b/iu.test(input)) return locale === 'he' ? 'רכב מסחרי' : 'commercial vehicle';
+  }
+  if (/(?:Jaecoo|ג[׳'’]?אקו)\s*7(?!\d)/iu.test(input)) return 'Jaecoo 7 ' + (locale === 'he' ? '(העדפה לבדיקה)' : '(preference to check)');
   const bmwModel = input.match(/(?<![\p{L}\d])BMW\s*X([1-7])(?![\p{L}\d])/iu);
   if (bmwModel) return `BMW X${bmwModel[1]} ${locale === 'he' ? '(העדפה לבדיקה)' : '(preference to check)'}`;
   if (/(?:רכב\s+)?(?:מנהלים\s+)?יוקרת(?:י|ית)|רכב\s+מנהלים\s+מפנק|\bluxury\s+(?:car|vehicle|sedan)\b/iu.test(input)
@@ -1097,6 +1115,8 @@ function explicitVehicleNeed(input: string, locale: Locale): string | null {
 }
 
 function customerVehicleChoice(input: string, state: RebuildState): string | null {
+  if (!/[?؟]/u.test(input) && !/(?:^|\s)(?:לא|בלי|אם|אולי|not|without|if|maybe)(?:\s|$)/iu.test(input)
+    && /^(?:(?:אני )?(?:רוצה|צריך|צריכה|מעדיף|מעדיפה|מחפש|מחפשת)\s+|(?:I |we )?(?:want|need|prefer)\s+(?:an?\s+)?)?(?:רכב )?(?:חשמלית?|מסחרית?|electric(?: car| vehicle)?|EV|commercial (?:vehicle|van)|cargo van|(?:Jaecoo|ג[׳'’]?אקו)\s*7)(?: בלבד| only)?[.!]?\s*$/iu.test(input.trim())) return explicitVehicleNeed(input.replace(/(?: בלבד| only)[.!]?$/iu, ''), state.locale);
   const bmwRequest = input.match(/(?:רוצה|רוצים|צריך|צריכה|מחפש|מחפשת|מעדיף|מעדיפה|אשמח|looking for|want|need|prefer|would like)[^.!?؟\n]{0,70}(?<![\p{L}\d])BMW\s*X[1-7](?![\p{L}\d])/iu);
   const bmwPrefix = bmwRequest ? input.slice(0, bmwRequest.index).split(/[.!?؟;\n]/u).at(-1) ?? '' : '';
   if (bmwRequest && !/(?:לא|בלי|not|without)\s*$/iu.test(bmwPrefix)
@@ -1148,6 +1168,12 @@ function customerVehicleChoice(input: string, state: RebuildState): string | nul
 }
 
 function driverAgeRange(input: string, state: RebuildState): '21-23' | '24-plus' | null {
+  const lastQuestion = [...state.history].reverse().find(entry => entry.from === 'bot')?.text ?? '';
+  const promptedAge = state.phase === 'booking' && state.step === 'rental_age' || /(?:גיל.{0,25}(?:נהג|שלך)|בן כמה|בת כמה|how old|driver.{0,15}age|age.{0,20}driver|your age)/iu.test(lastQuestion);
+  if (promptedAge && /^\d{2}[.!]?$/u.test(input.trim())) {
+    const age = parseInt(input.trim(), 10);
+    return age >= 24 && age <= 99 ? '24-plus' : age >= 21 && age <= 23 ? '21-23' : null;
+  }
   if (/(?:^|\D)21\s*[-–]\s*23(?:\D|$)/u.test(input)) return '21-23';
   if (/(?:^|\D)24\s*(?:\+|ומעלה|או\s+מעלה|and\s+over|or\s+over|plus)(?:\D|$)/iu.test(input)) return '24-plus';
   const selfAge = input.match(/(?:^|[\s,])ו?אני\s+(?:(?:בן|בת)\s+)?(\d{2})(?!\d)|\b(?:I am|I'm)\s+(\d{2})(?!\d)|\b(?:I am|I['’]?m|im)\s+[\p{L}'-]{2,20}(?:\s+[\p{L}'-]{2,20})?,?\s+(?:aged\s+)?(\d{2})(?!\d)(?!\s*(?:days?|nights?|km|%|₪|nis))/iu);
@@ -2014,7 +2040,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     state.phase = 'explore';
     state.step = 'menu';
   }
-  state.locale = language(input, state.locale);
+  state.locale = language(input, state.locale, state.history.length > 0, [...state.history].reverse().find(entry => entry.from === 'bot')?.text ?? '');
   if (state.interest) {
     if (!state.commercial) {
       state.commercial = {};
@@ -2178,6 +2204,23 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
       : (he ? `אם הרכב אינו בטוח, אל תמשיכו לנסוע. עצרו במקום בטוח אם אפשר; אם יש סכנה מיידית או נפגעים, פנו לגורמי החירום. התקשרו עכשיו ל־SmartCar: ${OFFICE_PHONE}.` : `If the car may be unsafe, do not continue driving. Stop somewhere safe if you can; call emergency services if anyone is hurt or in immediate danger. Call SmartCar now: ${OFFICE_PHONE}.`);
     source = 'safety'; escalate = !recentAlert;
     if (escalate) state.safetyAlertAt = new Date().toISOString();
+  } else if (!state.handedOff && !state.interest && !declinesHumanHandoff(input) && (
+    /^(?:נציג(?:ה)?|לדבר עם נציג(?:ה)?|(?:אני )?רוצה לדבר עם נציג(?:ה)?|אפשר לדבר עם נציג(?:ה)?|אפשר להמשיך בטלפון|(?:בבקשה )?(?:(?:תעביר(?:ו)?|העבירו|להעביר|תחבר(?:ו)?|תפנה|תפנו)\s+(?:אותי\s+|את זה\s+|בבקשה\s+)?(?:לנציג(?:ה|ת)?|לבן אדם|למשרד)|דבר(?:ו)? איתי)|(?:please )?(?:human|representative|agent|real person)|(?:please )?pass (?:this|it) on|(?:I (?:want|would like) to |can I )?(?:speak|talk) (?:to|with) (?:an? |the )?(?:agent|representative|human|real person)|(?:please )?(?:transfer|connect|pass) (?:me|this|it) (?:on )?to (?:an? |the )?(?:human|representative|agent|real person|office))(?:\s+בבקשה| please)?[.!?\s]*$/iu.test(input)
+    || /^(?:בבקשה\s+)?(?:ש?יחזרו|תחזרו|חזרו)\s+(?:אליי?|לי)\s+(?:בבקשה\s+)?(?:רק\s+)?ב(?:וו?אטסאפ|ווטסאפ|וואטספ|ווצאפ)|^(?:please )?(?:contact|message|reach) me (?:only )?(?:on )?whatsapp\b/iu.test(input)
+    || (/כשתרצו להעביר|כתבו לי.{0,25}להעביר|when you want me to pass|whenever you are ready.{0,60}representative/iu.test(lastBotReply) && (affirms(input) || /^(?:מוכן|מוכנה|ready|I'm ready)[.!\s]*$/iu.test(input)))
+    || (offersHumanHandoff(lastBotReply) || state.phase === 'booking') && /^(?:סיימתי|סיימנו|זה הכל|זהו|אין עוד|תודה זה הכל|עכשיו בבקשה|תעביר(?:ו)?|להעביר|that's all|that’s all|that's it|that’s it|no more|done|now please|go ahead please)[.!\s]*$/iu.test(input)
+    || /(?:I (?:was told|have been told) (?:it|my booking|my reservation)(?:['’]s| is| was) confirmed|(?:I|we) already booked|(?:send|email|receive|resend).{0,30}(?:booking|reservation) confirmation|(?:ההזמנה שלי|כבר הזמנתי).{0,25}(?:אישור|מאושרת)|זה במקום ההזמנה המקורית)/iu.test(input)
+  )) {
+    if (state.phase === 'booking' && !nextMissing(state.booking)) {
+      const { customerName: _customerName, customerEmail: _customerEmail, ...publicRental } = state.booking;
+      state.completedRental = publicRental;
+      state.rentalExtrasAnswered = true;
+      reply = rentalHandoffSummary(state);
+    } else {
+      reply = he ? 'בשמחה, אני מעביר את הפנייה והפרטים שכבר מסרתם לנציג SmartCar להמשך טיפול.' : 'Of course. I will pass your enquiry and the details you have already provided to a SmartCar representative.';
+    }
+    state.phase = 'service'; state.step = 'menu'; state.handedOff = true;
+    state.handoffAt = new Date().toISOString(); state.handoffKind = 'human'; escalate = true;
   } else if (identityQuestion(input)) {
     reply = identityQuestion(input) === 'name'
       ? (he ? 'אפשר לקרוא לי SmartCar 🙂 איך אוכל לעזור?' : 'You can call me SmartCar 🙂 How can I help?')
@@ -2637,6 +2680,12 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     const durationMismatch = Boolean(statedRange) && (statedDays > 14 && mentionedOneWeek || mentionedOneMonth && (statedDays < 21 || statedDays > 45)) && !/למעשה|בעצם|שיניתי|actually|changed my plans/i.test(input);
     if (durationMismatch) state.durationClarification = true;
     applyPromptedDate(input, state, lastBot);
+    const sameDayReturn = state.booking.pickupDate && !state.interest && state.phase !== 'service'
+      && !/\b(?:if|maybe|what if)\b|(?:^|\s)(?:אם|אולי)(?:\s|$)/iu.test(input)
+      && /(?:אחזיר|נחזיר|להחזיר|החזרה|\breturn\b|drop.?off)/iu.test(input)
+      && (/(?:באותו יום|באותו ערב|אותו יום|אותו ערב|same day|same evening)/iu.test(input)
+        || /(?:ליום אחד|יום אחד בלבד|for one day|for a day|one-day)/iu.test(input) && /בבוקר|morning/iu.test(input) && /בערב|אחר הצהריים|evening|afternoon|(?:\d{1,2}|five|six|seven)\s*(?:pm|p\.m\.)/iu.test(input));
+    if (sameDayReturn) state.booking.returnDate = state.booking.pickupDate;
     if (state.phase === 'booking' && !state.booking.pickupDate) {
       const date = singleDateAnswer(input);
       if (date) state.booking.pickupDate = date;

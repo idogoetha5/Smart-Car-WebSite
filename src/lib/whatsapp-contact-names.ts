@@ -39,3 +39,10 @@ export async function getYCloudContactName(phone: string): Promise<string | unde
     return undefined;
   }
 }
+
+export function hasCachedYCloudContactName(phone: string): boolean {
+  return (cache.get(phone)?.expiresAt ?? 0) > Date.now();
+}
+export function cachedYCloudContactName(phone: string): string | undefined {
+  return hasCachedYCloudContactName(phone) ? cache.get(phone)?.name : undefined;
+}

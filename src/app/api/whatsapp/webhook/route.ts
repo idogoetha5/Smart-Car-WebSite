@@ -1,3 +1,4 @@
+import { encodeInboxMedia } from '@/lib/whatsapp-inbox-media';
 import { NextRequest, NextResponse } from 'next/server';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -45,6 +46,9 @@ interface InboundMessage {
   interactive?: { type?: string; list_reply?: { id?: string } };
   type?: string;
   groupId?: string;
+  sendTime?: string;
+  timestamp?: string;
+  image?: unknown; sticker?: unknown; audio?: unknown; video?: unknown; document?: unknown;
   customerProfile?: { name?: string };
 }
 
@@ -66,6 +70,19 @@ interface YCloudPayload {
 function extractChanges(payload: unknown): WebhookChange[] {
   const entries = (payload as { entry?: { changes?: WebhookChange[] }[] })?.entry ?? [];
   return entries.flatMap((entry) => entry.changes ?? []);
+}
+
+function messageSentAt(msg: InboundMessage): string | undefined {
+  const value = msg.sendTime || msg.timestamp;
+  if (!value) return undefined;
+  const time = /^\d{10}$/.test(value) ? Number(value) * 1000 : Date.parse(value);
+  return Number.isFinite(time) && time > 0 && time <= Date.now() + 300000 ? new Date(time).toISOString() : undefined;
+}
+
+function recordedBody(msg: InboundMessage, phone: string): string {
+  const kind = msg.type;
+  const attachment = kind === 'image' ? msg.image : kind === 'sticker' ? msg.sticker : kind === 'audio' ? msg.audio : kind === 'video' ? msg.video : kind === 'document' ? msg.document : undefined;
+  return encodeInboxMedia(phone, msg.id, kind, attachment) ?? messageBody(msg);
 }
 
 function messageBody(msg: InboundMessage): string {
@@ -158,7 +175,7 @@ async function verifyWebhook(request: NextRequest, rawBody: string): Promise<boo
 async function handleEcho(msg: InboundMessage) {
   const customerPhone = normalizeWhatsAppSender(msg.to ?? msg.from ?? '');
   if (!customerPhone) return;
-  await logWhatsAppMessage({ phone: customerPhone, source: 'human_reply', body: messageBody(msg), waMessageId: msg.id });
+  await logWhatsAppMessage({ phone: customerPhone, source: 'human_reply', body: recordedBody(msg, customerPhone), waMessageId: msg.id, ...(messageSentAt(msg) ? { sentAt: messageSentAt(msg) } : {}) });
 }
 
 async function handleCustomerMessage(msg: InboundMessage, botEnabled: boolean) {
@@ -169,7 +186,7 @@ async function handleCustomerMessage(msg: InboundMessage, botEnabled: boolean) {
   if (!phone) return;
   const body = messageBody(msg);
 
-  await logWhatsAppMessage({ phone, source: 'customer_inbound', body, waMessageId: msg.id });
+  await logWhatsAppMessage({ phone, source: 'customer_inbound', body: recordedBody(msg, phone), waMessageId: msg.id, ...(messageSentAt(msg) ? { sentAt: messageSentAt(msg) } : {}) });
 
   // TODO(pwa-inbox): push a "new message" notification to Daniel here once
   // the agent inbox exists — see the plan's PWA-inbox section.

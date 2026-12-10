@@ -2,7 +2,10 @@
 
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { useApiList } from '@/lib/swr';
+import { useState } from 'react';
+import { inboxDate, inboxDay, inboxTime } from '@/lib/whatsapp-inbox-format';
+import useSWR from 'swr';
+import { fetcher } from '@/lib/swr';
 import { MessageCircle, AlertCircle } from 'lucide-react';
 
 interface ConversationSummary {
@@ -22,13 +25,7 @@ function formatPhone(phone: string): string {
 }
 
 function relativeTime(iso: string): string {
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diffMs / 60_000);
-  if (mins < 1) return 'עכשיו';
-  if (mins < 60) return `לפני ${mins} דק'`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `לפני ${hours} שע'`;
-  return new Date(iso).toLocaleDateString('he-IL');
+  return inboxDay(iso) === inboxDay(new Date().toISOString()) ? inboxTime(iso) : inboxDate(iso);
 }
 
 const SOURCE_LABEL: Record<string, string> = {
@@ -41,20 +38,41 @@ export default function AdminInboxPage() {
   const params = useParams();
   const locale = (params?.locale as string) || 'he';
 
-  const { items: conversations, isLoading } = useApiList<ConversationSummary>(
-    '/api/admin/whatsapp/conversations',
-    { refreshInterval: 5000 }
-  );
+  const [search, setSearch] = useState('');
+  type Page = { data: ConversationSummary[]; pagination: { hasMore: boolean; before: number | null } };
+  const url = '/api/admin/whatsapp/conversations';
+  const { data, isLoading, error } = useSWR<Page>(url, fetcher, { refreshInterval: 2500, revalidateOnFocus: true });
+  const [older, setOlder] = useState<ConversationSummary[]>([]);
+  const [olderCursor, setOlderCursor] = useState<number | null>(null);
+  const [olderDone, setOlderDone] = useState(false);
+  const [olderBusy, setOlderBusy] = useState(false);
+  const [olderError, setOlderError] = useState(false);
+  const latest = data?.data ?? [];
+  const conversations = [...new Map([...older, ...latest].map(c => [c.phone, c])).values()].sort((a, b) => Date.parse(b.lastMessageAt) - Date.parse(a.lastMessageAt));
+  const loadOlder = async () => {
+    const cursor = olderCursor ?? data?.pagination.before;
+    if (!cursor || olderBusy) return;
+    setOlderBusy(true); setOlderError(false);
+    try {
+      const page = await fetcher<Page>(`${url}?before=${cursor}`);
+      setOlder(previous => [...new Map([...page.data, ...previous, ...latest].map(c => [c.phone, c])).values()]);
+      setOlderCursor(page.pagination.before);
+      setOlderDone(!page.pagination.hasMore);
+    } catch { setOlderError(true); }
+    finally { setOlderBusy(false); }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-white border-b px-4 py-3">
         <h1 className="text-lg font-bold flex items-center gap-2">
-          <MessageCircle className="w-5 h-5 text-blue-600" aria-hidden="true" />
+          <MessageCircle className="w-5 h-5 text-[#2D5F5F]" aria-hidden="true" />
           וואטסאפ
         </h1>
+        <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="חיפוש לפי שם, מספר או הודעה" aria-label="חיפוש שיחות" className="mt-3 min-h-11 w-full rounded-xl border bg-[#f4f7f7] px-3 text-base" />
       </header>
 
+      {error && <p role="alert" className="px-4 py-3 text-sm text-red-700">לא ניתן לעדכן את השיחות כרגע.</p>}
       {isLoading && <p className="p-4 text-gray-500 text-sm">טוען...</p>}
 
       {!isLoading && conversations.length === 0 && (
@@ -62,12 +80,13 @@ export default function AdminInboxPage() {
       )}
 
       <ul className="divide-y divide-gray-200">
-        {conversations.map((c) => (
+        {conversations.filter(c => [c.displayName, c.phone, formatPhone(c.phone), c.lastMessage].join(" ").toLowerCase().includes(search.trim().toLowerCase())).map((c) => (
           <li key={c.phone}>
             <Link
               href={`/${locale}/admin/inbox/${c.phone}`}
-              className="block min-w-0 px-4 py-4 active:bg-gray-100 hover:bg-gray-50"
+              className="relative block min-w-0 bg-white ps-16 pe-4 py-4 active:bg-gray-100 hover:bg-gray-50"
             >
+              <span aria-hidden="true" className="absolute start-3 top-4 grid h-10 w-10 place-items-center rounded-full bg-[#dce9e8] font-bold text-[#2D5F5F]">{c.displayName?.trim().charAt(0) || "☎"}</span>
               <div className="flex min-w-0 items-start justify-between gap-3">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <span className="font-medium text-gray-900 whitespace-nowrap" dir="ltr">
@@ -91,6 +110,8 @@ export default function AdminInboxPage() {
           </li>
         ))}
       </ul>
+      {!olderDone && (olderCursor !== null || data?.pagination.hasMore) && <button type="button" onClick={loadOlder} disabled={olderBusy} className="mx-4 my-4 min-h-11 rounded-xl border border-[#2D5F5F] bg-white px-4 text-sm font-medium text-[#2D5F5F]">{olderBusy ? 'טוען שיחות קודמות…' : 'שיחות קודמות'}</button>}
+      {olderError && <p role="alert" className="px-4 py-2 text-sm text-red-700">לא ניתן לטעון שיחות קודמות. אפשר לנסות שוב.</p>}
     </div>
   );
 }
