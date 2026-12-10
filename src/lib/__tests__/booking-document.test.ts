@@ -9,7 +9,7 @@ const booking: BookingDocumentSource = { id: 'test-booking', customer_name: 'Syn
 describe('booking document from saved record', () => {
   it('prefills every saved field and exact total, without delivery or current inventory repricing', () => {
     const d = bookingDocumentData(booking, 'confirmation', '2026-12-10');
-    expect(d).toMatchObject({ documentMode: 'confirmation', customerName: 'Synthetic Customer', customerPhone: '0501234567', customerEmail: 'synthetic@example.test', pickupDate: '2026-12-10', returnDate: '2026-12-13', pickupTime: '11:00', returnTime: '12:00', vehicles: [{ name: 'Jaecoo 7', year: '2026', dailyPrice: 485, quantity: 1 }], deliveryFee: 0, insuranceCoverage: '' });
+    expect(d).toMatchObject({ documentMode: 'confirmation', customerName: 'Synthetic Customer', customerPhone: '0501234567', customerEmail: 'synthetic@example.test', pickupDate: '2026-12-10', returnDate: '2026-12-13', pickupTime: '11:00', returnTime: '12:00', vehicles: [{ name: 'Jaecoo 7', year: '2026', dailyPrice: 485, quantity: 1 }], deliveryFee: 0, insuranceCoverage: 'כיסוי ביטוחי בסיסי בהתאם לתנאי ההשכרה' });
     expect(calculateRentalQuoteTotals(d).total).toBe(1455);
     expect(d.pickupLocation).not.toBe('herzliya');
     expect(d.returnLocation).not.toBe('airport');
@@ -18,6 +18,15 @@ describe('booking document from saved record', () => {
     const d = bookingDocumentData({ ...booking, vehicle_id: 'exact-variant', vehicle: { ...booking.vehicle, image_urls: ['', '/images/vehicle-gallery/jaecoo-7-2025-front-v2.webp'] } }, 'quote');
     expect(d.vehicles[0].imageUrl).toBe('https://www.smartcar.co.il/images/vehicle-gallery/jaecoo-7-2025-front-v2.webp');
     expect(calculateRentalQuoteTotals(d).total).toBe(1455);
+  });
+  it('prefills the recorded coverage in the document language without promising a full waiver or guessed deductible', () => {
+    const basic = bookingDocumentData({...booking,consent_locale:'en'},'quote');
+    expect(basic.insuranceCoverage).toBe('Basic insurance coverage subject to the rental terms');
+    const added = bookingDocumentData({...booking,extras:['insurance'],total_price:1665},'confirmation');
+    expect(added.insuranceCoverage).toContain('הפחתה או ביטול');
+    expect(added.deductible).toBe('');
+    expect(bookingDocumentData({...booking,consent_locale:'en',extras:['insurance']},'confirmation').insuranceCoverage).toContain('reduction or waiver');
+    expect(calculateRentalQuoteTotals(added).total).toBe(1665);
   });
   it('reconciles matching extras; historical prices are not recalculated', () => {
     const current = bookingDocumentData({ ...booking, extras: ['insurance'], total_price: 1665 }, 'quote');

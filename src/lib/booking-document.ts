@@ -27,6 +27,12 @@ export function bookingDocumentData(b: BookingDocumentSource, mode: RentalDocume
   const days = calculateRentalDays(pickupDate, returnDate);
   const total = amount(b.total_price), base = amount(b.price_per_day);
   const selected = [...new Set(Array.isArray(b.extras) ? b.extras : [])];
+  // The site's rental terms include basic cover, and the booking form stores
+  // the optional damage participation reduction/waiver as 'insurance'.
+  // Never infer an exact excess amount or promise a complete waiver.
+  const insuranceCoverage = selected.includes('insurance')
+    ? (he ? 'כיסוי ביטוחי בסיסי ותוספת הפחתה או ביטול השתתפות בנזק, בהתאם לתנאי ההשכרה ולחריגים' : 'Basic cover plus damage participation reduction or waiver, subject to rental terms and exclusions')
+    : (he ? 'כיסוי ביטוחי בסיסי בהתאם לתנאי ההשכרה' : 'Basic insurance coverage subject to the rental terms');
   const presets: RentalQuoteExtra[] = RENTAL_EXTRA_PRESETS.map(x => ({ ...x, selected: selected.includes(x.id) }));
   for (const id of selected.filter(x => !presets.some(e => e.id === x))) {
     presets.push({ id, labelHe: id === 'highway6' ? 'חבילת כביש 6 ומנהרות (מההזמנה)' : 'תוספת מההזמנה – לבדיקה', labelEn: id === 'highway6' ? 'Highway 6 and tunnels (from booking)' : 'Booking extra – review required', price: 0, billing: 'flat', quantity: 1, selected: true });
@@ -45,6 +51,6 @@ export function bookingDocumentData(b: BookingDocumentSource, mode: RentalDocume
     pickupDate, returnDate, pickupTime: time(b.pickup_time), returnTime: time(b.return_time), pickupLocation: location(b.pickup_location), returnLocation: location(b.dropoff_location),
     vehicles: [{ name: [b.vehicle?.make, b.vehicle?.model].filter(Boolean).join(' '), year: b.vehicle?.year ? String(b.vehicle.year) : '', category: b.vehicle?.category ?? '', imageUrl: (b.vehicle?.image_urls ?? []).map(rentalVehicleImageUrl).find(Boolean) ?? '', dailyPrice, quantity: 1 }],
     extras, deliveryFee: 0, discount: 0, vatMode: 'included',
-    mileageAllowance: he ? 'לפי תקופת ההשכרה ותנאי ההצעה' : 'Based on the rental period and quotation terms', insuranceCoverage: '', deposit: he ? 'לפי קבוצת הרכב ותנאי ההשכרה' : 'Based on the vehicle group and rental terms', deductible: '', fuelPolicy: he ? 'החזרה עם אותה כמות דלק שהתקבלה' : 'Return with the same fuel level as received', notes,
+    mileageAllowance: he ? 'לפי תקופת ההשכרה ותנאי ההצעה' : 'Based on the rental period and quotation terms', insuranceCoverage, deposit: he ? 'לפי קבוצת הרכב ותנאי ההשכרה' : 'Based on the vehicle group and rental terms', deductible: '', fuelPolicy: he ? 'החזרה עם אותה כמות דלק שהתקבלה' : 'Return with the same fuel level as received', notes,
   };
 }
