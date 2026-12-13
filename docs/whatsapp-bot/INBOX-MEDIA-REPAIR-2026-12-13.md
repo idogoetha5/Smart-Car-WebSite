@@ -9,3 +9,6 @@ Scoped to WhatsApp inbox media, based on clean-main 2c052c016418ad277e8bb71b828b
 - Dec 10 recorded rental tests now freeze only the Date clock so that advancing calendar dates do not break CI; no business date validation change.
 - Regression coverage includes signed YCloud audio/images/video/stickers/documents, duplicate metadata repair, private archive and provider-fallback Range responses, correct MIME for old archives, download, transient retry, and credential-safe rejection of arbitrary redirects.
 - Live admin authentication expired during initial diagnosis, so actual customer recording playback still requires authenticated post-deploy verification. All test inputs are synthetic. No customer messages sent, no schema, bot policy, public catalog, pricing, QR, DNS, or authentication changes.
+
+## Follow-up: emoji reactions
+Authenticated YCloud webhook logs established that two historical generic placeholders were reaction events, not missing media. Persist new reactions (including removal) as readable emoji messages; do not invoke the bot or send a reply to a reaction. The mobile composer offers common emoji insertion, with explicit Send still required; provider session-window restrictions remain unchanged. Historical generic placeholders cannot safely be labelled as missing files. No customer identifiers, payloads, or provider URLs stored in this note.

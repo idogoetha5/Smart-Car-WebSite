@@ -49,6 +49,7 @@ interface InboundMessage {
   sendTime?: string;
   timestamp?: string;
   image?: unknown; sticker?: unknown; audio?: unknown; video?: unknown; document?: unknown;
+  reaction?: { emoji?: unknown; message_id?: unknown };
   customerProfile?: { name?: string };
 }
 
@@ -81,6 +82,12 @@ function messageSentAt(msg: InboundMessage): string | undefined {
 
 function recordedBody(msg: InboundMessage, phone: string): string {
   const kind = msg.type;
+  // Reactions are not missing files or new rental enquiries. Keep the emoji
+  // as an ordinary readable inbox record (empty emoji means removal).
+  if (kind === 'reaction') {
+    const emoji = typeof msg.reaction?.emoji === 'string' ? msg.reaction.emoji.trim().slice(0, 48) : '';
+    return emoji ? 'תגובה: ' + emoji : '[הוסרה תגובה]';
+  }
   const attachment = kind === 'image' ? msg.image : kind === 'sticker' ? msg.sticker : kind === 'audio' ? msg.audio : kind === 'video' ? msg.video : kind === 'document' ? msg.document : undefined;
   return encodeInboxMedia(phone, msg.id, kind, attachment) ?? missingInboxMedia(kind) ?? messageBody(msg);
 }
@@ -194,6 +201,10 @@ async function handleCustomerMessage(msg: InboundMessage, botEnabled: boolean) {
   await logWhatsAppMessage({ phone, source: 'customer_inbound', body: recorded, waMessageId: msg.id, ...(isMedia ? { repairMediaPlaceholder: true } : {}), ...(messageSentAt(msg) ? { sentAt: messageSentAt(msg) } : {}) });
 
   if (isMedia && msg.id) { const id = msg.id; after(() => archiveReceivedMedia(phone, id, recorded)); }
+
+  // A reaction/removed reaction is acknowledgement, not an inbound text or
+  // media request. It must never start the bot or generate a customer reply.
+  if (msg.type === 'reaction') return;
 
   // TODO(pwa-inbox): push a "new message" notification to Daniel here once
   // the agent inbox exists — see the plan's PWA-inbox section.

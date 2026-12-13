@@ -620,3 +620,29 @@ describe('signed YCloud inbox media (bot off)', () => {
     expect(mocks.after).not.toHaveBeenCalled();
   });
 });
+
+describe('WhatsApp reactions', () => {
+  it.each(['🙏','👨‍👩‍👧‍👦',''])('logs a reaction or removal without invoking automation (%s)',async emoji=>{
+    process.env.WHATSAPP_TRANSPORT='ycloud';
+    process.env.WHATSAPP_YCLOUD_WEBHOOK_SECRET='local-ycloud-secret';
+    const body=JSON.stringify({type:'whatsapp.inbound_message.received',whatsappInboundMessage:{
+      from:'+972501234567',wamid:'wamid.reaction',type:'reaction',reaction:{emoji,message_id:'wamid.target'}
+    }});
+    expect((await POST(ycloudRequest(body))).status).toBe(200);
+    expect(mocks.log).toHaveBeenCalledWith(expect.objectContaining({source:'customer_inbound',body:emoji?'תגובה: '+emoji:'[הוסרה תגובה]'}));
+    expect(mocks.claim).not.toHaveBeenCalled();
+    expect(mocks.flow).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+    expect(mocks.after).not.toHaveBeenCalled();
+  });
+  it('displays a representative reaction received from the business app',async()=>{
+    process.env.WHATSAPP_TRANSPORT='ycloud';
+    process.env.WHATSAPP_YCLOUD_WEBHOOK_SECRET='local-ycloud-secret';
+    const body=JSON.stringify({type:'whatsapp.smb.message.echoes',whatsappMessage:{
+      to:'+972501234567',wamid:'wamid.reaction',type:'reaction',reaction:{emoji:'❤️',message_id:'wamid.target'}
+    }});
+    expect((await POST(ycloudRequest(body))).status).toBe(200);
+    expect(mocks.log).toHaveBeenCalledWith(expect.objectContaining({source:'human_reply',body:'תגובה: ❤️'}));
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+});
