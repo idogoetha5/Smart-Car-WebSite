@@ -6,7 +6,7 @@ import useSWR from 'swr';
 import { fetcher } from '@/lib/swr';
 import { WhatsAppThreadFeed, type ThreadMessage as Message, type ThreadPage } from '@/lib/whatsapp-thread-feed';
 import { inboxDay, inboxDate, inboxTime } from '@/lib/whatsapp-inbox-format';
-import { ArrowRight, Send, Paperclip, Search, X, FileText, Check, CheckCheck, Phone, ImagePlus } from 'lucide-react';
+import { ArrowRight, Send, Paperclip, Search, X, FileText, Check, CheckCheck, Phone, ImagePlus, Smile } from 'lucide-react';
 import WhatsAppConversationList from '@/components/admin/WhatsAppConversationList';
 import WhatsAppTemplateComposer from '@/components/admin/WhatsAppTemplateComposer';
 import WhatsAppVoiceRecorder from '@/components/admin/WhatsAppVoiceRecorder';
@@ -55,6 +55,8 @@ function InboxThread({ phone }: { phone: string }) {
   const [search, setSearch] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const textInput = useRef<HTMLTextAreaElement>(null);
   const lastInbound = [...messages].reverse().find(message => message.source === 'customer_inbound');
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => { const timer = window.setInterval(() => setClock(Date.now()), 60000); return () => window.clearInterval(timer); }, []);
@@ -203,7 +205,7 @@ function InboxThread({ phone }: { phone: string }) {
             <span className="text-[11px] text-gray-400 mb-0.5">{SOURCE_LABEL[m.source]}</span>
             {m.body && <p dir="auto" className="whitespace-pre-wrap break-words text-[15px] leading-relaxed"><MessageText text={m.body} /></p>}
             {m.media && <InboxAttachment message={m} phone={phone} />}
-            {!m.media && m.body === '[הודעה לא טקסטואלית]' && <span className="text-xs text-gray-500">הקובץ המקורי לא נשמר בעת קליטת הודעה זו.</span>}
+            {!m.media && m.body === '[הודעה לא טקסטואלית]' && <span className="text-xs text-gray-500">סוג ההודעה המקורי לא נשמר בעת הקליטה.</span>}
             <div className="mt-1 flex items-center gap-1 self-end text-[11px] text-[#647c77]" dir="ltr">
               <span>{inboxTime(m.created_at)}</span>
               {m.source === 'human_reply' && m.wa_message_id && <button type="button" onClick={() => void checkDelivery(m.wa_message_id!)} aria-label="בדוק סטטוס מסירה" title="בדוק סטטוס מסירה" className="min-h-8 min-w-8 grid place-items-center rounded-full hover:bg-white/60">
@@ -235,7 +237,19 @@ function InboxThread({ phone }: { phone: string }) {
         <input type="file" ref={imageInput} accept="image/jpeg,image/png" className="hidden" onChange={e => { const picked = e.target.files?.[0]; if (picked) selectFile(picked); e.target.value = ''; }} />
         <button type="button" disabled={sending || sendUncertain} onClick={() => fileInput.current?.click()} aria-label="צרף קובץ" className="grid size-11 shrink-0 place-items-center rounded-full text-[#2D5F5F] hover:bg-[#e6f0ec]"><Paperclip className="size-5" /></button>
         <button type="button" disabled={sending || sendUncertain} onClick={() => imageInput.current?.click()} aria-label="צרף תמונה" className="grid size-11 shrink-0 place-items-center rounded-full text-[#2D5F5F] hover:bg-[#e6f0ec]"><ImagePlus className="size-5" /></button>
+        <button type="button" disabled={sending || sendUncertain || !!attachment?.file.type.startsWith('audio/')} onClick={() => setEmojiOpen(open => !open)} aria-label="בחירת אימוג׳י" aria-expanded={emojiOpen} className="grid size-11 shrink-0 place-items-center rounded-full text-[#2D5F5F] hover:bg-[#e6f0ec]"><Smile className="size-5" /></button>
+        {emojiOpen && <div className="order-first flex basis-full flex-wrap gap-1 rounded-2xl border border-[#dce6e3] bg-[#f4f8f6] p-2" aria-label="בחירת אימוג׳י">
+          {['😊','🙏','👍','❤️','✅','🙌','😀','😂','🙂','👋','😍','🤝','✨','🚗','📍','🎉','😅','😉','💚','🤗','🤔','👏','👌','💪'].map(emoji => <button key={emoji} type="button" className="grid size-11 place-items-center rounded-xl text-2xl hover:bg-white focus-visible:ring-2 focus-visible:ring-[#2D5F5F]" onClick={() => {
+            const input = textInput.current;
+            const start = input?.selectionStart ?? draft.length;
+            const end = input?.selectionEnd ?? start;
+            setDraft(draft.slice(0, start) + emoji + draft.slice(end));
+            setEmojiOpen(false);
+            requestAnimationFrame(() => { input?.focus(); input?.setSelectionRange(start + emoji.length, start + emoji.length); });
+          }}>{emoji}</button>)}
+        </div>}
         <textarea
+          ref={textInput}
           value={draft}
           disabled={sending || !!attachment?.file.type.startsWith('audio/')}
           onChange={(e) => setDraft(e.target.value)}
