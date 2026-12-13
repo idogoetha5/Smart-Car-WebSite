@@ -1,0 +1,11 @@
+# Inbox media repair — 2026-12-13
+Scoped to WhatsApp inbox media, based on clean-main 2c052c016418ad277e8bb71b828b8ed6b9552cb5.
+
+- Inbound and business-app echo events preserve the provider MIME hint in the message-bound signed attachment envelope. Only validated YCloud download references are accepted, and neither those references nor API keys are exposed in the UI.
+- Late media redelivery can replace an exact existing non-text/media-missing placeholder for the same message, phone and direction. It does not change its timestamp, create a duplicate or reopen the bot's inbound journal. Repeated deliveries can retry the private archive.
+- Retry transient upstream errors and use the private Supabase archive first. Recover known formats from file signatures even for older generic-MIME archives. Successful on-demand fetches are archived; both archive and provider responses honor browser byte ranges. Errors emit reason codes without message contents or customer IDs.
+- Keep the original download control visible after playback failures; allow retry and optional local (browser-only) WAV conversion for supported decoders. No new dependency/service/paid plan. Existing 25 MiB media cap unchanged; compatible conversion is limited to 16 MiB and ten minutes.
+- A historical placeholder with no valid provider reference cannot be reconstructed from the placeholder alone. A fresh signed provider redelivery may repair it. The supplier documents authenticated media downloads within 30 days. Do not replay historical messages to the bot or delete storage records to recover media.
+- Dec 10 recorded rental tests now freeze only the Date clock so that advancing calendar dates do not break CI; no business date validation change.
+- Regression coverage includes signed YCloud audio/images/video/stickers/documents, duplicate metadata repair, private archive and provider-fallback Range responses, correct MIME for old archives, download, transient retry, and credential-safe rejection of arbitrary redirects.
+- Live admin authentication expired during initial diagnosis, so actual customer recording playback still requires authenticated post-deploy verification. All test inputs are synthetic. No customer messages sent, no schema, bot policy, public catalog, pricing, QR, DNS, or authentication changes.

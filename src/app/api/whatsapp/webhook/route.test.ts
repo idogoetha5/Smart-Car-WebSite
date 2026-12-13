@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   flow: vi.fn(),
+  after: vi.fn(),
   log: vi.fn(),
   silenced: vi.fn(),
   send: vi.fn(),
@@ -26,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   createStore: vi.fn(),
   manualEventId: null as string | null,
 }));
+
+vi.mock('next/server', async importOriginal => ({ ...await importOriginal<typeof import('next/server')>(), after: mocks.after }));
 
 vi.mock('@/lib/supabase/server', () => ({
   createAdminClient: () => ({
@@ -588,5 +591,32 @@ describe('manual conversation recovery', () => {
     expect(mocks.flow).not.toHaveBeenCalled();
     expect(mocks.prepare).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('signed YCloud inbox media (bot off)', () => {
+  it.each(['audio','image','sticker','video','document'])('stores and schedules %s even when the message is a redelivery', async kind => {
+    process.env.WHATSAPP_TRANSPORT='ycloud';
+    process.env.WHATSAPP_YCLOUD_WEBHOOK_SECRET='local-ycloud-secret';
+    mocks.settings.mockResolvedValue({data:{enabled:false},error:null});
+    mocks.log.mockResolvedValue(false);
+    const body=JSON.stringify({type:'whatsapp.inbound_message.received',whatsappInboundMessage:{
+      from:'+972501234567',wamid:'wamid.test-media',type:kind,[kind]:{id:'123456',link:'https://api.ycloud.com/v2/whatsapp/media/download/123456?sig=fictional',mime_type:kind==='audio'?'audio/ogg; codecs=opus':'image/jpeg'}
+    }});
+    expect((await POST(ycloudRequest(body))).status).toBe(200);
+    expect(mocks.log).toHaveBeenCalledWith(expect.objectContaining({body:expect.stringContaining('[smartcar-media-v1]'),waMessageId:'wamid.test-media',repairMediaPlaceholder:true}));
+    expect(mocks.after).toHaveBeenCalledWith(expect.any(Function));
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+  it('records a recognisable voice message when the provider does not supply its link',async()=>{
+    process.env.WHATSAPP_TRANSPORT='ycloud';
+    process.env.WHATSAPP_YCLOUD_WEBHOOK_SECRET='local-ycloud-secret';
+    mocks.settings.mockResolvedValue({data:{enabled:false},error:null});
+    const body=JSON.stringify({type:'whatsapp.inbound_message.received',whatsappInboundMessage:{
+      from:'+972501234567',wamid:'wamid.test-media',type:'audio',audio:{id:'123456'}
+    }});
+    expect((await POST(ycloudRequest(body))).status).toBe(200);
+    expect(mocks.log).toHaveBeenCalledWith(expect.objectContaining({body:'[הודעה קולית / שמע — הקובץ לא התקבל מהספק]'}));
+    expect(mocks.after).not.toHaveBeenCalled();
   });
 });

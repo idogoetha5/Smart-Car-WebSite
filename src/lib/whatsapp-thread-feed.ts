@@ -20,6 +20,7 @@ export class WhatsAppThreadFeed {
   private last: number | null = null;
   private hasOlder = false;
   private initialized = false;
+  private lastMediaRepairCheck = 0;
   private polling: Promise<ThreadSnapshot> | null = null;
   private older: Promise<ThreadSnapshot> | null = null;
   constructor(private readonly url: string, private readonly read: (url: string) => Promise<ThreadPage>) {}
@@ -42,6 +43,7 @@ export class WhatsAppThreadFeed {
     if (!this.initialized) {
       const page = await this.read(this.url);
       this.merge(page); this.hasOlder = page.pagination.hasMore; this.initialized = true;
+      this.lastMediaRepairCheck = Date.now();
     } else {
       // Bounded per refresh, but the cursor advances page by page. A large burst
       // continues at the next refresh rather than skipping to the newest 100.
@@ -51,6 +53,19 @@ export class WhatsAppThreadFeed {
         this.merge(page);
         if (prior === null) this.hasOlder = page.pagination.hasMore;
         if (!page.pagination.hasMore || this.last === prior) break;
+      }
+    }
+    // A late provider redelivery can repair a placeholder in-place. Refresh
+    // recently loaded placeholders occasionally, without jumping the forward
+    // cursor or discarding previously loaded messages.
+    if (Date.now() - this.lastMediaRepairCheck >= 20_000) {
+      const recent = [...this.messages.values()].sort((a, b) => b.id - a.id).slice(0, 100);
+      if (recent.some(message => !message.media && (message.body === '[הודעה לא טקסטואלית]' || message.body.endsWith(' — הקובץ לא התקבל מהספק]')))) {
+        this.lastMediaRepairCheck = Date.now();
+        try {
+          const latest = await this.read(this.url);
+          for (const message of latest.data) if (message.media && this.messages.has(message.id)) this.messages.set(message.id, message);
+        } catch { /* The forward cursor and existing history stay intact. */ }
       }
     }
     return this.snapshot();

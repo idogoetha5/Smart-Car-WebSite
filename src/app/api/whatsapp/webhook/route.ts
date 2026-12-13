@@ -1,4 +1,4 @@
-import { archiveReceivedMedia, encodeInboxMedia } from '@/lib/whatsapp-inbox-media';
+import { archiveReceivedMedia, encodeInboxMedia, decodeInboxMedia, missingInboxMedia } from '@/lib/whatsapp-inbox-media';
 import { after, NextRequest, NextResponse } from 'next/server';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -82,7 +82,7 @@ function messageSentAt(msg: InboundMessage): string | undefined {
 function recordedBody(msg: InboundMessage, phone: string): string {
   const kind = msg.type;
   const attachment = kind === 'image' ? msg.image : kind === 'sticker' ? msg.sticker : kind === 'audio' ? msg.audio : kind === 'video' ? msg.video : kind === 'document' ? msg.document : undefined;
-  return encodeInboxMedia(phone, msg.id, kind, attachment) ?? messageBody(msg);
+  return encodeInboxMedia(phone, msg.id, kind, attachment) ?? missingInboxMedia(kind) ?? messageBody(msg);
 }
 
 function messageBody(msg: InboundMessage): string {
@@ -176,8 +176,9 @@ async function handleEcho(msg: InboundMessage) {
   const customerPhone = normalizeWhatsAppSender(msg.to ?? msg.from ?? '');
   if (!customerPhone) return;
   const recorded = recordedBody(msg, customerPhone);
-  const inserted = await logWhatsAppMessage({ phone: customerPhone, source: 'human_reply', body: recorded, waMessageId: msg.id, ...(messageSentAt(msg) ? { sentAt: messageSentAt(msg) } : {}) });
-  if (inserted && msg.id && recorded.startsWith('[smartcar-media-v1]')) { const id = msg.id; after(() => archiveReceivedMedia(customerPhone, id, recorded)); }
+  const isMedia = Boolean(decodeInboxMedia(customerPhone, msg.id, recorded));
+  await logWhatsAppMessage({ phone: customerPhone, source: 'human_reply', body: recorded, waMessageId: msg.id, ...(isMedia ? { repairMediaPlaceholder: true } : {}), ...(messageSentAt(msg) ? { sentAt: messageSentAt(msg) } : {}) });
+  if (isMedia && msg.id) { const id = msg.id; after(() => archiveReceivedMedia(customerPhone, id, recorded)); }
 }
 
 async function handleCustomerMessage(msg: InboundMessage, botEnabled: boolean) {
@@ -189,9 +190,10 @@ async function handleCustomerMessage(msg: InboundMessage, botEnabled: boolean) {
   const body = messageBody(msg);
 
   const recorded = recordedBody(msg, phone);
-  const inserted = await logWhatsAppMessage({ phone, source: 'customer_inbound', body: recorded, waMessageId: msg.id, ...(messageSentAt(msg) ? { sentAt: messageSentAt(msg) } : {}) });
+  const isMedia = Boolean(decodeInboxMedia(phone, msg.id, recorded));
+  await logWhatsAppMessage({ phone, source: 'customer_inbound', body: recorded, waMessageId: msg.id, ...(isMedia ? { repairMediaPlaceholder: true } : {}), ...(messageSentAt(msg) ? { sentAt: messageSentAt(msg) } : {}) });
 
-  if (inserted && msg.id && recorded.startsWith('[smartcar-media-v1]')) { const id = msg.id; after(() => archiveReceivedMedia(phone, id, recorded)); }
+  if (isMedia && msg.id) { const id = msg.id; after(() => archiveReceivedMedia(phone, id, recorded)); }
 
   // TODO(pwa-inbox): push a "new message" notification to Daniel here once
   // the agent inbox exists — see the plan's PWA-inbox section.

@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({ client: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createAdminClient: mocks.client }));
-import { isConversationSilenced } from '@/lib/whatsapp-conversations';
+import { logWhatsAppMessage, isConversationSilenced } from '@/lib/whatsapp-conversations';
 
 describe('human takeover ownership check', () => {
   beforeEach(() => vi.useRealTimers());
@@ -31,5 +31,30 @@ describe('human takeover ownership check', () => {
   it('allows automation when no active takeover is found', async () => {
     query([]);
     expect(await isConversationSilenced('972501234567')).toBe(false);
+  });
+});
+
+import { encodeInboxMedia } from '@/lib/whatsapp-inbox-media';
+describe('late media metadata repair', () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it('updates only the matching placeholder on a duplicate, while retaining the duplicate result', async () => {
+    vi.stubEnv('WHATSAPP_YCLOUD_WEBHOOK_SECRET','synthetic-test');
+    const phone='972501234567', id='wamid.synthetic';
+    const body=encodeInboxMedia(phone,id,'audio',{link:'https://api.ycloud.com/v2/whatsapp/media/download/123456',mime_type:'audio/ogg'})!;
+    const write={upsert:vi.fn(),select:vi.fn(),update:vi.fn(),eq:vi.fn(),in:vi.fn()};
+    write.upsert.mockReturnValue(write);
+    write.select.mockResolvedValue({data:[],error:null});
+    write.update.mockReturnValue(write);
+    write.eq.mockReturnValue(write);
+    write.in.mockResolvedValue({error:null});
+    mocks.client.mockReturnValue({from:()=>write});
+    const params={phone,source:'customer_inbound' as const,body,waMessageId:id,repairMediaPlaceholder:true};
+    expect(await logWhatsAppMessage(params)).toBe(false);
+    expect(write.update).toHaveBeenCalledWith({body});
+    expect(write.eq.mock.calls).toEqual([['wa_message_id',id],['phone',phone],['source','customer_inbound']]);
+    expect(write.in).toHaveBeenCalledWith('body',expect.arrayContaining(['[הודעה לא טקסטואלית]','[הודעה קולית / שמע — הקובץ לא התקבל מהספק]']));
+    write.update.mockClear();
+    await logWhatsAppMessage({...params,body:'ordinary text'});
+    expect(write.update).not.toHaveBeenCalled();
   });
 });

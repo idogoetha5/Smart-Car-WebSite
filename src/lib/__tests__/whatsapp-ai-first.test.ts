@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { getRebuiltBotReply, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
 import type { BotReading, GeminiBotContext } from '@/lib/whatsapp-rebuild-gemini';
 import { termsConsent } from '@/lib/consent';
+
+// These are recorded December 10 scenarios, not future-date tests relative to CI day.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-10T10:00:00Z')); });
+afterEach(() => vi.useRealTimers());
 
 function reading(reply: string, route: BotReading['route'] = 'explore'): BotReading {
   return { route, direction: 'none', reply, fields: {}, source: 'gemini', model: 'gemini-3.5-flash-lite', groundedContext: true };

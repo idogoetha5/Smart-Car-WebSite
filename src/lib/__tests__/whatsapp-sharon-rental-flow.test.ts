@@ -1,6 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { getRebuiltBotReply, type RebuildState, type RebuildStore } from '@/lib/whatsapp-rebuild';
 import type { BotReading } from '@/lib/whatsapp-rebuild-gemini';
+
+// These are recorded December 10 scenarios, not future-date tests relative to CI day.
+beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-12-10T10:00:00Z')); });
+afterEach(() => vi.useRealTimers());
 
 function draft(history: RebuildState['history']): RebuildState {
   return {
