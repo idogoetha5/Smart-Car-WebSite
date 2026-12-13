@@ -111,48 +111,15 @@ fi
 
 for bucket in $BUCKETS; do
   echo "Listing bucket: ${bucket}"
-  mkdir -p "${WORK}/${bucket}"
-
-  # Page through the bucket listing; Supabase caps a single response.
-  offset=0
-  names="${WORK}/${bucket}.names"
-  : > "$names"
-  while :; do
-    body="$(curl -sS -X POST "${SUPABASE_URL}/storage/v1/object/list/${bucket}" \
-      -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
-      -H "Content-Type: application/json" \
-      -d "{\"prefix\":\"\",\"limit\":100,\"offset\":${offset}}")" || fail "list failed for ${bucket}"
-
-    count="$(printf '%s' "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s);process.stdout.write(String(Array.isArray(a)?a.length:0))}catch{process.stdout.write("0")}})')"
-    [ "$count" = "0" ] && break
-
-    printf '%s' "$body" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{JSON.parse(s).forEach(o=>{if(o&&o.name)console.log(o.name)})})' >> "$names"
-    offset=$((offset + count))
-    [ "$count" -lt 100 ] && break
-  done
-
-  n="$(wc -l < "$names" | tr -d ' ')"
-  echo "  ${n} object(s)"
-  [ "$n" -gt 0 ] || fail "bucket ${bucket} listed 0 objects — refusing to treat an empty listing as a successful backup"
-
-  echo "Downloading..."
-  while IFS= read -r obj; do
-    [ -z "$obj" ] && continue
-    out="${WORK}/${bucket}/${obj}"
-    mkdir -p "$(dirname "$out")"
-    curl -sS -f "${SUPABASE_URL}/storage/v1/object/${bucket}/${obj}" \
-      -H "Authorization: Bearer ${SUPABASE_SERVICE_ROLE_KEY}" \
-      -o "$out" || fail "download failed: ${bucket}/${obj}"
-    [ -s "$out" ] || fail "downloaded empty file: ${bucket}/${obj}"
-  done < "$names"
-
+  # Supabase returns directories as virtual rows (null id and metadata).
+  # Recursively inventory real objects and verify file sizes before uploading.
+  n="$(node "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/storage-snapshot.mjs" "$bucket" "$WORK")" || fail "snapshot failed for ${bucket}"
+  [[ "$n" =~ ^[0-9]+$ ]] && [ "$n" -gt 0 ] || fail "invalid or empty inventory for ${bucket}"
   got="$(find "${WORK}/${bucket}" -type f | wc -l | tr -d ' ')"
   [ "$got" -eq "$n" ] || fail "expected ${n} files, got ${got} for ${bucket}"
-  # +1: "${bucket}.names" (the listing manifest built above) lives in $WORK
-  # right alongside "${bucket}/", so it rides along in the rclone copy too —
-  # same class of off-by-one the db-mode path already accounts for.
+  # Include the file-path manifest in the remote count.
   total=$((total + got + 1))
-  echo "  ${got} file(s) downloaded and non-empty"
+  echo "  ${got} file(s) downloaded; inventory and sizes verified"
 done
 
 if ! command -v rclone >/dev/null || ! rclone listremotes 2>/dev/null | grep -q "^${RCLONE_REMOTE}:"; then
