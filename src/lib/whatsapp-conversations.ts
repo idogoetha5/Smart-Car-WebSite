@@ -1,3 +1,4 @@
+import { decodeInboxMedia, MEDIA_PLACEHOLDERS } from '@/lib/whatsapp-inbox-media';
 import { createAdminClient } from '@/lib/supabase/server';
 
 /**
@@ -26,6 +27,7 @@ export async function logWhatsAppMessage(params: {
   waMessageId?: string | null;
   escalatedAt?: string | null;
   sentAt?: string;
+  repairMediaPlaceholder?: boolean;
 }): Promise<boolean> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
@@ -48,6 +50,18 @@ export async function logWhatsAppMessage(params: {
     // Returning false here made a database outage indistinguishable from a
     // provider retry, silently discarding genuine customer messages.
     throw new Error('[whatsapp] failed to persist message');
+  }
+  // Repair a late media reference on the original row, never on ordinary
+  // text or other messages. The inbound journal still owns reply deduplication.
+  if (!data?.length && params.repairMediaPlaceholder && params.waMessageId
+      && params.source !== 'bot_outbound' && decodeInboxMedia(params.phone, params.waMessageId, params.body)) {
+    const { error: repairError } = await supabase.from('whatsapp_messages')
+      .update({ body: params.body })
+      .eq('wa_message_id', params.waMessageId)
+      .eq('phone', params.phone)
+      .eq('source', params.source)
+      .in('body', MEDIA_PLACEHOLDERS);
+    if (repairError) throw new Error('[whatsapp] failed to repair media reference');
   }
   // ignoreDuplicates: an empty result means the wa_message_id already existed —
   // this delivery is a provider retry of one we already processed.

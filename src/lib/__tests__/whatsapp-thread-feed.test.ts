@@ -50,6 +50,22 @@ describe('complete paginated thread feed', () => {
     rows.push({ ...row(4), created_at: '2030-01-01T00:01:00Z' });
     expect((await feed.refresh()).messages.map(message => message.id)).toEqual([3, 1, 2, 4]);
   });
+  it('refreshes a repaired media placeholder without skipping subsequent messages', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const { rows, feed } = setup(2);
+      rows[1].body = '[הודעה לא טקסטואלית]';
+      await feed.refresh();
+      rows[1] = { ...rows[1], body: '', media: { kind: 'audio', label: 'הודעה קולית', filename: 'voice.ogg' } };
+      rows.push(row(3));
+      vi.advanceTimersByTime(21_000);
+      const result = await feed.refresh();
+      expect(result.messages.map(message => message.id)).toEqual([1,2,3]);
+      expect(result.messages[1].media?.kind).toBe('audio');
+      rows.push(row(4));
+      expect((await feed.refresh()).messages.map(message => message.id)).toEqual([1,2,3,4]);
+    } finally { vi.useRealTimers(); }
+  });
   it('coalesces overlapping polls', async () => {
     const { feed, read } = setup();
     const first = feed.refresh(); const second = feed.refresh();

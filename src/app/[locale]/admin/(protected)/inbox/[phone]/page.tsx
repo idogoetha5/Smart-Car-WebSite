@@ -274,19 +274,55 @@ function InboxThread({ phone }: { phone: string }) {
 
 function InboxAttachment({ message, phone }: { message: Message; phone: string }) {
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [compatibleUrl, setCompatibleUrl] = useState('');
+  const [converting, setConverting] = useState(false);
+  const [conversionFailed, setConversionFailed] = useState(false);
+  const conversionRequest = useRef<AbortController | null>(null);
   const media = message.media!;
-  const url = `/api/admin/whatsapp/conversations/${encodeURIComponent(phone)}?media=${message.id}`;
-  if (failed) return <p className="text-sm text-gray-600">הקובץ אינו זמין עוד אצל ספק הוואטסאפ.</p>;
-  if (media.kind === 'image' || media.kind === 'sticker') return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="block min-w-0" aria-label="פתח תמונה בגודל מלא">
-      {/* Media is private, authenticated, and must not be optimized or cached by Next.js. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt={media.label} loading="lazy" onError={() => setFailed(true)} className="max-h-80 max-w-full rounded-xl object-contain" />
-    </a>
-  );
-  if (media.kind === 'audio') return <audio className="w-full max-w-[240px]" controls preload="none" src={url} onError={() => setFailed(true)} />;
-  if (media.kind === 'video') return <video className="max-h-80 max-w-full rounded-xl" controls preload="metadata" src={url} onError={() => setFailed(true)} />;
-  return <a href={url} className="min-h-11 rounded-xl border border-gray-300 px-3 py-3 text-sm underline break-all">{media.filename || media.label} · הורדה</a>;
+  const base = `/api/admin/whatsapp/conversations/${encodeURIComponent(phone)}?media=${message.id}`;
+  const url = base + '&attempt=' + attempt;
+  const downloadUrl = base + '&download=1';
+  useEffect(() => () => { conversionRequest.current?.abort(); }, []);
+  useEffect(() => () => { if (compatibleUrl) URL.revokeObjectURL(compatibleUrl); }, [compatibleUrl]);
+
+  async function prepareCompatibleAudio() {
+    const controller = new AbortController();
+    conversionRequest.current?.abort();
+    conversionRequest.current = controller;
+    setConversionFailed(false);
+    setConverting(true);
+    try {
+      const response = await fetch(base, { signal: controller.signal, cache: 'no-store' });
+      if (!response.ok) throw new Error('Audio unavailable');
+      const file = await response.blob();
+      const { compatibleVoiceFile } = await import('@/lib/whatsapp-voice-playback');
+      const wav = await compatibleVoiceFile(file);
+      if (!controller.signal.aborted) {
+        setCompatibleUrl(URL.createObjectURL(wav));
+        setFailed(false);
+      }
+    } catch {
+      if (!controller.signal.aborted) setConversionFailed(true);
+    } finally {
+      if (!controller.signal.aborted) setConverting(false);
+    }
+  }
+
+  return <div className="min-w-0 max-w-full space-y-2">
+    {failed ? <div className="rounded-xl bg-white/70 p-2 text-sm text-gray-600">
+      <p>לא ניתן להציג כרגע את {media.label}. אפשר לנסות שוב או להוריד את הקובץ המקורי.</p>
+      <button type="button" onClick={() => { setCompatibleUrl(''); setFailed(false); setAttempt(a => a + 1); setConversionFailed(false); }} className="mt-1 min-h-10 font-semibold text-[#2D5F5F] underline">נסה שוב</button>
+      {media.kind === 'audio' && !compatibleUrl && <button type="button" disabled={converting} onClick={prepareCompatibleAudio} className="block min-h-10 font-semibold text-[#2D5F5F] underline disabled:opacity-50">{converting ? 'מכין שמע…' : 'נגן בפורמט תואם לטלפון'}</button>}
+      {conversionFailed && <p>הדפדפן לא הצליח להכין שמע תואם. ניתן לנסות את הורדת המקור.</p>}
+    </div> :
+      (media.kind === 'image' || media.kind === 'sticker') ? <a href={url} target="_blank" rel="noopener noreferrer" className="block min-w-0" aria-label="פתח תמונה בגודל מלא">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt={media.label} loading="lazy" onError={() => setFailed(true)} className="max-h-80 max-w-full rounded-xl object-contain" />
+      </a> : media.kind === 'audio' ? <div className="min-w-0"><p className="mb-1 text-xs font-semibold text-[#2D5F5F]">הודעה קולית</p><audio key={compatibleUrl || url} className="w-full max-w-[240px]" controls preload="none" src={compatibleUrl || url} onError={() => setFailed(true)} /></div>
+      : media.kind === 'video' ? <video key={url} className="max-h-80 max-w-full rounded-xl" controls preload="metadata" src={url} onError={() => setFailed(true)} /> : <p className="break-all text-sm font-medium">{media.filename || media.label}</p>}
+    <a href={downloadUrl} target="_blank" rel="noopener noreferrer" download className="inline-flex min-h-10 items-center gap-1 rounded-lg border border-[#c4dbd5] px-2 text-xs font-semibold text-[#2D5F5F]">הורדת {media.label}</a>
+  </div>;
 }
 
 function MessageText({ text }: { text: string }) {

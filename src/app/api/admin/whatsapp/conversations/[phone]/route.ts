@@ -39,7 +39,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ phon
     const { data: row, error } = await supabase.from('whatsapp_messages').select('body, wa_message_id').eq('phone', phone).eq('id', mediaId).maybeSingle();
     if (error || !row) return NextResponse.json({ error: 'Media unavailable' }, { status: 404 });
     const media = decodeInboxMedia(phone, row.wa_message_id, row.body);
-    return media ? fetchInboxMedia(media, phone, row.wa_message_id, request.headers.get('range')) : NextResponse.json({ error: 'Media unavailable' }, { status: 404 });
+    return media ? fetchInboxMedia(media, phone, row.wa_message_id, request.headers.get('range'), search.get('download') === '1') : NextResponse.json({ error: 'Media unavailable' }, { status: 404 });
   }
   if (deliveryId) {
     // Only a representative's message already in this authenticated thread
