@@ -97,6 +97,49 @@ describe("office booking calendar", () => {
     expect(msg.html).toContain("calendar?day=2026-12-27");
     expect(msg.html).toContain("ירושלים");
   });
+  it("shows each car's own dates and branches with one calendar link per pickup day", () => {
+    const early = {
+      ...rental("one", today, "2026-12-18"),
+      pickup_time: "09:00:00",
+      return_time: "12:30:00",
+      vehicle: { model: "Sienna" },
+    };
+    const late = {
+      ...rental("two", today, "2027-01-01"),
+      pickup_location: "herzliya",
+      dropoff_location: "airport",
+      pickup_time: "15:30:00",
+      vehicle: { model: "Carnival" },
+    };
+    const msg = digestFor(
+      [late, done, early, rental("next", "2026-12-16", "2026-12-20")],
+      today,
+    )!;
+    const { html, text } = msg;
+    expect(msg.subject).toContain("3 הזמנות לטיפול");
+    expect(html.match(/calendar\?day=2026-12-15/g)).toHaveLength(1);
+    expect(html).toContain("calendar?day=2026-12-16");
+    expect(html).toContain("מחר");
+    const content = html.slice(html.indexOf("<h1")).replaceAll("\n", " ");
+    const first = content.slice(
+      content.indexOf("Sienna"),
+      content.indexOf("Carnival"),
+    );
+    const second = content.slice(
+      content.indexOf("Carnival"),
+      content.indexOf("calendar?day="),
+    );
+    expect(first).toMatch(
+      /15\/12\/26.*ירושלים.*09:00.*18\/12\/26.*תל אביב.*12:30/,
+    );
+    expect(second).toMatch(
+      /15\/12\/26.*הרצליה.*15:30.*01\/01\/27.*נתב.*לא צוינה שעה/,
+    );
+    expect(text).toContain("Sienna · #");
+    expect(text).toContain("\nהחזרה · 01/01/27");
+    expect(text).not.toContain("\\n");
+    expect(text.indexOf("Sienna")).toBeLessThan(text.indexOf("Carnival"));
+  });
   it("paginates past 1000 and rejects partial responses", async () => {
     const rows = Array.from({ length: 1204 }, (_, i) => ({
       ...rental(String(10000 + i)),
