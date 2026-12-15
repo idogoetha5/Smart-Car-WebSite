@@ -19,7 +19,7 @@ describe('dated rental price guide',()=>{
     expect(guideRentalTotal(vehicle,config,'2026-12-10',7)).toBe(2100);
     expect(guideRentalTotal(vehicle,config,'2026-12-10',30)).toBe(8400);
     expect(guideReturnDate('2026-12-30',7)).toBe('2027-01-06');
-    expect(guidePriceExamples([vehicle,{...vehicle,id:'unavailable',isAvailable:false,pricePerDay:10}],config,'2026-12-10')).toMatchObject([{id:'small',vehicle:{id:'small'},totals:[300,2100,8400]}]);
+    expect(guidePriceExamples([vehicle,{...vehicle,id:'unavailable',isAvailable:false,pricePerDay:10}],config,'2026-12-10')).toMatchObject([{id:'small',vehicle:{id:'small'},totals:[300,2100]}]);
   });
   it('uses the correct rate across a date boundary',()=>{
     const seasons = [{id:'winter',nameHe:'winter',nameEn:'winter',startDate:'2026-12-12',endDate:'2026-12-13',recursAnnually:false,adjustmentPercent:0,fixedPrice:500,priority:1,isActive:true}];
@@ -28,18 +28,23 @@ describe('dated rental price guide',()=>{
   it.each(['he','en'])('renders dated vehicle links and matching metadata in %s', async locale=>{
     mock.fleet.mockResolvedValue([vehicle]); mock.seasons.mockResolvedValue([]); mock.overrides.mockResolvedValue([]);
     const html=renderToStaticMarkup(await GuidePage({params:Promise.resolve({locale})}));
-    expect(html).toContain('₪8,400');
+    expect(html).toContain('₪300');
+    expect(html).toContain('₪2,100');
+    expect(html).not.toContain('₪8,400');
+    expect(html).not.toMatch(/>30 (days|ימים)</);
     expect(html).toContain(`/${locale}/rental/small?pickup=`);
     expect(html).toContain(`/${locale}/services/delivery`);
     expect(html).not.toContain('half an hour'); expect(html).not.toContain('חצי שעה');
     const meta=await generateMetadata({params:Promise.resolve({locale})});
     expect(meta.alternates?.canonical).toBe(`/${locale}/guide`);
     expect(meta.openGraph?.description).toBe(meta.description);
+    expect(meta.description).not.toMatch(/30 days|30 יום/);
   });
   it('does not display invented prices if a pricing read fails',async()=>{
     mock.fleet.mockResolvedValue([vehicle]); mock.seasons.mockRejectedValue(new Error('unavailable')); mock.overrides.mockResolvedValue([]);
     const html=renderToStaticMarkup(await GuidePage({params:Promise.resolve({locale:'he'})}));
-    expect(html).not.toContain('₪8,400');
+    expect(html).not.toContain('₪300');
+    expect(html).not.toContain('₪2,100');
     expect(html).toContain('/he/rental');
   });
   it('renders real fleet images and public price on service pages, with seat-specific search',()=>{

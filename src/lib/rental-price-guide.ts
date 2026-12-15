@@ -1,7 +1,7 @@
 import type { Vehicle } from '@/types';
 import { getSeasonalPriceRange, rentalDurationDiscount, type PricingConfig } from '@/lib/seasonal';
 
-export const GUIDE_DURATIONS = [1, 7, 30] as const;
+export const GUIDE_DURATIONS = [1, 7] as const;
 
 export function guideReturnDate(pickup: string, days: number): string {
   const date = new Date(pickup);
