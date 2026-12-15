@@ -95,7 +95,6 @@ describe("mobile booking context", () => {
       "הרצל 12, תל אביב",
       "בן יהודה 14, ירושלים",
       "Corolla",
-      "2025",
       "כיסא בטיחות לילד",
       "נהג נוסף",
       "נהג לדוגמה",
@@ -105,6 +104,7 @@ describe("mobile booking context", () => {
       "850",
     ])
       expect(html).toContain(text);
+    expect(html).not.toContain("2025");
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<script>");
   });

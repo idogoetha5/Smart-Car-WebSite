@@ -64,9 +64,9 @@ export function filterCatalogVehicles(
   const query = normalizeSearch(search);
   if (query) {
     list = list.filter(v => {
-      const english = normalizeSearch(`${v.make} ${v.model}`);
+      const english = normalizeSearch(`${v.make} ${v.model} ${v.year}`);
       const hebrewName = vehicleHebrewName(v);
-      const hebrew = hebrewName ? normalizeSearch(`${hebrewName}`) : '';
+      const hebrew = hebrewName ? normalizeSearch(`${hebrewName} ${v.year}`) : '';
       return english.includes(query) || hebrew.includes(query);
     });
   }
