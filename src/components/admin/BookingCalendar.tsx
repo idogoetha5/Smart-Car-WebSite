@@ -63,6 +63,9 @@ export default function BookingCalendar() {
     dedupingInterval: 1000,
   });
   const [date, setDate] = useState(initialDate);
+  const [weekOnly, setWeekOnly] = useState(
+    () => Boolean(date) && window.innerWidth < 768,
+  );
   const [branch, setBranch] = useState("");
   const [queue, setQueue] = useState(false);
   const [selected, setSelected] = useState<Rental | null>(null);
@@ -156,7 +159,8 @@ export default function BookingCalendar() {
   function choose(d: string, reveal = false) {
     setDate(d);
     setQueue(false);
-    if (reveal && window.innerWidth < 1120)
+    if (reveal && window.innerWidth < 768) setWeekOnly(true);
+    else if (reveal && window.innerWidth < 1120)
       requestAnimationFrame(() =>
         agenda.current?.scrollIntoView({
           block: "start",
@@ -167,6 +171,10 @@ export default function BookingCalendar() {
       );
   }
   function move(n: number) {
+    if (weekOnly) {
+      choose(shift(day, 7 * n));
+      return;
+    }
     const target = firstOf(shift(firstOf(day), n > 0 ? 32 : -1));
     const next = rows.find(
       (r) =>
@@ -238,6 +246,9 @@ export default function BookingCalendar() {
         .concat(branch ? [branch] : []),
     ),
   );
+  const displayedWeeks = weekOnly
+    ? weeks.filter((w) => w.days.some((d) => d.day === day))
+    : weeks;
   return (
     <main dir="rtl" className="scCal">
       <header>
@@ -275,16 +286,53 @@ export default function BookingCalendar() {
           <ChevronDown size={16} />
         </label>
       </div>
-      <div className="scBody">
+      <div className="scViewBar">
+        <div role="group" aria-label="תצוגת היומן" className="scSwitcher">
+          <button
+            aria-pressed={!weekOnly && !queue}
+            onClick={() => {
+              setWeekOnly(false);
+              setQueue(false);
+            }}
+          >
+            חודש
+          </button>
+          <button
+            aria-pressed={weekOnly && !queue}
+            onClick={() => {
+              setWeekOnly(true);
+              setQueue(false);
+            }}
+          >
+            שבוע
+          </button>
+        </div>
+        <button
+          className="scTasks"
+          aria-pressed={queue}
+          aria-label={`עדכוני סניפים לטיפול: ${tasks.length}`}
+          onClick={() => setQueue(!queue)}
+        >
+          <BellRing size={18} aria-hidden="true" />
+          לטיפול <b>{tasks.length}</b>
+        </button>
+      </div>
+      <div className="scBody" data-queue={queue} data-week={weekOnly}>
         <section className="scPlanner">
           <div className="scToolbar">
-            <button aria-label="החודש הקודם" onClick={() => move(-1)}>
+            <button
+              aria-label={weekOnly ? "השבוע הקודם" : "החודש הקודם"}
+              onClick={() => move(-1)}
+            >
               <ChevronRight size={21} />
             </button>
             <h2 aria-live="polite">
               {dateLabel(day, { month: "long", year: "numeric" })}
             </h2>
-            <button aria-label="החודש הבא" onClick={() => move(1)}>
+            <button
+              aria-label={weekOnly ? "השבוע הבא" : "החודש הבא"}
+              onClick={() => move(1)}
+            >
               <ChevronLeft size={21} />
             </button>
             <button className="scToday" onClick={() => choose(today)}>
@@ -318,7 +366,7 @@ export default function BookingCalendar() {
                 <span key={d}>{d}</span>
               ))}
             </div>
-            {weeks.map(({ days, segments }) => (
+            {displayedWeeks.map(({ days, segments }) => (
               <div key={days[0].day} className="scWeek">
                 {days.map((d) => (
                   <button
@@ -333,7 +381,7 @@ export default function BookingCalendar() {
                     }
                     aria-pressed={day === d.day && !queue}
                     aria-current={today === d.day ? "date" : undefined}
-                    data-other={!d.day.startsWith(month)}
+                    data-other={!weekOnly && !d.day.startsWith(month)}
                     onClick={() => choose(d.day, true)}
                   >
                     <b>{Number(d.day.slice(-2))}</b>
@@ -371,16 +419,19 @@ export default function BookingCalendar() {
             <span>
               <CalendarDays size={15} />
               {
-                rows.filter(
-                  (r) =>
-                    r.start.slice(0, 7) <= month && r.end.slice(0, 7) >= month,
+                rows.filter((r) =>
+                  weekOnly
+                    ? r.start <= displayedWeeks[0].days[6].day &&
+                      r.end >= displayedWeeks[0].days[0].day
+                    : r.start.slice(0, 7) <= month &&
+                      r.end.slice(0, 7) >= month,
                 ).length
               }{" "}
-              החודש
+              {weekOnly ? "השבוע" : "החודש"}
             </span>
           </div>
         </section>
-        <section className="scAgenda" ref={agenda}>
+        <section className="scAgenda" ref={agenda} aria-label="פירוט הזמנות">
           <button
             className="scQueue"
             aria-pressed={queue}
@@ -400,7 +451,9 @@ export default function BookingCalendar() {
             <ChevronLeft size={18} />
           </button>
           <div className="scAgendaTitle">
-            <h2>{queue ? "כל המועדים" : dayTitle(day)}</h2>
+            <h2 aria-live="polite">
+              {queue ? "עדכוני סניפים" : dayTitle(day)}
+            </h2>
             <span>
               {list.length === 1 ? "הזמנה אחת" : list.length + " הזמנות"}
             </span>
@@ -413,7 +466,9 @@ export default function BookingCalendar() {
                 : "אין הזמנות מאושרות ביום הזה"}
               {!queue && rows.some((r) => r.start > day) && (
                 <button
-                  onClick={() => choose(rows.find((r) => r.start > day)!.start)}
+                  onClick={() =>
+                    choose(rows.find((r) => r.start > day)!.start, true)
+                  }
                 >
                   להזמנה הבאה <ChevronLeft size={16} />
                 </button>
