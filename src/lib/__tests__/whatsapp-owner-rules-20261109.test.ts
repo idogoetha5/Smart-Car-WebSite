@@ -162,6 +162,10 @@ describe('name in the middle of a go-ahead message', () => {
 // "רשמתי איסוף והחזרה בהרצליה" was sent although no return was saved.
 describe('spaced Hebrew date range and partial route claims', () => {
   it('stores 15.12–19.12 and rejects the unsaved return claim', async () => {
+    // Keep the date-range fixture independent of the day CI runs.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T10:00:00Z'));
+    onTestFinished(() => { vi.useRealTimers(); });
     const c = chat({ version: 2, phase: 'explore', step: 'menu', locale: 'he', booking: { passengers: 4 }, history: [] } as RebuildState, 'מעולה, רשמתי איסוף והחזרה בהרצליה עם שני כיסאות בטיחות.');
     const result = await c.send('מהרצליה, מה 15.12 עד ה 19.12. צריך שני כיסאות בטיחות אחד לתינוק ואחד לבן 4');
     expect(result.state.booking).toMatchObject({ pickupDate: '2026-12-15', returnDate: '2026-12-19', childSeats: 2 });

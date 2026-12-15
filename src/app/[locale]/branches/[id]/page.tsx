@@ -65,9 +65,9 @@ const CONTENT: Record<BranchId, { metaHe: string; metaEn: string; bodyHe: string
     metaHe: 'השכרת רכב בנתב"ג (נמל התעופה בן גוריון) עם משלוח לטרמינל 24/7 — לתיירים, ישראלים חוזרים מחו"ל ואנשי עסקים.',
     metaEn: 'Car rental at Ben Gurion Airport with 24/7 terminal delivery — for tourists, returning residents and business travelers.',
     bodyHe:
-      'נוחתים בנתב"ג ורוצים להתחיל לנסוע בלי לעמוד בתור למונית או לאוטובוס? שירות המשלוח שלנו לנמל התעופה עובד 24/7 — הרכב מגיע אליכם לטרמינל, ומהרגע הזה יש גישה מהירה לכבישים הראשיים לכל הארץ. השכרת רכב בנתב"ג מתאימה לתיירים שמגיעים לישראל בפעם הראשונה, לישראלים שחוזרים מחו"ל בלי רכב בבית, ולנוסעי עסקים שצריכים לזוז מהר — עם צי רכבים רחב מקומפקטי ועד יוקרה, ושירות אישי שמלווה את SmartCar כבר משנת 2003. אפשר גם לאסוף רכב מכל מקום בארץ ולהחזיר אותו כאן בנתב"ג, וכמובן גם לאסוף ולהחזיר בנתב"ג לכל אורך הטיול — נוח מאוד אם אתם צריכים רכב גדול כבר מהנחיתה ועד היום שאתם עוזבים.',
+      'נוחתים בנתב"ג ורוצים להתחיל לנסוע בלי לעמוד בתור למונית או לאוטובוס? שירות המשלוח שלנו לנמל התעופה עובד 24/7 — נציג פוגש אתכם עם הרכב בנקודת מפגש שתואמה מראש בשדה התעופה, ומהרגע הזה יש גישה מהירה לכבישים הראשיים לכל הארץ. השכרת רכב בנתב"ג מתאימה לתיירים שמגיעים לישראל בפעם הראשונה, לישראלים שחוזרים מחו"ל בלי רכב בבית, ולנוסעי עסקים שצריכים לזוז מהר — עם צי רכבים רחב מקומפקטי ועד יוקרה, ושירות אישי שמלווה את SmartCar כבר משנת 2003. אפשר גם לאסוף רכב מכל מקום בארץ ולהחזיר אותו כאן בנתב"ג, וכמובן גם לאסוף ולהחזיר בנתב"ג לכל אורך הטיול — נוח מאוד אם אתם צריכים רכב גדול כבר מהנחיתה ועד היום שאתם עוזבים.',
     bodyEn:
-      'Landing at Ben Gurion Airport and want to get moving without waiting in the taxi or bus line? Our airport delivery service runs 24/7 — your car is brought straight to the terminal, and from there it\'s a quick run onto the main highways to anywhere in the country. Car rental at Ben Gurion works for first-time visitors to Israel, returning residents without a car at home, and business travelers who need to move fast — with a fleet from compact to luxury and the personal service SmartCar has offered since 2003. You can also pick up your car anywhere in the country and return it here at the airport, or pick up and return it here for the whole trip — ideal if you need a larger vehicle from the moment you land until the day you leave.',
+      'Landing at Ben Gurion Airport and want to get moving without waiting in the taxi or bus line? Our airport delivery service runs 24/7 — a representative meets you with the car at a prearranged meeting point at the airport, and from there it\'s a quick run onto the main highways to anywhere in the country. Car rental at Ben Gurion works for first-time visitors to Israel, returning residents without a car at home, and business travelers who need to move fast — with a fleet from compact to luxury and the personal service SmartCar has offered since 2003. You can also pick up your car anywhere in the country and return it here at the airport, or pick up and return it here for the whole trip — ideal if you need a larger vehicle from the moment you land until the day you leave.',
   },
 };
 
@@ -102,6 +102,12 @@ export default async function BranchDetailPage({
   if (!branch) notFound();
   const isHe = locale === 'he';
   const city = isHe ? DISPLAY_CITY[branch.id].he : DISPLAY_CITY[branch.id].en;
+  const isAirport = branch.id === 'airport';
+  const rentalHeading = isAirport
+    ? (isHe ? 'השכרת רכב בנתב״ג – מסירה בשדה התעופה' : 'Car Rental at Ben Gurion Airport (TLV)')
+    : (isHe ? `השכרת רכב ב${city}` : `Car Rental in ${city}`);
+  const rentalLocation = isHe ? `ב${city}` : `${isAirport ? 'at' : 'in'} ${city}`;
+  const rentalHref = `/${locale}/rental?pickupLocation=${branch.id}&returnLocation=${branch.id}`;
   const content = CONTENT[branch.id];
   const hours = BRANCH_HOURS[branch.id];
   const baseUrl = siteUrl();
@@ -124,7 +130,7 @@ export default async function BranchDetailPage({
       answer: locationAnswer,
     },
     {
-      question: isHe ? `איזה רכב אפשר לשכור ב${city}?` : `Which vehicles can I rent in ${city}?`,
+      question: isHe ? `איזה רכב אפשר לשכור ב${city}?` : `Which vehicles can I rent ${rentalLocation}?`,
       answer: isHe
         ? 'אפשר לשלוח בקשה לרכב קומפקטי, משפחתי, פנאי, מסחרי או יוקרה. הנציג בודק את הצי המלא ומאשר את הרכב או קבוצת הרכב הזמינה לפני ההשכרה.'
         : 'You can request a compact, family, SUV, commercial or luxury vehicle. A representative checks the full fleet and confirms the available vehicle or group before the rental.',
@@ -148,7 +154,8 @@ export default async function BranchDetailPage({
     '@type': 'Service',
     '@id': `${baseUrl}/#airport-delivery`,
     name: isHe ? 'SmartCar – מסירת רכב בנתב״ג' : 'SmartCar – Ben Gurion Airport car delivery',
-    serviceType: isHe ? 'מסירת רכב להשכרה בתיאום' : 'Car rental delivery by arrangement',
+    serviceType: isHe ? 'השכרת רכב עם מסירה לנמל התעופה בן גוריון' : 'Ben Gurion Airport car rental and delivery by arrangement',
+    description: rentalCopy(BRANCH_RENTAL_ADVICE[branch.id].description, locale),
     url: `${baseUrl}/${locale}/branches/${branch.id}`,
     areaServed: { '@type': 'Place', name: isHe ? branch.nameHe : branch.nameEn },
     provider: { '@id': `${baseUrl}/#organization` },
@@ -207,7 +214,7 @@ export default async function BranchDetailPage({
       <div className="relative h-64 sm:h-80 md:h-96 overflow-hidden">
         <Image
           src={branch.image}
-          alt={isHe ? `סניף SmartCar ${city}` : `SmartCar ${city} branch`}
+          alt={isAirport ? (isHe ? 'שירות מסירת רכב של SmartCar בנתב״ג' : 'SmartCar airport car delivery service') : (isHe ? `סניף SmartCar ${city}` : `SmartCar ${city} branch`)}
           fill
           loading="eager"
           fetchPriority="high"
@@ -217,36 +224,16 @@ export default async function BranchDetailPage({
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 to-black/10" />
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-6">
           <h1 className="text-3xl sm:text-4xl font-bold text-white drop-shadow">
-            {isHe ? `השכרת רכב ב${city}` : `Car Rental in ${city}`}
+            {rentalHeading}
           </h1>
         </div>
       </div>
 
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-12">
-        <p className="text-gray-700 text-lg leading-relaxed mb-8 text-start">
-          {isHe ? content.bodyHe : content.bodyEn}
-        </p>
-
-        <PublicRentalAdvice advice={BRANCH_RENTAL_ADVICE[branch.id]} locale={locale} />
-
-        <BranchLocalGuide local={local} city={city} locale={locale} vehicles={serviceVehicles('daily', fleet)} />
-
-        <section className="mb-8" aria-labelledby="branch-rental-faq">
-            <JsonLd data={faqJsonLd} />
-            <h2 id="branch-rental-faq" className="text-2xl font-bold text-[#0D2B2B] mb-4">
-              {isHe ? `השכרת רכב ב${city} — שאלות נפוצות` : `Car rental in ${city} — common questions`}
-            </h2>
-            <div className="space-y-4">
-              {locationFaq.map((item) => (
-                <div key={item.question} className="rounded-2xl bg-white p-5 shadow-sm">
-                  <h3 className="font-bold text-[#0D2B2B] mb-1">{item.question}</h3>
-                  <p className="text-gray-700 leading-relaxed">{item.answer}</p>
-                </div>
-              ))}
-            </div>
-          </section>
-
-        <div className="bg-white rounded-2xl shadow-sm p-6 mb-8">
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
+        <section id="branch-quick-details" aria-labelledby="branch-quick-heading" className="bg-white rounded-2xl shadow-sm p-5 sm:p-6 mb-4">
+          <h2 id="branch-quick-heading" className="text-xl font-bold text-[#0D2B2B] mb-3">
+            {isAirport ? (isHe ? 'איסוף והחזרה בנתב״ג בתיאום מראש' : 'Prearranged airport pickup and return') : (isHe ? `סניף SmartCar ${city} – כתובת ושעות` : `SmartCar ${city} branch – address and hours`)}
+          </h2>
           <div className="flex items-start gap-2 mb-3">
             <span className="text-[#B64916] mt-0.5 shrink-0">📍</span>
             <p className="text-[#0D2B2B] font-medium text-sm">
@@ -259,7 +246,13 @@ export default async function BranchDetailPage({
               {branch.phone}
             </a>
           </div>
-          {branch.id !== 'airport' && (
+          {isAirport && (
+            <div className="mt-4 border-t border-gray-100 pt-4 text-sm leading-relaxed text-gray-700">
+              <p className="font-semibold text-[#0D2B2B]">{isHe ? 'משלוח ואיסוף רכב בנתב״ג: 150 ₪ לכל כיוון, בתיאום מראש 24/7.' : 'Airport car delivery and collection: ₪150 per direction, by arrangement 24/7.'}</p>
+              <p className="mt-2">{isHe ? 'אין צורך להגיע לדלפק של SmartCar. מסרו את מספר הטיסה ושעת ההגעה; נציג יאשר את נקודת המפגש ואת המחיר לפני ההשכרה. המפה מציגה את שדה התעופה, לא נקודת מפגש קבועה.' : 'There is no SmartCar walk-in counter. Share your flight number and arrival time; a representative will confirm the meeting point and price before rental. The map shows the airport, not a fixed meeting point.'}</p>
+            </div>
+          )}
+          {!isAirport && (
             <div className="mt-5 border-t border-gray-100 pt-4 text-sm text-gray-700">
               <h2 className="font-bold text-[#0D2B2B] mb-2">
                 {isHe ? 'שעות פעילות הסניף' : 'Branch opening hours'}
@@ -269,9 +262,15 @@ export default async function BranchDetailPage({
               <p>{isHe ? 'שבת: סגור' : 'Saturday: Closed'}</p>
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="flex gap-2 flex-wrap mb-10">
+        <div className="flex gap-2 flex-wrap mb-4">
+          <Link
+            href={rentalHref}
+            className="flex-1 bg-[#C24E17] text-white py-3 px-4 rounded-xl text-center font-bold hover:opacity-90 transition-opacity text-sm basis-full sm:basis-auto min-w-[120px] min-h-12"
+          >
+            {isHe ? 'בדקו רכבים ומחירים לתאריכים שלכם' : 'Check cars and prices for your dates'}
+          </Link>
           <a
             href={wazeUrl(branch)}
             target="_blank"
@@ -288,13 +287,44 @@ export default async function BranchDetailPage({
           >
             🗺 {isHe ? 'מפות' : 'Maps'}
           </a>
-          <Link
-            href={`/${locale}/rental?pickupLocation=${branch.id}&returnLocation=${branch.id}`}
-            className="flex-1 bg-[#C24E17] text-white py-3 px-4 rounded-xl text-center font-bold hover:opacity-90 transition-opacity text-sm min-w-[120px]"
-          >
-            {isHe ? 'בחרו רכב ושלחו בקשה' : 'Choose a Car and Send a Request'}
-          </Link>
         </div>
+
+        <nav aria-label={isHe ? 'מחירים ואפשרויות איסוף' : 'Prices and pickup options'} className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-8">
+          <Link href={`/${locale}/guide`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-white px-4 py-3 text-sm font-semibold text-[#2D5F5F] hover:underline">
+            {isHe ? 'מחירי השכרה ליום, לשבוע ולחודש' : 'Daily, weekly and monthly rental prices'}
+          </Link>
+          <Link href={`/${locale}/services/delivery`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-white px-4 py-3 text-sm font-semibold text-[#2D5F5F] hover:underline">
+            {isHe ? 'מחירון מסירה לבית, למלון או למשרד' : 'Home, hotel and office delivery rates'}
+          </Link>
+          {!isAirport && (
+            <Link href={`/${locale}/branches/airport`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-white px-4 py-3 text-sm font-semibold text-[#2D5F5F] hover:underline">
+              {isHe ? 'מסירת רכב בנתב״ג והחזרה לפני טיסה' : 'Ben Gurion Airport car delivery and return'}
+            </Link>
+          )}
+        </nav>
+
+        <p className="text-gray-700 text-lg leading-relaxed mb-8 text-start">
+          {isHe ? content.bodyHe : content.bodyEn}
+        </p>
+
+        <BranchLocalGuide local={local} city={city} locale={locale} branchId={branch.id} vehicles={serviceVehicles('daily', fleet)} />
+
+        <PublicRentalAdvice advice={BRANCH_RENTAL_ADVICE[branch.id]} locale={locale} />
+
+        <section className="mb-8" aria-labelledby="branch-rental-faq">
+            <JsonLd data={faqJsonLd} />
+            <h2 id="branch-rental-faq" className="text-2xl font-bold text-[#0D2B2B] mb-4">
+              {isHe ? `השכרת רכב ${rentalLocation} — שאלות נפוצות` : `Car rental ${rentalLocation} — common questions`}
+            </h2>
+            <div className="space-y-4">
+              {locationFaq.map((item) => (
+                <div key={item.question} className="rounded-2xl bg-white p-5 shadow-sm">
+                  <h3 className="font-bold text-[#0D2B2B] mb-1">{item.question}</h3>
+                  <p className="text-gray-700 leading-relaxed">{item.answer}</p>
+                </div>
+              ))}
+            </div>
+          </section>
 
         <Link
           href={`/${locale}/branches`}

@@ -149,8 +149,8 @@ export const BRANCH_LOCAL: Record<BranchId, BranchLocal> = {
       {
         q: { he: 'כמה עולה שירות המסירה בנתב״ג?', en: 'How much does the airport service cost?' },
         a: {
-          he: 'איסוף או החזרה בנתב״ג כרוכים בתוספת של 150 ₪, שאינה כלולה במחיר המשוער של הרכב.',
-          en: 'Collection or return at Ben Gurion Airport carries a ₪150 surcharge, which is not included in the car\'s estimated price.',
+          he: 'איסוף או החזרה בנתב״ג כרוכים בתוספת של 150 ₪ לכל כיוון, שאינה כלולה במחיר המשוער של הרכב.',
+          en: 'Collection or return at Ben Gurion Airport carries a ₪150 surcharge per direction, which is not included in the car\'s estimated price.',
         },
       },
       {
