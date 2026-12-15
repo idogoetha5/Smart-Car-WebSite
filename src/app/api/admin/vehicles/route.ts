@@ -41,12 +41,17 @@ export async function POST(request: Request) {
   // deciding it should be, including ones the admin UI never exposes.
   const allowed = [
     'make', 'model', 'year', 'category', 'fuel_type', 'transmission',
-    'price_per_day', 'seats', 'doors', 'image_urls', 'is_available',
+    'price_per_day', 'price_per_month', 'seats', 'doors', 'image_urls', 'is_available',
     'display_price_per_day', 'minimum_daily_price',
     'is_featured', 'total_units', 'deposit_amount', 'color_he', 'color_en',
     'description_he', 'description_en', 'features', 'license_plate',
   ] as const;
 
+  // The database requires this column; zero means no separate monthly price.
+  const monthlyPrice = body.price_per_month ?? 0;
+  if (typeof monthlyPrice !== 'number' || !Number.isFinite(monthlyPrice) || monthlyPrice < 0) {
+    return NextResponse.json({ error: 'מחיר לחודש חייב להיות מספר לא שלילי' }, { status: 400 });
+  }
   const payload: Record<string, unknown> = {};
   for (const field of ['display_price_per_day', 'minimum_daily_price']) {
     if (body[field] != null && (typeof body[field] !== 'number' || !Number.isFinite(body[field]) || body[field] <= 0)) {
@@ -56,6 +61,8 @@ export async function POST(request: Request) {
   for (const key of allowed) {
     if (body[key] !== undefined) payload[key] = body[key];
   }
+
+  payload.price_per_month = monthlyPrice;
 
   if (!payload.make || !payload.model) {
     return NextResponse.json({ error: 'make and model are required' }, { status: 400 });

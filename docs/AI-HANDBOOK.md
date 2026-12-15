@@ -1814,3 +1814,9 @@ Local candidate gates: 2,449 tests across 153 files; TypeScript passed; ESLint 0
 A synthetic replay of the reported digit corruption reproduced an outgoing date range collapsing into an eight-digit blob: the rewording guard previously erased all separators before comparing numbers. Keep numeric separators (allow ordinary thousands grouping and equivalent dash typography only), so a corrupted model draft is rejected and the application wording survives. Reuse verified catalogue-model aliases for a single explicit rental preference; preserve the actual model spelling and avoid choosing between multiple models. Preserve an explicitly stated both-leg city delivery and interpret a colloquial affirmative to a same-return prompt as confirmation, not a locality. Regression cases use synthetic inputs with no customer identifiers. No production deployment, customer messaging or change to pricing, DNS, availability or alert suppression. Current WhatsApp incident reason is unverified: the generic email can indicate transient contention or a genuine failure.
 
 Change log: 2026-12-15 — local reply-integrity regression candidate; review and exact-release verification still required.
+
+
+## 2026-12-15 — Admin vehicle creation
+The vehicle creation endpoint previously omitted the mandatory `price_per_month` column from its allowlist, causing inserts to fail when the database has no default. Persist the valid non-negative monthly value (zero denotes no separate monthly pricing); use zero when older clients omit it. Existing gallery, daily pricing, minimum floor, authorization and all other routes are unchanged. Regression covers the actual create payload, six gallery URLs, floor, invalid input and auth. No database migration or existing-vehicle edits.
+
+Change log: 2026-12-15 — fixed mandatory monthly price persistence in admin vehicle creation.
