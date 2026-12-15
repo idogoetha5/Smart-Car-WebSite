@@ -291,7 +291,7 @@ export default async function BranchDetailPage({
 
         <nav aria-label={isHe ? 'מחירים ואפשרויות איסוף' : 'Prices and pickup options'} className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-8">
           <Link href={`/${locale}/guide`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-white px-4 py-3 text-sm font-semibold text-[#2D5F5F] hover:underline">
-            {isHe ? 'מחירי השכרה ליום, לשבוע ולחודש' : 'Daily, weekly and monthly rental prices'}
+            {isHe ? 'מחירי השכרה ליום ולשבוע' : 'Daily and weekly rental prices'}
           </Link>
           <Link href={`/${locale}/services/delivery`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-white px-4 py-3 text-sm font-semibold text-[#2D5F5F] hover:underline">
             {isHe ? 'מחירון מסירה לבית, למלון או למשרד' : 'Home, hotel and office delivery rates'}

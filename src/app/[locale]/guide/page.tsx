@@ -13,11 +13,11 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   const { locale } = await params;
   const isHe = locale === 'he';
   const title = isHe
-    ? 'כמה עולה השכרת רכב בישראל? מחיר ליום, שבוע וחודש | SmartCar'
-    : 'Car Rental Prices in Israel – Day, Week & Month | SmartCar';
+    ? 'כמה עולה השכרת רכב בישראל? מחיר ליום ולשבוע | SmartCar'
+    : 'Car Rental Prices in Israel – Day & Week | SmartCar';
   const description = isHe
-    ? 'בדקו דוגמאות מחיר להשכרת רכב ליום, לשבוע ול־30 יום לפי תאריך ודגם. מדריך למסירה עד הבית, נתב״ג, מסמכים וביטוח לפני ההזמנה.'
-    : 'Compare dated rental price examples for one day, a week and 30 days, by model. Learn about delivery, airport collection, documents and cover before requesting a rental.';
+    ? 'בדקו דוגמאות מחיר להשכרת רכב ליום ולשבוע לפי תאריך ודגם. מדריך למסירה עד הבית, נתב״ג, מסמכים וביטוח לפני ההזמנה.'
+    : 'Compare dated rental price examples for one day and a week, by model. Learn about delivery, airport collection, documents and cover before requesting a rental.';
   return publicPageMetadata(locale, 'guide', title, description);
 }
 
@@ -253,12 +253,12 @@ export default async function GuidePage({ params }: { params: Promise<{ locale: 
       </p>
 
       <section className="mb-12 rounded-2xl border border-[#D5E4E4] bg-[#F4F8F7] p-4 sm:p-6" aria-labelledby="guide-price-title">
-        <h2 id="guide-price-title" className="mb-3 text-xl font-bold text-[#0D2B2B]">{isHe ? 'מחיר השכרת רכב ליום, לשבוע ולחודש' : 'Rental prices for 1 day, 7 days and 30 days'}</h2>
+        <h2 id="guide-price-title" className="mb-3 text-xl font-bold text-[#0D2B2B]">{isHe ? 'מחיר השכרת רכב ליום ולשבוע' : 'Rental prices for 1 day and 7 days'}</h2>
         <p className="mb-4 text-sm leading-relaxed text-gray-700">{isHe ? 'מחיר ההשכרה תלוי בדגם, תאריכים, משך ההשכרה והתנאים. בחרו דוגמה כדי לפתוח את הרכב והתאריכים המתאימים.' : 'The rental price depends on the model, dates, rental duration and terms. Select an example to open the vehicle and its dates.'}</p>
         {examples.length > 0 && <>
           <p className="mb-3 text-sm font-semibold text-[#2D5F5F]">{isHe ? 'דוגמאות לאיסוף בתאריך' : 'Example pickup date'} <time dateTime={pickup} dir="ltr">{pickup.split('-').reverse().join('.')}</time></p>
           <div className="overflow-x-auto rounded-xl border border-[#D5E4E4] bg-white">
-            <table className="w-full min-w-[480px] text-sm">
+            <table className="w-full min-w-[360px] text-sm">
               <thead className="bg-[#E6F1EF]"><tr><th scope="col" className="p-3 text-start">{isHe ? 'דגם לדוגמה' : 'Example model'}</th>{GUIDE_DURATIONS.map(days => <th key={days} scope="col" className="p-3 text-center">{isHe ? (days === 1 ? 'יום' : `${days} ימים`) : (days === 1 ? '1 day' : `${days} days`)}</th>)}</tr></thead>
               <tbody>{examples.map(row => <tr key={row.id} className="border-t border-[#D5E4E4]"><th scope="row" className="p-3 text-start"><span className="block text-xs font-normal text-gray-600">{isHe ? row.he : row.en}</span><span className="block" dir="ltr">{row.vehicle.make} {row.vehicle.model} {row.vehicle.year}</span></th>{GUIDE_DURATIONS.map((days, index) => <td key={days} className="p-3 text-center"><Link href={`/${locale}/rental/${row.vehicle.id}?pickup=${pickup}&return=${guideReturnDate(pickup, days)}`} className="inline-flex min-h-11 items-center font-bold text-[#2D5F5F] underline underline-offset-4">₪{row.totals[index].toLocaleString(isHe ? 'he-IL' : 'en-US')}</Link></td>)}</tr>)}</tbody>
             </table>
