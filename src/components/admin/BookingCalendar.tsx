@@ -63,9 +63,7 @@ export default function BookingCalendar() {
     dedupingInterval: 1000,
   });
   const [date, setDate] = useState(initialDate);
-  const [weekOnly, setWeekOnly] = useState(
-    () => Boolean(date) && window.innerWidth < 768,
-  );
+  const [weekOnly, setWeekOnly] = useState(false);
   const [branch, setBranch] = useState("");
   const [queue, setQueue] = useState(false);
   const [selected, setSelected] = useState<Rental | null>(null);
@@ -155,19 +153,9 @@ export default function BookingCalendar() {
     (current?.updated_at !== selected.updated_at ||
       current?.handoff?.notified_at !== selected.handoff?.notified_at);
   const stale = !!error || offline;
-  function choose(d: string, reveal = false) {
+  function choose(d: string) {
     setDate(d);
     setQueue(false);
-    if (reveal && window.innerWidth < 768) setWeekOnly(true);
-    else if (reveal && window.innerWidth < 1120)
-      requestAnimationFrame(() =>
-        agenda.current?.scrollIntoView({
-          block: "start",
-          behavior: matchMedia("(prefers-reduced-motion: reduce)").matches
-            ? "instant"
-            : "smooth",
-        }),
-      );
   }
   function move(n: number) {
     if (weekOnly) {
@@ -385,7 +373,7 @@ export default function BookingCalendar() {
                     aria-pressed={day === d.day && !queue}
                     aria-current={today === d.day ? "date" : undefined}
                     data-other={!weekOnly && !d.day.startsWith(month)}
-                    onClick={() => choose(d.day, true)}
+                    onClick={() => choose(d.day)}
                   >
                     <b>{Number(d.day.slice(-2))}</b>
                     {d.extra > 0 && <small dir="ltr">+{d.extra}</small>}
@@ -469,9 +457,7 @@ export default function BookingCalendar() {
                 : "אין הזמנות מאושרות ביום הזה"}
               {!queue && rows.some((r) => r.start > day) && (
                 <button
-                  onClick={() =>
-                    choose(rows.find((r) => r.start > day)!.start, true)
-                  }
+                  onClick={() => choose(rows.find((r) => r.start > day)!.start)}
                 >
                   להזמנה הבאה <ChevronLeft size={16} />
                 </button>
