@@ -3,7 +3,7 @@ export const metadata = { robots: { index: false, follow: false } };
 
 
 import { getTranslations } from 'next-intl/server';
-import { ArrowLeft, CalendarCheck, Car, ExternalLink, FileText, MessageCircle, Plus, Table2, TrendingUp } from 'lucide-react';
+import { ArrowLeft, CalendarCheck, CalendarDays, Car, ExternalLink, FileText, MessageCircle, Plus, Table2, TrendingUp } from 'lucide-react';
 import StatsCard from '@/components/admin/StatsCard';
 import ContactLeadAction from '@/components/admin/ContactLeadAction';
 import SearchConsolePanel from '@/components/admin/SearchConsolePanel';
@@ -68,18 +68,23 @@ export default async function AdminDashboard({
       <section className="relative mb-6 overflow-hidden rounded-3xl bg-[#0D2B2B] px-5 py-6 text-white shadow-[0_16px_40px_rgba(13,43,43,0.18)] sm:px-8 sm:py-8">
         <div className="absolute -end-12 -top-16 h-48 w-48 rounded-full bg-[#2D5F5F] opacity-70 blur-2xl" />
         <div className="absolute -bottom-20 start-1/3 h-40 w-40 rounded-full bg-[#E8743B] opacity-20 blur-2xl" />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div className="relative flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
           <div>
             <p className="text-sm font-bold text-[#B8D8D8]">{locale === 'he' ? 'מרכז השליטה של SmartCar' : 'SmartCar control centre'}</p>
             <h1 className="mt-1 text-3xl font-black tracking-tight sm:text-4xl">{t('title')}</h1>
             <p className="mt-2 text-sm leading-6 text-slate-300">{locale === 'he' ? 'הפעולות החשובות והעדכניות — במקום אחד.' : 'The latest activity and key actions, all in one place.'}</p>
           </div>
-          <div className="flex flex-wrap gap-2">
-          <Link href={`/${locale}/admin/booking-confirmations`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#E8743B] px-4 text-sm font-black text-white transition-transform active:scale-[0.98]">
-            <Plus className="h-5 w-5" />{locale === 'he' ? 'אישור הזמנה חדש' : 'New booking confirmation'}
+          <div className="grid w-full grid-cols-2 gap-2 xl:max-w-md">
+          <Link href={`/${locale}/admin/bookings/calendar`} className="group col-span-2 flex min-h-[68px] items-center gap-3 rounded-2xl bg-[#D8F1E9] px-3 py-2 text-lg font-black text-[#0D3936] transition hover:bg-[#E6FBF3] active:scale-[0.98]">
+            <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-white text-[#185C54]"><CalendarDays className="size-6" aria-hidden="true" /></span>
+            {locale === 'he' ? 'יומן הזמנות' : 'Booking calendar'}
+            <ArrowLeft aria-hidden="true" className="ms-auto me-1 size-5 shrink-0 ltr:rotate-180" />
           </Link>
-          <Link href={`/${locale}/admin/rental-quotes`} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-white px-4 text-sm font-black text-[#0D2B2B] transition-transform active:scale-[0.98]">
-            <Plus className="h-5 w-5" />{locale === 'he' ? 'הצעת מחיר חדשה' : 'New rental quote'}
+          <Link href={`/${locale}/admin/booking-confirmations`} className="inline-flex min-h-12 items-center justify-center gap-1 rounded-2xl bg-[#E8743B] px-2 py-2 text-center text-sm font-black text-white transition-transform active:scale-[0.98]">
+            <Plus className="hidden size-4 shrink-0 min-[400px]:block" />{locale === 'he' ? 'אישור הזמנה חדש' : 'New booking confirmation'}
+          </Link>
+          <Link href={`/${locale}/admin/rental-quotes`} className="inline-flex min-h-12 items-center justify-center gap-1 rounded-2xl bg-white px-2 py-2 text-center text-sm font-black text-[#0D2B2B] transition-transform active:scale-[0.98]">
+            <Plus className="hidden size-4 shrink-0 min-[400px]:block" />{locale === 'he' ? 'הצעת מחיר חדשה' : 'New rental quote'}
           </Link>
           </div>
         </div>

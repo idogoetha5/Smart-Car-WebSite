@@ -63,10 +63,12 @@ export default function BookingCalendar() {
     dedupingInterval: 1000,
   });
   const [date, setDate] = useState(initialDate);
+  const [weekOnly, setWeekOnly] = useState(
+    () => Boolean(date) && window.innerWidth < 768,
+  );
   const [branch, setBranch] = useState("");
   const [queue, setQueue] = useState(false);
   const [selected, setSelected] = useState<Rental | null>(null);
-  const [agent, setAgent] = useState("");
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const [live, setLive] = useState(false);
@@ -156,7 +158,8 @@ export default function BookingCalendar() {
   function choose(d: string, reveal = false) {
     setDate(d);
     setQueue(false);
-    if (reveal && window.innerWidth < 1120)
+    if (reveal && window.innerWidth < 768) setWeekOnly(true);
+    else if (reveal && window.innerWidth < 1120)
       requestAnimationFrame(() =>
         agenda.current?.scrollIntoView({
           block: "start",
@@ -167,6 +170,10 @@ export default function BookingCalendar() {
       );
   }
   function move(n: number) {
+    if (weekOnly) {
+      choose(shift(day, 7 * n));
+      return;
+    }
     const target = firstOf(shift(firstOf(day), n > 0 ? 32 : -1));
     const next = rows.find(
       (r) =>
@@ -190,32 +197,36 @@ export default function BookingCalendar() {
         body: JSON.stringify({
           id: selected.id,
           version: selected.updated_at,
-          agent: selected.handoff ? null : agent.trim(),
+          action: selected.handoff ? "undo" : "mark",
           previous: selected.handoff?.notified_at ?? null,
         }),
       });
-      if (res.ok) {
-        try {
-          if (!selected.handoff)
-            sessionStorage.setItem("sc:agent", agent.trim());
-        } catch {}
-        toast(
-          selected.handoff
-            ? "ההזמנה חזרה לטיפול"
-            : "נשמר · ההזמנה הוסרה מהתזכורת",
-        );
-        setSelected(null);
-      } else
+      if (!res.ok) {
         toast(
           res.status === 409
             ? "ההזמנה השתנתה. בדקו שוב לפני סימון."
             : "העדכון לא נשמר. נסו שוב.",
           false,
         );
+      }
+      const snapshot = await mutate();
+      if (res.ok) {
+        const updated = snapshot?.rows.find((r) => r.id === selected.id);
+        if (
+          updated &&
+          updated.updated_at === selected.updated_at &&
+          Boolean(updated.handoff) !== Boolean(selected.handoff)
+        ) {
+          setSelected(updated);
+        } else {
+          setSelected(null);
+          toast("ההזמנה השתנתה. בדקו את הסימון ביומן.", false);
+        }
+      }
     } catch {
       toast("אין אישור שמירה. בדקו שוב לאחר החיבור.", false);
+      void mutate();
     } finally {
-      await mutate();
       setBusy(false);
     }
   }
@@ -238,6 +249,9 @@ export default function BookingCalendar() {
         .concat(branch ? [branch] : []),
     ),
   );
+  const displayedWeeks = weekOnly
+    ? weeks.filter((w) => w.days.some((d) => d.day === day))
+    : weeks;
   return (
     <main dir="rtl" className="scCal">
       <header>
@@ -275,16 +289,53 @@ export default function BookingCalendar() {
           <ChevronDown size={16} />
         </label>
       </div>
-      <div className="scBody">
+      <div className="scViewBar">
+        <div role="group" aria-label="תצוגת היומן" className="scSwitcher">
+          <button
+            aria-pressed={!weekOnly && !queue}
+            onClick={() => {
+              setWeekOnly(false);
+              setQueue(false);
+            }}
+          >
+            חודש
+          </button>
+          <button
+            aria-pressed={weekOnly && !queue}
+            onClick={() => {
+              setWeekOnly(true);
+              setQueue(false);
+            }}
+          >
+            שבוע
+          </button>
+        </div>
+        <button
+          className="scTasks"
+          aria-pressed={queue}
+          aria-label={`עדכוני סניפים לטיפול: ${tasks.length}`}
+          onClick={() => setQueue(!queue)}
+        >
+          <BellRing size={18} aria-hidden="true" />
+          לטיפול <b>{tasks.length}</b>
+        </button>
+      </div>
+      <div className="scBody" data-queue={queue} data-week={weekOnly}>
         <section className="scPlanner">
           <div className="scToolbar">
-            <button aria-label="החודש הקודם" onClick={() => move(-1)}>
+            <button
+              aria-label={weekOnly ? "השבוע הקודם" : "החודש הקודם"}
+              onClick={() => move(-1)}
+            >
               <ChevronRight size={21} />
             </button>
             <h2 aria-live="polite">
               {dateLabel(day, { month: "long", year: "numeric" })}
             </h2>
-            <button aria-label="החודש הבא" onClick={() => move(1)}>
+            <button
+              aria-label={weekOnly ? "השבוע הבא" : "החודש הבא"}
+              onClick={() => move(1)}
+            >
               <ChevronLeft size={21} />
             </button>
             <button className="scToday" onClick={() => choose(today)}>
@@ -318,7 +369,7 @@ export default function BookingCalendar() {
                 <span key={d}>{d}</span>
               ))}
             </div>
-            {weeks.map(({ days, segments }) => (
+            {displayedWeeks.map(({ days, segments }) => (
               <div key={days[0].day} className="scWeek">
                 {days.map((d) => (
                   <button
@@ -333,7 +384,7 @@ export default function BookingCalendar() {
                     }
                     aria-pressed={day === d.day && !queue}
                     aria-current={today === d.day ? "date" : undefined}
-                    data-other={!d.day.startsWith(month)}
+                    data-other={!weekOnly && !d.day.startsWith(month)}
                     onClick={() => choose(d.day, true)}
                   >
                     <b>{Number(d.day.slice(-2))}</b>
@@ -371,16 +422,19 @@ export default function BookingCalendar() {
             <span>
               <CalendarDays size={15} />
               {
-                rows.filter(
-                  (r) =>
-                    r.start.slice(0, 7) <= month && r.end.slice(0, 7) >= month,
+                rows.filter((r) =>
+                  weekOnly
+                    ? r.start <= displayedWeeks[0].days[6].day &&
+                      r.end >= displayedWeeks[0].days[0].day
+                    : r.start.slice(0, 7) <= month &&
+                      r.end.slice(0, 7) >= month,
                 ).length
               }{" "}
-              החודש
+              {weekOnly ? "השבוע" : "החודש"}
             </span>
           </div>
         </section>
-        <section className="scAgenda" ref={agenda}>
+        <section className="scAgenda" ref={agenda} aria-label="פירוט הזמנות">
           <button
             className="scQueue"
             aria-pressed={queue}
@@ -400,7 +454,9 @@ export default function BookingCalendar() {
             <ChevronLeft size={18} />
           </button>
           <div className="scAgendaTitle">
-            <h2>{queue ? "כל המועדים" : dayTitle(day)}</h2>
+            <h2 aria-live="polite">
+              {queue ? "עדכוני סניפים" : dayTitle(day)}
+            </h2>
             <span>
               {list.length === 1 ? "הזמנה אחת" : list.length + " הזמנות"}
             </span>
@@ -413,7 +469,9 @@ export default function BookingCalendar() {
                 : "אין הזמנות מאושרות ביום הזה"}
               {!queue && rows.some((r) => r.start > day) && (
                 <button
-                  onClick={() => choose(rows.find((r) => r.start > day)!.start)}
+                  onClick={() =>
+                    choose(rows.find((r) => r.start > day)!.start, true)
+                  }
                 >
                   להזמנה הבאה <ChevronLeft size={16} />
                 </button>
@@ -426,12 +484,7 @@ export default function BookingCalendar() {
                   key={r.id}
                   className="scRow"
                   data-done={!!r.handoff}
-                  onClick={() => {
-                    setSelected(r);
-                    try {
-                      setAgent(sessionStorage.getItem("sc:agent") || "");
-                    } catch {}
-                  }}
+                  onClick={() => setSelected(r)}
                 >
                   <span className="scWhen">
                     <b dir="ltr">
@@ -491,23 +544,29 @@ export default function BookingCalendar() {
         description={selected ? vehicleName(selected) : ""}
         footer={
           selected && (
-            <button
-              className="scSave"
-              disabled={
-                !!conflict ||
-                busy ||
-                stale ||
-                (!selected.handoff && agent.trim().length < 2)
-              }
-              onClick={save}
-            >
-              {selected.handoff ? <Undo2 size={19} /> : <Check size={19} />}
-              {busy
-                ? "שומר…"
-                : selected.handoff
-                  ? "ביטול הסימון והחזרה לטיפול"
-                  : "עדכנתי את הסניף"}
-            </button>
+            <div className="scHandoff" data-marked={!!selected.handoff}>
+              <button
+                className="scSave"
+                disabled={!!conflict || busy || stale}
+                onClick={save}
+              >
+                {selected.handoff ? <Undo2 size={19} /> : <Check size={19} />}
+                {busy
+                  ? "שומר…"
+                  : selected.handoff
+                    ? "ביטול סימון"
+                    : "עדכנתי את הסניף"}
+              </button>
+              {selected.handoff && (
+                <button
+                  className="scSave"
+                  disabled={busy}
+                  onClick={() => setSelected(null)}
+                >
+                  סיום
+                </button>
+              )}
+            </div>
           )
         }
       >
@@ -538,34 +597,36 @@ export default function BookingCalendar() {
             <Link href={home + "?booking=" + encodeURIComponent(selected.id)}>
               פרטי הזמנה ויצירת קשר <ChevronLeft size={16} />
             </Link>
-            {conflict ? (
+            {conflict && !busy ? (
               <p role="alert">ההזמנה השתנתה. סגרו ופתחו אותה שוב.</p>
-            ) : selected.handoff ? (
-              <p>
-                עדכון הסניף תועד על ידי {selected.handoff.agent} ·{" "}
-                {new Date(selected.handoff.notified_at).toLocaleString(
-                  "he-IL",
-                  {
-                    timeZone: "Asia/Jerusalem",
-                    dateStyle: "short",
-                    timeStyle: "short",
-                  },
+            ) : (
+              <p
+                role="status"
+                className="scConfirmation"
+                data-marked={!!selected.handoff}
+              >
+                {selected.handoff ? (
+                  <>
+                    <strong>
+                      <CheckCheck size={20} />
+                      הסניף עודכן
+                    </strong>
+                    <span>
+                      {new Date(selected.handoff.notified_at).toLocaleString(
+                        "he-IL",
+                        {
+                          timeZone: "Asia/Jerusalem",
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        },
+                      )}{" "}
+                      · הוסר מהתזכורת במייל
+                    </span>
+                  </>
+                ) : (
+                  "הסימון מפסיק את התזכורת במייל. הוא לא שולח הודעה לסניף."
                 )}
               </p>
-            ) : (
-              <label>
-                מי עדכן את הסניף?
-                <input
-                  autoComplete="off"
-                  value={agent}
-                  placeholder="שם הנציג"
-                  maxLength={50}
-                  onChange={(e) => setAgent(e.target.value)}
-                />
-                <small>
-                  הסימון מתעד עדכון שכבר בוצע ומפסיק את התזכורת במייל.
-                </small>
-              </label>
             )}
           </div>
         )}

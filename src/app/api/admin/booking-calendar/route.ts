@@ -29,13 +29,16 @@ const edit = z
   .object({
     id: z.string().min(1).max(150),
     version: z.string().datetime({ offset: true }),
+    action: z.enum(["mark", "undo"]).optional(),
+    // Older open tabs may still submit an agent. Never persist a personal name.
     agent: z
       .string()
       .trim()
       .min(2)
       .max(50)
       .regex(/^[\p{L}\p{M} .׳״'’-]+$/u)
-      .nullable(),
+      .nullable()
+      .optional(),
     previous: z.string().datetime({ offset: true }).nullable(),
   })
   .strict();
@@ -46,13 +49,21 @@ export async function POST(request: Request) {
   const parsed = edit.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return fail(400);
   const { id, version, agent, previous } = parsed.data;
-  if (Boolean(agent) === Boolean(previous)) return fail(400);
+  const action =
+    parsed.data.action ??
+    (agent === undefined ? null : agent === null ? "undo" : "mark");
+  if (
+    !action ||
+    (parsed.data.action && agent !== undefined) ||
+    (action === "undo") !== Boolean(previous)
+  )
+    return fail(400);
   const { data, error } = await createAdminClient().rpc(
     "record_branch_update",
     {
       bid: id,
       version_at: version,
-      agent_name: agent,
+      agent_name: action === "mark" ? "משרד" : null,
       previous_time: previous,
     },
   );
