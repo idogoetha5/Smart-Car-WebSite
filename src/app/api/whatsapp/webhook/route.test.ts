@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   createRentalRequest: vi.fn(),
   createStore: vi.fn(),
   manualEventId: null as string | null,
+  phoneTurnError: null as Error | null,
 }));
 
 vi.mock('next/server', async importOriginal => ({ ...await importOriginal<typeof import('next/server')>(), after: mocks.after }));
@@ -58,8 +59,12 @@ vi.mock('@/lib/whatsapp-rebuild', () => ({
   isRebuiltSafetyMessage: mocks.classify,
 }));
 vi.mock('@/lib/whatsapp-rebuild-store', () => ({ createPersistentRebuildStore: mocks.createStore }));
-vi.mock('@/lib/whatsapp-phone-turn', () => ({
-  withSerializedPhoneTurn: async (phone: string, messageId: string, _emergency: boolean, run: (turn: unknown) => Promise<unknown>) => run({ phone, messageId, ownerToken: 'test-turn', manualEventId: mocks.manualEventId }),
+vi.mock('@/lib/whatsapp-phone-turn', async importOriginal => ({
+  ...await importOriginal<typeof import('@/lib/whatsapp-phone-turn')>(),
+  withSerializedPhoneTurn: async (phone: string, messageId: string, _emergency: boolean, run: (turn: unknown) => Promise<unknown>) => {
+    if (mocks.phoneTurnError) throw mocks.phoneTurnError;
+    return run({ phone, messageId, ownerToken: 'test-turn', manualEventId: mocks.manualEventId });
+  },
   mutatePhoneTurn: async () => ({}),
 }));
 vi.mock('@/lib/sms-alert', () => ({ sendEscalationSms: mocks.sms }));
@@ -74,6 +79,7 @@ vi.mock('@/lib/whatsapp-inbound-journal', () => ({
 }));
 
 import { POST } from './route';
+import { PhoneTurnPendingError } from '@/lib/whatsapp-phone-turn';
 
 const payload = JSON.stringify({
   entry: [{
@@ -115,6 +121,7 @@ function ycloudRequest(body: string, timestamp = Math.floor(Date.now() / 1000), 
 
 beforeEach(() => {
   mocks.manualEventId = null;
+  mocks.phoneTurnError = null;
   vi.resetAllMocks();
   process.env.WHATSAPP_TRANSPORT = 'meta_direct';
   process.env.WHATSAPP_APP_SECRET = 'local-test-app-secret';
@@ -586,7 +593,7 @@ describe('manual conversation recovery', () => {
     mocks.claim.mockResolvedValue({ action: 'manual', reply: null, escalate: false, providerReplyId: null });
     const signature = `sha256=${createHmac('sha256', 'local-test-app-secret').update(payload).digest('hex')}`;
     expect((await POST(metaRequest(signature))).status).toBe(200);
-    expect(mocks.dispatchHandoff).toHaveBeenCalledWith('abandoned-original', '972501234567');
+    expect(mocks.dispatchHandoff).toHaveBeenCalledWith('abandoned-original', '972501234567', { checkDelivered: true });
     expect(mocks.incident).toHaveBeenCalledWith('processing_failed');
     expect(mocks.flow).not.toHaveBeenCalled();
     expect(mocks.prepare).not.toHaveBeenCalled();
@@ -643,6 +650,52 @@ describe('WhatsApp reactions', () => {
     }});
     expect((await POST(ycloudRequest(body))).status).toBe(200);
     expect(mocks.log).toHaveBeenCalledWith(expect.objectContaining({source:'human_reply',body:'תגובה: ❤️'}));
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+});
+
+describe('processing incident precision', () => {
+  it('returns retryable 503 without a false incident for a confirmed fresh FIFO wait', async () => {
+    process.env.WHATSAPP_TRANSPORT = 'ycloud';
+    process.env.WHATSAPP_YCLOUD_WEBHOOK_SECRET = 'local-ycloud-secret';
+    mocks.phoneTurnError = new PhoneTurnPendingError();
+    const event = JSON.stringify({ type: 'whatsapp.inbound_message.received',
+      whatsappInboundMessage: { from: '972501234567', id: 'queued', type: 'text', text: { body: 'שלום' } } });
+    const response = await POST(ycloudRequest(event));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: 'processing deferred' });
+    expect(mocks.log).toHaveBeenCalledOnce();
+    expect(mocks.incident).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it('still alerts on a stale or unverified busy turn', async () => {
+    mocks.phoneTurnError = new Error('[whatsapp] conversation already processing');
+    const signature = `sha256=${createHmac('sha256', 'local-test-app-secret').update(payload).digest('hex')}`;
+    expect((await POST(metaRequest(signature))).status).toBe(503);
+    expect(mocks.incident).toHaveBeenCalledWith('processing_failed');
+  });
+
+  it.each(['delivered', 'pending', 'dead', 'absent'] as const)('manual handoff status %s only avoids duplicate incidents when delivered', async status => {
+    mocks.manualEventId = 'original-alert';
+    mocks.claim.mockResolvedValue({ action: 'manual', reply: null, escalate: false, providerReplyId: null });
+    mocks.dispatchHandoff.mockResolvedValue(status);
+    const signature = `sha256=${createHmac('sha256', 'local-test-app-secret').update(payload).digest('hex')}`;
+    expect((await POST(metaRequest(signature))).status).toBe(200);
+    expect(mocks.dispatchHandoff).toHaveBeenCalledWith('original-alert', '972501234567', { checkDelivered: true });
+    if (status === 'delivered') expect(mocks.incident).not.toHaveBeenCalled();
+    else expect(mocks.incident).toHaveBeenCalledWith('processing_failed');
+    expect(mocks.flow).not.toHaveBeenCalled();
+    expect(mocks.send).not.toHaveBeenCalled();
+  });
+
+  it('uncertain customer delivery alerts even when staff were notified', async () => {
+    mocks.manualEventId = 'original-alert';
+    mocks.claim.mockResolvedValue({ action: 'uncertain', reply: 'saved', escalate: false, providerReplyId: null });
+    mocks.dispatchHandoff.mockResolvedValue('delivered');
+    const signature = `sha256=${createHmac('sha256', 'local-test-app-secret').update(payload).digest('hex')}`;
+    expect((await POST(metaRequest(signature))).status).toBe(200);
+    expect(mocks.incident).toHaveBeenCalledWith('delivery_failed');
     expect(mocks.send).not.toHaveBeenCalled();
   });
 });

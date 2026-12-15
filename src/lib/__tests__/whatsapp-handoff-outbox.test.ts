@@ -111,6 +111,8 @@ describe('durable WhatsApp handoff notifications', () => {
     expect(await dispatchHandoffEmail(MESSAGE, PHONE)).toBe('delivered');
     await enqueueHandoffEmail(MESSAGE, PHONE);
     expect(await dispatchHandoffEmail(MESSAGE, PHONE)).toBe('absent');
+    expect(await dispatchHandoffEmail(MESSAGE, PHONE, { checkDelivered: true })).toBe('delivered');
+    expect(await dispatchHandoffEmail('another-event', PHONE, { checkDelivered: true })).toBe('absent');
     expect(fixture.tables.email_deliveries.size).toBe(1); expect(fixture.send).toHaveBeenCalledTimes(2);
   });
 

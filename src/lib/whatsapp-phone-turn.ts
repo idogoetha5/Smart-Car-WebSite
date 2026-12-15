@@ -1,5 +1,24 @@
 import { createAdminClient } from '@/lib/supabase/server';
 
+// Only a proven, recent durable FIFO head is an expected wait. Database
+// errors, expired turns and unverified contention retain the incident alert.
+export class PhoneTurnPendingError extends Error {
+  constructor() { super('[whatsapp] conversation already processing'); }
+}
+
+async function hasFreshPendingHead(phone: string): Promise<boolean> {
+  try {
+    const { data, error } = await createAdminClient().from('whatsapp_inbound_journal')
+      .select('created_at').eq('phone', phone).in('status', ['preparing', 'prepared', 'sending'])
+      .order('created_at', { ascending: true }).limit(1).maybeSingle();
+    if (error || !data?.created_at) return false;
+    const age = Date.now() - Date.parse(data.created_at);
+    // Shorter than the existing 90-second preparation deadline. A stuck
+    // queue must still generate an alert on a later provider retry.
+    return Number.isFinite(age) && age >= 0 && age < 30_000;
+  } catch { return false; }
+}
+
 export type PhoneTurnClaim = {
   action: 'prepare' | 'prepared' | 'send' | 'busy' | 'done' | 'uncertain' | 'accepted' | 'manual';
   reply: string | null;
@@ -28,11 +47,20 @@ export async function mutatePhoneTurn(turn: PhoneTurn, kind: 'assert' | 'state' 
 }
 
 /** No in-memory lock: different Vercel workers must acquire the same DB row. */
-export async function withSerializedPhoneTurn<T>(phone: string, messageId: string, emergency: boolean, run: (turn: PhoneTurn) => Promise<T>): Promise<T> {
-  const { data, error } = await createAdminClient().rpc('claim_whatsapp_phone_turn', {
+export async function withSerializedPhoneTurn<T>(phone: string, messageId: string, emergency: boolean, run: (turn: PhoneTurn) => Promise<T>, options: { retryFreshBusy?: boolean } = {}): Promise<T> {
+  const claim = () => createAdminClient().rpc('claim_whatsapp_phone_turn', {
     p_phone: phone, p_message_id: messageId, p_emergency: emergency,
   });
-  const row = Array.isArray(data) ? data[0] : null;
+  let { data, error } = await claim();
+  let row = Array.isArray(data) ? data[0] : null;
+  // YCloud retries non-2xx deliveries. Give a fresh normal turn one brief
+  // chance to acquire ownership now, without ever retrying the send callback.
+  if (!error && row?.action === 'busy' && options.retryFreshBusy && !emergency && await hasFreshPendingHead(phone)) {
+    await new Promise(resolve => setTimeout(resolve, 350));
+    ({ data, error } = await claim());
+    row = Array.isArray(data) ? data[0] : null;
+    if (!error && row?.action === 'busy' && await hasFreshPendingHead(phone)) throw new PhoneTurnPendingError();
+  }
   if (error || !row || !['prepare', 'prepared', 'busy', 'done', 'uncertain', 'accepted', 'manual'].includes(row.action)) {
     throw new Error('[whatsapp] conversation claim unavailable');
   }
