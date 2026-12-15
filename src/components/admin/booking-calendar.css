@@ -1,0 +1,510 @@
+.scCal,
+.scDetails,
+.scSave {
+  color: #0d2b2b;
+  font-family: var(--font-heebo), Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.scCal {
+  max-width: 1440px;
+  margin: auto;
+  padding: 8px 12px 36px;
+}
+.scCal
+  :is(
+    header,
+    .scHeading,
+    .scAgendaTitle,
+    .scQueue,
+    .scRow,
+    .scToolbar,
+    .scLegend,
+    .scLegend span,
+    .scHeading label,
+    header a,
+    .scState,
+    .scEmpty button
+  ),
+.scDetails :is(a, h3),
+.scSave {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.scCal :is(header, .scHeading, .scAgendaTitle),
+.scDetails h3 {
+  justify-content: space-between;
+}
+.scCal button,
+.scSave {
+  cursor: pointer;
+  transition:
+    background 0.17s,
+    color 0.17s;
+}
+.scCal button,
+.scCal a,
+.scDetails a {
+  min-height: 44px;
+}
+.scCal header {
+  font-size: 14px;
+  color: #416764;
+  font-weight: 600;
+  padding-inline: 4px;
+}
+.scSync {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+.scSync:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: #dd813b;
+  box-shadow: 0 0 0 4px #fceadd;
+}
+.scSync[data-live="true"]:before {
+  background: #158371;
+  box-shadow: 0 0 0 4px #d8f0e8;
+}
+.scWarn {
+  background: #fff0e6;
+  color: #903619;
+  border-radius: 12px;
+  width: 100%;
+  padding: 8px;
+}
+.scHeading {
+  margin: 3px 2px 14px;
+}
+.scHeading h1 {
+  font-size: clamp(23px, 5.8vw, 32px);
+  line-height: 1.15;
+  font-weight: 850;
+  letter-spacing: -0.7px;
+}
+.scHeading label {
+  max-width: 48%;
+  position: relative;
+  background: white;
+  border-radius: 15px;
+  box-shadow: 0 0 0 1px #dbe7e5;
+}
+.scHeading label svg {
+  position: absolute;
+  inset-inline-start: 10px;
+  pointer-events: none;
+}
+.scHeading label svg:last-child {
+  inset-inline-start: auto;
+  inset-inline-end: 8px;
+}
+.scHeading select {
+  appearance: none;
+  cursor: pointer;
+  color: #224f4d;
+  min-height: 44px;
+  background: transparent;
+  width: 100%;
+  text-overflow: ellipsis;
+  padding: 0 31px 0 28px;
+  font-weight: 600;
+  border-radius: inherit;
+}
+.scBody {
+  display: grid;
+  align-items: start;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.scPlanner,
+.scList,
+.scEmpty {
+  background: #fff;
+  border-radius: 23px;
+  box-shadow:
+    0 8px 26px #103c3510,
+    0 0 0 1px #173e3810;
+}
+.scPlanner {
+  padding: 7px 7px 0;
+  container-type: inline-size;
+}
+.scToolbar {
+  padding: 2px 4px 6px;
+}
+.scCal h2 {
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: -0.35px;
+}
+.scToolbar button {
+  width: 44px;
+  display: grid;
+  place-items: center;
+  background: #f1f6f5;
+  border-radius: 50%;
+  color: #214e4b;
+}
+.scToolbar .scToday {
+  width: auto;
+  padding: 0 15px;
+  border-radius: 15px;
+  margin-inline-start: auto;
+  color: #185851;
+  background: #e3f3ef;
+  font-weight: 700;
+  font-size: 14px;
+}
+.scMonth {
+  touch-action: pan-y pinch-zoom;
+}
+.scWeekdays,
+.scWeek {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  position: relative;
+}
+.scWeekdays {
+  font-size: 13px;
+  color: #57716f;
+  font-weight: 650;
+  padding: 6px 0;
+}
+.scWeek {
+  --base: 32px;
+  --step: 6px;
+  border-top: 1px solid #eef2f1;
+}
+.scCal .scWeek button {
+  position: relative;
+  min-width: 0;
+  height: 62px;
+  display: flex;
+  justify-content: center;
+  padding-top: 3px;
+  border-radius: 12px;
+  font-size: 15px;
+}
+.scWeek button b {
+  display: grid;
+  place-items: center;
+  height: 27px;
+  min-width: 28px;
+  font-weight: 600;
+  border-radius: 10px;
+}
+.scWeek [data-other="true"] b {
+  color: #9dacab;
+}
+.scWeek [aria-current="date"] b {
+  color: #14655e;
+  box-shadow: inset 0 0 0 1.5px #3b867c;
+}
+.scWeek [aria-pressed="true"] {
+  background: #e7f2f0;
+}
+.scWeek [aria-pressed="true"] b {
+  background: #103f3c;
+  color: white;
+  font-weight: 800;
+}
+.scWeek small {
+  position: absolute;
+  bottom: 1px;
+  color: #304e4b;
+  font-size: 11px;
+  line-height: 12px;
+  font-weight: 700;
+}
+.scSpan {
+  position: absolute;
+  pointer-events: none;
+  inset-inline: 0;
+  background: #e8743b;
+  height: 4px;
+  overflow: hidden;
+  color: #84300f;
+}
+.scSpan[data-head="true"] {
+  inset-inline-start: 4px;
+  border-start-start-radius: 12px;
+  border-end-start-radius: 12px;
+}
+.scSpan[data-end="true"] {
+  inset-inline-end: 4px;
+  border-start-end-radius: 12px;
+  border-end-end-radius: 12px;
+}
+.scSpan[data-done="true"] {
+  background: #35968a;
+  color: #11554d;
+}
+.scSpan span {
+  display: none;
+}
+.scLegend {
+  justify-content: space-between;
+  padding: 10px 7px 13px;
+  font-size: 12px;
+  color: #496562;
+  border-top: 1px solid #edf2f1;
+  font-weight: 550;
+}
+.scLegend i {
+  height: 5px;
+  width: 14px;
+  background: #e8743b;
+  border-radius: 5px;
+}
+.scLegend span:nth-child(2) i {
+  background: #35968a;
+}
+.scAgenda {
+  min-width: 0;
+  scroll-margin: 82px 0 88px;
+}
+.scQueue {
+  background: linear-gradient(113deg, #215c56, #0d302e);
+  color: white;
+  border-radius: 17px;
+  width: 100%;
+  min-height: 56px !important;
+  padding: 12px 16px;
+  box-shadow: 0 7px 15px #17494012;
+}
+.scQueue svg:first-child {
+  color: #ffae78;
+  margin-inline-end: 4px;
+}
+.scQueue b {
+  margin-inline-start: auto;
+  color: #fff1e6;
+  font-size: 16px;
+  border-radius: 10px;
+  padding: 2px 10px;
+  background: #ffffff1c;
+}
+.scQueue[aria-pressed="true"] svg:last-child {
+  transform: rotate(90deg);
+}
+.scAgendaTitle {
+  padding: 17px 4px 11px;
+}
+.scAgendaTitle span {
+  color: #597574;
+  font-size: 14px;
+}
+.scList {
+  padding: 0 14px;
+}
+.scRow {
+  width: 100%;
+  text-align: start;
+  padding: 15px 0;
+}
+.scRow + .scRow {
+  border-top: 1px solid #eaf0ef;
+}
+.scRow > svg {
+  color: #72918e;
+}
+.scWhen {
+  display: grid;
+  gap: 2px;
+  min-width: 65px;
+  font-size: 12px;
+  color: #537371;
+  align-self: start;
+}
+.scWhen b {
+  font-size: 18px;
+  color: #0d3936;
+  text-align: right;
+}
+.scWho {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  border-inline-start: 3px solid #e8743b;
+  padding-inline-start: 13px;
+  font-size: 14px;
+  color: #536c69;
+  overflow-wrap: anywhere;
+}
+.scWho strong {
+  font:
+    700 16px/1.25 var(--font-heebo),
+    Arial,
+    sans-serif;
+  color: #143c37;
+  text-align: right;
+}
+.scState {
+  font-size: 13px;
+  font-weight: 650;
+  color: #a44216;
+}
+.scRow[data-done="true"] .scWho {
+  border-color: #31978b;
+}
+.scRow[data-done="true"] .scState {
+  color: #17685d;
+}
+.scEmpty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 25px 10px;
+  color: #557471;
+}
+.scEmpty button,
+.scDetails a {
+  color: #165d55;
+  font-weight: 700;
+}
+.scSave {
+  width: 100%;
+  min-height: 54px;
+  background: #145953;
+  color: white;
+  border-radius: 16px;
+  font-size: 17px;
+  font-weight: 750;
+  justify-content: center;
+}
+.scSave:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.scDetails {
+  display: grid;
+  gap: 14px;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+.scDetails h3 {
+  font-size: 20px;
+  font-weight: 750;
+  flex-wrap: wrap;
+}
+.scDetails div {
+  display: grid;
+  gap: 4px;
+}
+.scDetails div span,
+.scDetails small {
+  color: #556c68;
+}
+.scDetails p,
+.scDetails label {
+  display: grid;
+  gap: 7px;
+  background: #f2f7f6;
+  padding: 14px;
+  border-radius: 15px;
+}
+.scDetails input {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: white;
+  border: 1px solid #ccdeda;
+  min-height: 48px;
+}
+@media (hover: hover) {
+  .scRow:hover,
+  .scWeek button:hover,
+  .scToolbar button:hover {
+    background: #f1f8f6;
+  }
+  .scQueue:hover {
+    background: #1e554f;
+  }
+}
+@media (max-width: 355px) {
+  .scCal {
+    padding-inline: 6px;
+  }
+  .scHeading h1 {
+    font-size: 21px;
+  }
+  .scLegend {
+    font-size: 11px;
+    padding-inline: 2px;
+  }
+  .scCal .scLegend span {
+    gap: 4px;
+  }
+}
+@media (min-width: 640px) {
+  .scCal {
+    padding: 20px 24px 48px;
+  }
+  .scPlanner {
+    padding: 14px 14px 0;
+  }
+  .scHeading {
+    margin-bottom: 22px;
+  }
+  .scLegend {
+    font-size: 14px;
+    padding-block: 16px;
+  }
+  .scWeek button b {
+    font-size: 16px;
+  }
+  .scToolbar h2 {
+    font-size: 22px;
+  }
+}
+@media (min-width: 1120px) {
+  .scBody {
+    grid-template-columns: minmax(0, 1fr) minmax(315px, 32%);
+    gap: 22px;
+  }
+  .scList {
+    max-height: 68vh;
+    overflow: auto;
+  }
+}
+@container (min-width:495px) {
+  .scWeek {
+    --base: 36px;
+    --step: 20px;
+  }
+  .scCal .scWeek button {
+    height: 111px;
+  }
+  .scSpan {
+    height: 18px;
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 18px;
+    text-align: right;
+    padding-inline: 6px;
+    background: #ffe6d6;
+    box-shadow: inset -3px 0 #e8743b;
+  }
+  .scSpan[data-done="true"] {
+    background: #d8f1ec;
+    box-shadow: inset -3px 0 #35968a;
+  }
+  .scSpan span {
+    display: block;
+    direction: ltr;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .scWeek button b {
+    height: 30px;
+    min-width: 31px;
+  }
+}
