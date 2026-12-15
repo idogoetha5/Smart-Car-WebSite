@@ -6,7 +6,7 @@ export type Rental = AdminBooking & {
   start: string;
   end: string;
   updated_at: string;
-  handoff: { agent: string; notified_at: string } | null;
+  handoff: { notified_at: string } | null;
 };
 const local = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jerusalem" });
 export function israelDate(value: string) {

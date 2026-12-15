@@ -18,7 +18,7 @@ export async function readCalendar(
     let q = db
       .from("bookings")
       .select(
-        "id,updated_at,status,source,customer_name,pickup_date,dropoff_date,pickup_location,dropoff_location,pickup_time,return_time,total_price,vehicle:vehicles(make,model),booking_branch_updates(agent,notified_at)",
+        "id,updated_at,status,source,customer_name,pickup_date,dropoff_date,pickup_location,dropoff_location,pickup_time,return_time,total_price,vehicle:vehicles(make,model),booking_branch_updates(notified_at)",
       )
       .in("status", ["CONFIRMED", "ACTIVE"])
       .order("id")

@@ -52,7 +52,7 @@ describe("calendar admin endpoint", () => {
     expect(m.rpc).toHaveBeenCalledWith("record_branch_update", {
       bid: "sample",
       version_at: value.version,
-      agent_name: value.agent,
+      agent_name: "משרד",
       previous_time: null,
     });
     expect(
@@ -61,7 +61,34 @@ describe("calendar admin endpoint", () => {
     m.rpc.mockResolvedValueOnce({ data: false });
     expect((await post(value)).status).toBe(409);
   });
-  it("rejects unsigned undo, extra parameters and missing name", async () => {
+  it("marks and undoes without any staff name", async () => {
+    const base = { id: value.id, version: value.version };
+    expect(
+      (await post({ ...base, action: "mark", previous: null })).status,
+    ).toBe(200);
+    expect(m.rpc).toHaveBeenLastCalledWith(
+      "record_branch_update",
+      expect.objectContaining({ agent_name: "משרד", previous_time: null }),
+    );
+    expect(
+      (await post({ ...base, action: "undo", previous: value.version })).status,
+    ).toBe(200);
+    expect(m.rpc).toHaveBeenLastCalledWith(
+      "record_branch_update",
+      expect.objectContaining({
+        agent_name: null,
+        previous_time: value.version,
+      }),
+    );
+    expect(
+      (await post({ ...base, action: "undo", previous: null })).status,
+    ).toBe(400);
+    expect(
+      (await post({ ...base, action: "mark", previous: value.version })).status,
+    ).toBe(400);
+    expect((await post({ ...base, previous: null })).status).toBe(400);
+  });
+  it("rejects unsigned undo, extra parameters and malformed legacy input", async () => {
     for (const v of [
       { ...value, agent: null },
       { ...value, status: "CONFIRMED" },

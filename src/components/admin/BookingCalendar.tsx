@@ -69,7 +69,6 @@ export default function BookingCalendar() {
   const [branch, setBranch] = useState("");
   const [queue, setQueue] = useState(false);
   const [selected, setSelected] = useState<Rental | null>(null);
-  const [agent, setAgent] = useState("");
   const [busy, setBusy] = useState(false);
   const [offline, setOffline] = useState(false);
   const [live, setLive] = useState(false);
@@ -198,32 +197,36 @@ export default function BookingCalendar() {
         body: JSON.stringify({
           id: selected.id,
           version: selected.updated_at,
-          agent: selected.handoff ? null : agent.trim(),
+          action: selected.handoff ? "undo" : "mark",
           previous: selected.handoff?.notified_at ?? null,
         }),
       });
-      if (res.ok) {
-        try {
-          if (!selected.handoff)
-            sessionStorage.setItem("sc:agent", agent.trim());
-        } catch {}
-        toast(
-          selected.handoff
-            ? "ההזמנה חזרה לטיפול"
-            : "נשמר · ההזמנה הוסרה מהתזכורת",
-        );
-        setSelected(null);
-      } else
+      if (!res.ok) {
         toast(
           res.status === 409
             ? "ההזמנה השתנתה. בדקו שוב לפני סימון."
             : "העדכון לא נשמר. נסו שוב.",
           false,
         );
+      }
+      const snapshot = await mutate();
+      if (res.ok) {
+        const updated = snapshot?.rows.find((r) => r.id === selected.id);
+        if (
+          updated &&
+          updated.updated_at === selected.updated_at &&
+          Boolean(updated.handoff) !== Boolean(selected.handoff)
+        ) {
+          setSelected(updated);
+        } else {
+          setSelected(null);
+          toast("ההזמנה השתנתה. בדקו את הסימון ביומן.", false);
+        }
+      }
     } catch {
       toast("אין אישור שמירה. בדקו שוב לאחר החיבור.", false);
+      void mutate();
     } finally {
-      await mutate();
       setBusy(false);
     }
   }
@@ -481,12 +484,7 @@ export default function BookingCalendar() {
                   key={r.id}
                   className="scRow"
                   data-done={!!r.handoff}
-                  onClick={() => {
-                    setSelected(r);
-                    try {
-                      setAgent(sessionStorage.getItem("sc:agent") || "");
-                    } catch {}
-                  }}
+                  onClick={() => setSelected(r)}
                 >
                   <span className="scWhen">
                     <b dir="ltr">
@@ -546,23 +544,29 @@ export default function BookingCalendar() {
         description={selected ? vehicleName(selected) : ""}
         footer={
           selected && (
-            <button
-              className="scSave"
-              disabled={
-                !!conflict ||
-                busy ||
-                stale ||
-                (!selected.handoff && agent.trim().length < 2)
-              }
-              onClick={save}
-            >
-              {selected.handoff ? <Undo2 size={19} /> : <Check size={19} />}
-              {busy
-                ? "שומר…"
-                : selected.handoff
-                  ? "ביטול הסימון והחזרה לטיפול"
-                  : "עדכנתי את הסניף"}
-            </button>
+            <div className="scHandoff" data-marked={!!selected.handoff}>
+              <button
+                className="scSave"
+                disabled={!!conflict || busy || stale}
+                onClick={save}
+              >
+                {selected.handoff ? <Undo2 size={19} /> : <Check size={19} />}
+                {busy
+                  ? "שומר…"
+                  : selected.handoff
+                    ? "ביטול סימון"
+                    : "עדכנתי את הסניף"}
+              </button>
+              {selected.handoff && (
+                <button
+                  className="scSave"
+                  disabled={busy}
+                  onClick={() => setSelected(null)}
+                >
+                  סיום
+                </button>
+              )}
+            </div>
           )
         }
       >
@@ -593,34 +597,36 @@ export default function BookingCalendar() {
             <Link href={home + "?booking=" + encodeURIComponent(selected.id)}>
               פרטי הזמנה ויצירת קשר <ChevronLeft size={16} />
             </Link>
-            {conflict ? (
+            {conflict && !busy ? (
               <p role="alert">ההזמנה השתנתה. סגרו ופתחו אותה שוב.</p>
-            ) : selected.handoff ? (
-              <p>
-                עדכון הסניף תועד על ידי {selected.handoff.agent} ·{" "}
-                {new Date(selected.handoff.notified_at).toLocaleString(
-                  "he-IL",
-                  {
-                    timeZone: "Asia/Jerusalem",
-                    dateStyle: "short",
-                    timeStyle: "short",
-                  },
+            ) : (
+              <p
+                role="status"
+                className="scConfirmation"
+                data-marked={!!selected.handoff}
+              >
+                {selected.handoff ? (
+                  <>
+                    <strong>
+                      <CheckCheck size={20} />
+                      הסניף עודכן
+                    </strong>
+                    <span>
+                      {new Date(selected.handoff.notified_at).toLocaleString(
+                        "he-IL",
+                        {
+                          timeZone: "Asia/Jerusalem",
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        },
+                      )}{" "}
+                      · הוסר מהתזכורת במייל
+                    </span>
+                  </>
+                ) : (
+                  "הסימון מפסיק את התזכורת במייל. הוא לא שולח הודעה לסניף."
                 )}
               </p>
-            ) : (
-              <label>
-                מי עדכן את הסניף?
-                <input
-                  autoComplete="off"
-                  value={agent}
-                  placeholder="שם הנציג"
-                  maxLength={50}
-                  onChange={(e) => setAgent(e.target.value)}
-                />
-                <small>
-                  הסימון מתעד עדכון שכבר בוצע ומפסיק את התזכורת במייל.
-                </small>
-              </label>
             )}
           </div>
         )}
