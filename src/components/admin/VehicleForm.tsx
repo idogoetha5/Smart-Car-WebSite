@@ -44,7 +44,7 @@ export default function VehicleForm({
           isFeatured: vehicle.isFeatured,
           totalUnits: vehicle.totalUnits,
         }
-      : { isAvailable: true, isFeatured: false, totalUnits: 1 },
+      : { year: new Date().getFullYear(), isAvailable: true, isFeatured: false, totalUnits: 1 },
   });
 
   return (
@@ -55,12 +55,7 @@ export default function VehicleForm({
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
         <Input label="Make" error={errors.make?.message as string} {...register('make')} />
         <Input label="Model" error={errors.model?.message as string} {...register('model')} />
-        <Input
-          label="Year"
-          type="number"
-          error={errors.year?.message as string}
-          {...register('year', { valueAsNumber: true })}
-        />
+
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">

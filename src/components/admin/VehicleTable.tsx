@@ -34,7 +34,7 @@ export default function VehicleTable({
           {vehicles.map((v) => (
             <tr key={v.id} className="hover:bg-gray-50 transition-colors">
               <td className="py-3 pe-4 font-medium text-gray-900">
-                {v.year} {v.make} {v.model}
+                {v.make} {v.model}
               </td>
               <td className="py-3 pe-4">
                 <Badge color="blue">{v.category}</Badge>

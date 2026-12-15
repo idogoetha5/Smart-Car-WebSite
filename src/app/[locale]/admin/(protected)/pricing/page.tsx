@@ -25,7 +25,7 @@ type SeasonForm = typeof EMPTY_SEASON;
 
 const vehicleNumber = (v: Vehicle) => v?.license_plate || '—';
 const vehicleDisplayLabel = (v: Vehicle) =>
-  v ? `${v.make} ${v.model} (${v.year}) · ${vehicleNumber(v)}` : '';
+  v ? `${v.make} ${v.model} · ${vehicleNumber(v)}` : '';
 
 type SeasonEditType = 'default' | 'fixed' | 'percent';
 type SeasonEdit = { type: SeasonEditType; value: string };
@@ -147,7 +147,7 @@ export default function AdminPricingPage() {
   const tableVehicles = useMemo(() => {
     const q = tableSearch.trim().toLowerCase();
     if (!q) return vehicles;
-    return vehicles.filter((v: Vehicle) => `${v.make} ${v.model} ${v.year} ${v.license_plate ?? ''}`.toLowerCase().includes(q));
+    return vehicles.filter((v: Vehicle) => `${v.make} ${v.model} ${v.license_plate ?? ''}`.toLowerCase().includes(q));
   }, [vehicles, tableSearch]);
 
   const toggleChecked = (id: string) => {
@@ -236,7 +236,7 @@ export default function AdminPricingPage() {
   const filteredVehicles = useMemo(() => {
     const q = vehicleQuery.trim().toLowerCase();
     if (!q) return vehicles;
-    return vehicles.filter(v => `${v.make} ${v.model} ${v.year} ${v.license_plate ?? ''}`.toLowerCase().includes(q));
+    return vehicles.filter(v => `${v.make} ${v.model} ${v.license_plate ?? ''}`.toLowerCase().includes(q));
   }, [vehicles, vehicleQuery]);
 
   const buildSeasonEdits = (vehicleId: string): Record<string, SeasonEdit> => {
@@ -514,7 +514,7 @@ export default function AdminPricingPage() {
                   onClick={() => selectVehicle(v.id)}
                   className="w-full text-right px-3 py-2 text-sm hover:bg-gray-50 border-b border-gray-50 last:border-0 flex items-center justify-between gap-2"
                 >
-                  <span>{v.make} {v.model} ({v.year})</span>
+                  <span>{v.make} {v.model}</span>
                   <span className="text-xs text-gray-400" dir="ltr">{vehicleNumber(v)}</span>
                 </button>
               ))}
@@ -688,7 +688,7 @@ export default function AdminPricingPage() {
                   const edit = rowEdits[v.id] ?? { type: 'default' as const, value: '' };
                   const finalPrice = priceForSeason({ id: v.id, pricePerDay: v.price_per_day ?? 0 }, tableSeason, overrides);
                   return <article key={v.id} className="rounded-2xl border border-slate-100 p-4">
-                    <label className="flex items-start justify-between gap-3"><span><span className="block font-black text-[#0D2B2B]">{v.make} {v.model}</span><span className="mt-1 block text-xs text-slate-400" dir="ltr">{v.year} · {vehicleNumber(v)}</span></span><input type="checkbox" checked={checkedVehicleIds.has(v.id)} onChange={() => toggleChecked(v.id)} className="mt-1 h-5 w-5 rounded" aria-label={`בחירת ${v.make} ${v.model}`} /></label>
+                    <label className="flex items-start justify-between gap-3"><span><span className="block font-black text-[#0D2B2B]">{v.make} {v.model}</span><span className="mt-1 block text-xs text-slate-400" dir="ltr">{vehicleNumber(v)}</span></span><input type="checkbox" checked={checkedVehicleIds.has(v.id)} onChange={() => toggleChecked(v.id)} className="mt-1 h-5 w-5 rounded" aria-label={`בחירת ${v.make} ${v.model}`} /></label>
                     <div className="mt-3 grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl bg-slate-50 p-2"><span className="block text-xs text-slate-400">מחיר רגיל</span><b>₪{v.price_per_day}</b></div><div className="rounded-xl bg-[#EAF4F4] p-2"><span className="block text-xs text-[#2D5F5F]">מחיר בעונה</span><b>₪{finalPrice}</b></div></div>
                     <div className="mt-3 grid grid-cols-2 gap-2"><select value={edit.type} onChange={e => { const type = e.target.value as SeasonEditType; setRowEdits(prev => ({ ...prev, [v.id]: { type, value: type === 'default' ? '' : prev[v.id]?.value ?? '' } })); }} className="min-h-11 rounded-xl border border-gray-200 bg-white px-2 text-sm"><option value="default">ברירת מחדל</option><option value="fixed">מחיר קבוע</option><option value="percent">אחוז מותאם</option></select>{edit.type === 'default' ? <div className="flex min-h-11 items-center rounded-xl bg-slate-50 px-3 text-sm text-slate-400">ללא התאמה</div> : <input type="number" inputMode="decimal" value={edit.value} onChange={e => setRowEdits(prev => ({ ...prev, [v.id]: { ...edit, value: e.target.value } }))} placeholder={edit.type === 'fixed' ? '₪ ליום' : '%'} className="min-h-11 rounded-xl border border-gray-200 px-3 text-base" />}</div>
                     <button type="button" onClick={() => handleSaveRow(v.id)} disabled={rowSavingId === v.id || (edit.type !== 'default' && edit.value === '')} className="mt-3 min-h-11 w-full rounded-xl bg-[#E8743B] text-sm font-bold text-white disabled:opacity-50">{rowSavingId === v.id ? 'שומר...' : 'שמור לרכב זה'}</button>
@@ -702,7 +702,6 @@ export default function AdminPricingPage() {
                       <th className="p-3"></th>
                       <th className="p-3 font-semibold text-gray-500">יצרן</th>
                       <th className="p-3 font-semibold text-gray-500">דגם</th>
-                      <th className="p-3 font-semibold text-gray-500">שנה</th>
                       <th className="p-3 font-semibold text-gray-500">מספר רכב</th>
                       <th className="p-3 font-semibold text-gray-500">מחיר רגיל</th>
                       <th className="p-3 font-semibold text-gray-500">סוג תמחור</th>
@@ -731,7 +730,6 @@ export default function AdminPricingPage() {
                           </td>
                           <td className="p-3 text-gray-900">{v.make}</td>
                           <td className="p-3 text-gray-900">{v.model}</td>
-                          <td className="p-3 text-gray-600">{v.year}</td>
                           <td className="p-3 text-gray-600" dir="ltr">{vehicleNumber(v)}</td>
                           <td className="p-3 text-gray-600">₪{v.price_per_day}</td>
                           <td className="p-3">

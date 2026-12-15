@@ -83,7 +83,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
     const mileageLabel = mileage === 'unlimited'
       ? 'ללא הגבלה'
       : `${Number(mileage).toLocaleString()} ק״מ לשנה`;
-    const msg = `היי! אני מעוניין בליסינג על ${selectedVehicle.year} ${selectedVehicle.make} ${selectedVehicle.model}\n\nפרטי הבקשה:\n🚗 רכב: ${selectedVehicle.year} ${selectedVehicle.make} ${selectedVehicle.model}\n📅 משך חוזה: ${duration} חודשים\n📍 קילומטרז׳: ${mileageLabel}\n💰 מחיר חודשי משוער: ₪${monthlyPrice.toLocaleString()}\n\nאשמח לקבל פרטים נוספים, תודה!`;
+    const msg = `היי! אני מעוניין בליסינג על ${selectedVehicle.make} ${selectedVehicle.model}\n\nפרטי הבקשה:\n🚗 רכב: ${selectedVehicle.make} ${selectedVehicle.model}\n📅 משך חוזה: ${duration} חודשים\n📍 קילומטרז׳: ${mileageLabel}\n💰 מחיר חודשי משוער: ₪${monthlyPrice.toLocaleString()}\n\nאשמח לקבל פרטים נוספים, תודה!`;
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
@@ -171,7 +171,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
                   <option value="">{isHe ? '-- בחר רכב --' : '-- Select vehicle --'}</option>
                   {vehicles.map(v => (
                     <option key={v.id} value={v.id}>
-                      {v.year} {v.make} {v.model}
+                      {v.make} {v.model}
                       {(v.colorHe || v.colorEn) ? ` – ${isHe ? v.colorHe : v.colorEn}` : ''}
                     </option>
                   ))}

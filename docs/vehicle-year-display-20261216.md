@@ -1,0 +1,3 @@
+# Vehicle display policy — 2026-12-16
+
+Owner requested model names without vehicle model years in public and administrative views, newly rendered quotes, booking documents and email labels, and automatic vehicle sales replies. Calendar dates, annual mileage, model numbers, pricing, existing stored records and identifiers are unchanged. No database migration or alteration of historical documents is included. Existing required vehicle-year fields remain internal for compatibility; existing form defaults are retained for new fleet records. The price guide uses current actual rental rates and prefers Corolla, Sienna and Audi Q5 when listed and suitable; it retains daily and weekly examples only. No pricing rules have changed.

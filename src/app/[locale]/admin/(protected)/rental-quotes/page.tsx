@@ -127,12 +127,6 @@ const TEXT = {
     noVehiclesFound: 'לא נמצאו רכבים מתאימים',
     manual: '— רכב שאינו כלול בצי (הזנה ידנית) —',
     vehicleName: 'שם הרכב',
-    year: 'שנת דגם',
-    editYear: 'שנה',
-    removeYear: 'הסר',
-    addYear: 'הוספת שנה',
-    yearHint: 'אפשר להזין שנה שונה מזו שבמאגר',
-    yearRemoved: 'השנה לא תופיע במסמך',
     category: 'קטגוריה',
     dailyPrice: 'מחיר ליום (₪)',
     quantity: 'כמות',
@@ -222,12 +216,6 @@ const TEXT = {
     noVehiclesFound: 'No matching vehicles found',
     manual: '— Vehicle not in the fleet (manual entry) —',
     vehicleName: 'Vehicle name',
-    year: 'Model year',
-    editYear: 'Change',
-    removeYear: 'Remove',
-    addYear: 'Add year',
-    yearHint: 'You can enter a year other than the inventory one',
-    yearRemoved: 'The year will not appear in the document',
     category: 'Category',
     dailyPrice: 'Daily price (₪)',
     quantity: 'Quantity',
@@ -565,7 +553,7 @@ export function RentalQuoteBuilder({
     setInventorySelection((current) => ({ ...current, [index]: vehicleId }));
     updateVehicle(index, {
       name: `${inventoryVehicle.make} ${inventoryVehicle.model}`,
-      year: String(inventoryVehicle.year ?? ''),
+      year: '',
       category: inventoryVehicle.category ?? '',
       dailyPrice: Number(inventoryVehicle.price_per_day) || 0,
       imageUrl: (inventoryVehicle.image_urls ?? []).map(rentalVehicleImageUrl).find(Boolean) ?? '',
@@ -1133,7 +1121,7 @@ export function RentalQuoteBuilder({
                     {inventorySelection[index] && inventorySelection[index] !== MANUAL_VEHICLE && (
                       <div className="mb-3 flex items-center gap-3 rounded-xl border border-[#B8D8D8] bg-[#F0F7F5] p-3">
                         {rentalVehicleImageUrl(vehicle.imageUrl) ? <img src={rentalVehicleImageUrl(vehicle.imageUrl)} alt={vehicle.name} className="h-16 w-24 shrink-0 rounded-lg bg-white object-contain" /> : <span className="flex h-16 w-24 shrink-0 items-center justify-center rounded-lg bg-white text-xl">🚗</span>}
-                        <div className="min-w-0"><p className="text-xs font-bold text-[#2D5F5F]">{isHe ? 'רכב מהמאגר' : 'Inventory vehicle'}</p><p className="font-black text-[#0D2B2B]">{vehicle.name} {vehicle.year}</p></div>
+                        <div className="min-w-0"><p className="text-xs font-bold text-[#2D5F5F]">{isHe ? 'רכב מהמאגר' : 'Inventory vehicle'}</p><p className="font-black text-[#0D2B2B]">{vehicle.name}</p></div>
                       </div>
                     )}
 
@@ -1174,15 +1162,15 @@ export function RentalQuoteBuilder({
                             />
                           </label>
                           <div className="mt-2 max-h-72 space-y-2 overflow-y-auto pe-0.5">
-                            {inventory.filter((item) => `${item.make} ${item.model} ${item.category} ${item.year}`.toLocaleLowerCase().includes(inventorySearch.trim().toLocaleLowerCase())).map((item) => {
+                            {inventory.filter((item) => `${item.make} ${item.model} ${item.category}`.toLocaleLowerCase().includes(inventorySearch.trim().toLocaleLowerCase())).map((item) => {
                               const selected = inventorySelection[index] === item.id;
                               return <button key={item.id} type="button" onClick={() => { fillVehicleFromInventory(index, item.id); setVehiclePickerIndex(null); }} className={`flex min-h-16 w-full items-center gap-3 rounded-xl border p-2 text-start transition-colors ${selected ? 'border-[#2D5F5F] bg-[#E5F3F3]' : 'border-slate-200 bg-white'}`}>
                                 {(item.image_urls ?? []).some(image => rentalVehicleImageUrl(image)) ? <img src={(item.image_urls ?? []).map(rentalVehicleImageUrl).find(Boolean)} alt="" className="h-12 w-16 shrink-0 rounded-lg object-cover" /> : <span className="flex h-12 w-16 shrink-0 items-center justify-center rounded-lg bg-[#DDEDEC] text-xl text-[#2D5F5F]">🚗</span>}
-                                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-[#0D2B2B]">{item.make} {item.model}</span><span className="mt-0.5 block text-xs font-semibold text-slate-500">{item.category || '—'} · {item.year}</span></span>
+                                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-black text-[#0D2B2B]">{item.make} {item.model}</span><span className="mt-0.5 block text-xs font-semibold text-slate-500">{item.category || '—'}</span></span>
                                 <span className="shrink-0 text-sm font-black text-[#1F5A56]">₪{money(Number(item.price_per_day) || 0, adminLocale)}</span>
                               </button>;
                             })}
-                            {!inventory.filter((item) => `${item.make} ${item.model} ${item.category} ${item.year}`.toLocaleLowerCase().includes(inventorySearch.trim().toLocaleLowerCase())).length ? <p className="px-3 py-6 text-center text-sm font-bold text-slate-500">{t.noVehiclesFound}</p> : null}
+                            {!inventory.filter((item) => `${item.make} ${item.model} ${item.category}`.toLocaleLowerCase().includes(inventorySearch.trim().toLocaleLowerCase())).length ? <p className="px-3 py-6 text-center text-sm font-bold text-slate-500">{t.noVehiclesFound}</p> : null}
                           </div>
                         </div>
                       ) : null}
@@ -1200,10 +1188,10 @@ export function RentalQuoteBuilder({
                         className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:ring-2 focus:ring-[#2D5F5F]"
                       >
                         <option value={MANUAL_VEHICLE}>{t.manual}</option>
-                        {inventorySelection[index] && inventorySelection[index] !== MANUAL_VEHICLE && !inventory.some(item => item.id === inventorySelection[index]) && <option value={inventorySelection[index]}>{vehicle.name} {vehicle.year}</option>}
+                        {inventorySelection[index] && inventorySelection[index] !== MANUAL_VEHICLE && !inventory.some(item => item.id === inventorySelection[index]) && <option value={inventorySelection[index]}>{vehicle.name}</option>}
                         {inventory.map((item) => (
                           <option key={item.id} value={item.id}>
-                            {item.make} {item.model} {item.year}
+                            {item.make} {item.model}
                           </option>
                         ))}
                       </select>
@@ -1226,79 +1214,6 @@ export function RentalQuoteBuilder({
                           updateVehicle(index, { category: value })
                         }
                       />
-                      {/* The model year can be overridden or dropped: a
-                          quotation sometimes names a year the inventory does
-                          not carry, and sometimes should name none at all. */}
-                      <div>
-                        <span className="mb-1 block text-xs font-medium text-gray-600">
-                          {t.year}
-                        </span>
-                        {vehicle.year ? (
-                          <>
-                            <div className="flex gap-2">
-                              <input
-                                id={`rental-vehicle-year-${index}`}
-                                value={vehicle.year}
-                                onChange={(event) =>
-                                  updateVehicle(index, {
-                                    year: event.target.value,
-                                  })
-                                }
-                                inputMode="numeric"
-                                dir="ltr"
-                                className="min-h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-base outline-none focus:ring-2 focus:ring-[#2D5F5F]"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const input = document.getElementById(
-                                    `rental-vehicle-year-${index}`
-                                  ) as HTMLInputElement | null;
-                                  input?.focus();
-                                  input?.select();
-                                }}
-                                className="min-h-11 shrink-0 rounded-lg border border-gray-300 px-3 text-xs font-bold text-[#2D5F5F] hover:bg-[#edf5f4]"
-                              >
-                                {t.editYear}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => updateVehicle(index, { year: '' })}
-                                className="min-h-11 shrink-0 rounded-lg border border-gray-300 px-3 text-xs font-bold text-red-600 hover:bg-red-50"
-                              >
-                                {t.removeYear}
-                              </button>
-                            </div>
-                            <span className="mt-1 block text-[11px] text-gray-500">
-                              {t.yearHint}
-                            </span>
-                          </>
-                        ) : (
-                          <div className="flex min-h-11 items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                updateVehicle(index, {
-                                  year: String(new Date().getFullYear()),
-                                });
-                                window.requestAnimationFrame(() => {
-                                  const input = document.getElementById(
-                                    `rental-vehicle-year-${index}`
-                                  ) as HTMLInputElement | null;
-                                  input?.focus();
-                                  input?.select();
-                                });
-                              }}
-                              className="min-h-11 rounded-lg border border-gray-300 px-3 text-xs font-bold text-[#2D5F5F] hover:bg-[#edf5f4]"
-                            >
-                              {t.addYear}
-                            </button>
-                            <span className="text-[11px] text-gray-500">
-                              {t.yearRemoved}
-                            </span>
-                          </div>
-                        )}
-                      </div>
                       <Field
                         label={t.dailyPrice}
                         value={String(vehicle.dailyPrice)}

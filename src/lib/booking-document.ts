@@ -49,7 +49,7 @@ export function bookingDocumentData(b: BookingDocumentSource, mode: RentalDocume
     quoteNumber: rentalQuoteNumber(), date: today, validUntil: addIsoDays(today, 30), locale, documentMode: mode,
     customerName: b.customer_name ?? '', customerPhone: b.customer_phone ?? '', customerEmail: b.customer_email ?? '',
     pickupDate, returnDate, pickupTime: time(b.pickup_time), returnTime: time(b.return_time), pickupLocation: location(b.pickup_location), returnLocation: location(b.dropoff_location),
-    vehicles: [{ name: [b.vehicle?.make, b.vehicle?.model].filter(Boolean).join(' '), year: b.vehicle?.year ? String(b.vehicle.year) : '', category: b.vehicle?.category ?? '', imageUrl: (b.vehicle?.image_urls ?? []).map(rentalVehicleImageUrl).find(Boolean) ?? '', dailyPrice, quantity: 1 }],
+    vehicles: [{ name: [b.vehicle?.make, b.vehicle?.model].filter(Boolean).join(' '), year: '', category: b.vehicle?.category ?? '', imageUrl: (b.vehicle?.image_urls ?? []).map(rentalVehicleImageUrl).find(Boolean) ?? '', dailyPrice, quantity: 1 }],
     extras, deliveryFee: 0, discount: 0, vatMode: 'included',
     mileageAllowance: he ? 'לפי תקופת ההשכרה ותנאי ההצעה' : 'Based on the rental period and quotation terms', insuranceCoverage, deposit: he ? 'לפי קבוצת הרכב ותנאי ההשכרה' : 'Based on the vehicle group and rental terms', deductible: '', fuelPolicy: he ? 'החזרה עם אותה כמות דלק שהתקבלה' : 'Return with the same fuel level as received', notes,
   };

@@ -21,6 +21,13 @@ describe('dated rental price guide',()=>{
     expect(guideReturnDate('2026-12-30',7)).toBe('2027-01-06');
     expect(guidePriceExamples([vehicle,{...vehicle,id:'unavailable',isAvailable:false,pricePerDay:10}],config,'2026-12-10')).toMatchObject([{id:'small',vehicle:{id:'small'},totals:[300,2100]}]);
   });
+  it('prefers the requested examples without changing their real rental rates',()=>{
+    const family={...vehicle,id:'corolla',make:'Toyota',model:'Corolla',category:'SEDAN',pricePerDay:400} as Vehicle;
+    const large={...vehicle,id:'sienna',make:'Toyota',model:'Sienna',category:'VAN',seats:8,pricePerDay:800} as Vehicle;
+    const premium={...vehicle,id:'q5',make:'Audi',model:'Q5',category:'SUV',pricePerDay:1200} as Vehicle;
+    const fleet=[vehicle,family,large,premium,{...family,id:'sentra',make:'Nissan',model:'Sentra',pricePerDay:300},{...large,id:'sorento',make:'Kia',model:'Sorento',pricePerDay:600},{...premium,id:'bmw',make:'BMW',model:'X2',pricePerDay:900}];
+    expect(guidePriceExamples(fleet,config,'2026-12-10').map(row=>[row.id,row.vehicle.id,row.totals[0]])).toEqual([['small','small',300],['family','corolla',400],['large','sienna',800],['premium','q5',1200]]);
+  });
   it('uses the correct rate across a date boundary',()=>{
     const seasons = [{id:'winter',nameHe:'winter',nameEn:'winter',startDate:'2026-12-12',endDate:'2026-12-13',recursAnnually:false,adjustmentPercent:0,fixedPrice:500,priority:1,isActive:true}];
     expect(guideRentalTotal(vehicle,{seasons,overrides:[]},'2026-12-11',3)).toBe(1300);
@@ -28,6 +35,7 @@ describe('dated rental price guide',()=>{
   it.each(['he','en'])('renders dated vehicle links and matching metadata in %s', async locale=>{
     mock.fleet.mockResolvedValue([vehicle]); mock.seasons.mockResolvedValue([]); mock.overrides.mockResolvedValue([]);
     const html=renderToStaticMarkup(await GuidePage({params:Promise.resolve({locale})}));
+    expect(html).not.toContain('Kia Picanto 2025');
     expect(html).toContain('₪300');
     expect(html).toContain('₪2,100');
     expect(html).not.toContain('₪8,400');

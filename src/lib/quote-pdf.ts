@@ -115,7 +115,6 @@ const QUOTE_CSS = `
   .photo img{max-width:80%;max-height:96px;object-fit:contain;filter:drop-shadow(0 8px 12px rgba(0,0,0,.14));}
   .photo .ph{width:62%;height:auto;opacity:.55;}
   .badge{position:absolute;top:12px;inset-inline-end:12px;background:rgba(15,38,32,.94);color:#fff;font-size:8.5px;font-weight:700;letter-spacing:2.5px;padding:4px 11px;border-radius:6px;font-family:'Heebo';}
-  .year{position:absolute;bottom:10px;inset-inline-start:14px;color:#8fa197;font-weight:800;font-size:13px;font-family:'Heebo';}
   .cbody{padding:13px 17px 14px;}
   .cname{font-family:'Heebo';font-weight:800;font-size:18px;color:var(--ink);}
   .csub{font-size:11.5px;color:var(--muted);margin-top:2px;}
@@ -228,7 +227,6 @@ export function quoteBodyHTML(data: QuoteData): string {
     <div class="car">
       <div class="photo">
         ${v.trim ? `<span class="badge">${v.trim}</span>` : ''}
-        ${v.year ? `<span class="year"><span class="num">${v.year}</span></span>` : ''}
         ${img}
       </div>
       <div class="cbody">
@@ -384,7 +382,7 @@ export function todayIL(): string {
 export function emptyVehicle(): QuoteVehicle {
   return {
     name: '', subtitle: '', trim: 'STANDARD',
-    year: new Date().getFullYear().toString(),
+    year: '',
     listPrice: 0, downPayment: 0, monthlyPrice: 0,
     months: 36, annualKm: 25000, imageUrl: '',
   };

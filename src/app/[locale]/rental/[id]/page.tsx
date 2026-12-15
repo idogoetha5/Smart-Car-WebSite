@@ -72,7 +72,7 @@ export default async function RentalDetailPage({
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: locale === 'he' ? 'ראשי' : 'Home', item: `${baseUrl}/${locale}` },
       { '@type': 'ListItem', position: 2, name: locale === 'he' ? 'צי הרכבים' : 'Vehicle Catalog', item: `${baseUrl}/${locale}/catalog` },
-      { '@type': 'ListItem', position: 3, name: `${vehicle.year} ${vehicle.make} ${vehicle.model}`, item: `${baseUrl}/${locale}/rental/${canonicalId}` },
+      { '@type': 'ListItem', position: 3, name: `${vehicle.make} ${vehicle.model}`, item: `${baseUrl}/${locale}/rental/${canonicalId}` },
     ],
   };
 
@@ -102,7 +102,7 @@ export default async function RentalDetailPage({
         <div className={`min-w-0 order-1 ${locale === 'he' ? 'lg:order-2' : 'lg:order-1'}`}>
           <VehicleGallery
             images={vehicle.imageUrls ?? []}
-            alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+            alt={`${vehicle.make} ${vehicle.model}`}
           />
 
           {/* The confirmation applies to the vehicle group or the model

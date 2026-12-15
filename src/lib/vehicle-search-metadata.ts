@@ -26,13 +26,6 @@ export function vehicleType(vehicle: Vehicle, isHe: boolean): string {
   return base;
 }
 
-/** True when another listed model page shares this make/model but not its year. */
-function needsYear(vehicle: Vehicle, fleet: readonly Vehicle[]): boolean {
-  if (!vehicle.year) return false;
-  const key = (v: Vehicle) => `${v.make} ${v.model}`.trim().toLowerCase();
-  return fleet.some(other => other.id !== vehicle.id && other.isAvailable && key(other) === key(vehicle) && other.year && other.year !== vehicle.year);
-}
-
 // Preserve the six already-published Hebrew titles rather than changing
 // every model's title at once. Additional verified aliases are used in
 // descriptions, on model pages and in fleet search, keeping the official
@@ -123,13 +116,13 @@ export function vehicleHebrewName(vehicle: Vehicle): string | undefined {
   return Object.prototype.hasOwnProperty.call(HEBREW_MODEL_ALIASES, key) ? HEBREW_MODEL_ALIASES[key] : undefined;
 }
 
-export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonicalId = vehicle.id, fleet: readonly Vehicle[] = []): Metadata {
+export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonicalId = vehicle.id, _fleet: readonly Vehicle[] = []): Metadata {
   if (!vehicle.make?.trim() || !vehicle.model?.trim()) return {};
   const isHe = locale === 'he';
   const name = `${vehicle.make} ${vehicle.model}`;
   const translated = isHe ? vehicleHebrewName(vehicle) : undefined;
   const localizedName = isHe ? HEBREW_TITLE_MODELS[modelKey(vehicle)] || name : name;
-  const titleName = needsYear(vehicle, fleet) ? `${localizedName} ${vehicle.year}` : localizedName;
+  const titleName = localizedName;
   const type = vehicleType(vehicle, isHe);
   const title = isHe
     ? `${titleName} להשכרה${type ? ` – ${type}` : ''} | SmartCar`

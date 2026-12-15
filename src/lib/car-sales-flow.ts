@@ -79,12 +79,12 @@ function carLine(car: CarForSale, locale: Locale, number?: number) {
   const prefix = number ? `${number}. ` : '';
   const km = car.km === null ? null : (locale === 'he' ? `${car.km.toLocaleString('he-IL')} ק״מ` : `${car.km.toLocaleString('en-US')} km`);
   const color = car.color ? (locale === 'he' ? `צבע: ${car.color}` : `colour: ${car.color}`) : null;
-  return `${prefix}${carName(car)} · ${car.year} · ${currency(car.price, locale)}${km ? ` · ${km}` : ''}${color ? ` · ${color}` : ''}`;
+  return `${prefix}${carName(car)} · ${currency(car.price, locale)}${km ? ` · ${km}` : ''}${color ? ` · ${color}` : ''}`;
 }
 
 function carDetails(car: CarForSale, locale: Locale) {
   const details = [
-    `${carName(car)} · ${car.year}`,
+    `${carName(car)}`,
     locale === 'he' ? `מחיר שמופיע בקטלוג: ${currency(car.price, locale)}` : `Listed price: ${currency(car.price, locale)}`,
     car.km === null ? null : (locale === 'he' ? `קילומטראז׳ שמופיע בקטלוג: ${car.km.toLocaleString('he-IL')} ק״מ` : `Listed mileage: ${car.km.toLocaleString('en-US')} km`),
     car.color ? (locale === 'he' ? `צבע: ${car.color}` : `Colour: ${car.color}`) : null,
@@ -222,10 +222,7 @@ export function getCarSalesReply(input: string, locale: Locale, cars: CarForSale
     };
   }
   if (has(text, /איזו שנה|שנת ייצור|year/)) {
-    return selected.length ? {
-      action: 'year', context: { ...selectedContext, lastAction: 'year' },
-      reply: locale === 'he' ? `שנת הייצור שמופיעה בקטלוג עבור ${carName(selected[0])} היא ${selected[0].year}. האם להציג גם את המחיר והקילומטראז׳?` : `The catalogue year for ${carName(selected[0])} is ${selected[0].year}. Would you like the listed price and mileage too?`,
-    } : catalogueReply(cars, locale, selectedContext, 'year');
+    return { action: 'year', context: { ...selectedContext, lastAction: 'year' }, escalate: true, escalateReason: 'מכירת רכב: אימות פרטי רכב', reply: locale === 'he' ? 'נציג SmartCar ישמח לאמת את פרטי הרכב המסוים ולמסור אותם לפני החלטה.' : 'A SmartCar representative can verify the specific vehicle details before you make a decision.' };
   }
   if (has(text, /קילומטראז|קילומטר|כמה קמ|mileage|how many km/)) {
     return selected.length ? {
@@ -271,8 +268,8 @@ export function getCarSalesReply(input: string, locale: Locale, cars: CarForSale
     return {
       action: 'competitor', context: { ...selectedContext, lastAction: 'competitor' },
       reply: locale === 'he'
-        ? 'אפשר להשוות באופן מסודר, אך לא אטען לגבי הצעה של חברה אחרת. איזה נתון מהקטלוג חשוב לכם להשוות — מחיר, שנת ייצור, קילומטראז׳, צבע או תוספות?'
-        : 'We can compare methodically, but I will not make claims about another company’s offer. Which catalogue detail matters to compare—price, year, mileage, colour, or extras?',
+        ? 'אפשר להשוות באופן מסודר, אך לא אטען לגבי הצעה של חברה אחרת. איזה נתון מהקטלוג חשוב לכם להשוות — מחיר, קילומטראז׳, צבע או תוספות?'
+        : 'We can compare methodically, but I will not make claims about another company’s offer. Which catalogue detail matters to compare—price, mileage, colour, or extras?',
     };
   }
   if (has(text, /רוצה לראות|לבוא לראות|פגישה|view(?:ing)?|see (?:the|it)|visit/)) return agentReply(locale, 'viewing', selectedContext, locale === 'he' ? 'רצון לראות את הרכב' : 'A request to view a vehicle');
