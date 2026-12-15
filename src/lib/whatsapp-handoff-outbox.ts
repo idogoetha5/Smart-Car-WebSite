@@ -49,8 +49,8 @@ export async function enqueueHandoffEmail(messageId: string, phone: string, turn
 }
 
 /** Only this inbound event is eligible; never resends the customer's WhatsApp. */
-export async function dispatchHandoffEmail(messageId: string, phone: string): Promise<HandoffDispatch> {
-  return dispatchKey(eventKey(messageId), { messageId, phone });
+export async function dispatchHandoffEmail(messageId: string, phone: string, options: { checkDelivered?: boolean } = {}): Promise<HandoffDispatch> {
+  return dispatchKey(eventKey(messageId), { messageId, phone, checkDelivered: options.checkDelivered });
 }
 
 /** Cron passes a key, not untrusted provider/message payload or recipients. */
@@ -59,13 +59,24 @@ export async function retryHandoffEmail(key: string): Promise<HandoffDispatch> {
   return dispatchKey(key);
 }
 
-async function dispatchKey(key: string, expected?: { messageId: string; phone: string }): Promise<HandoffDispatch> {
+async function dispatchKey(key: string, expected?: { messageId: string; phone: string; checkDelivered?: boolean }): Promise<HandoffDispatch> {
   const db = createAdminClient();
   const { data, error } = await db.from('email_outbox')
     .select('idempotency_key,event,template_id,payload,status,attempts,next_attempt_at')
     .eq('idempotency_key', key).eq('event', HANDOFF_EMAIL_EVENT).maybeSingle();
   if (error) throw new Error('[whatsapp-handoff] queue lookup failed');
-  if (!data) return 'absent';
+  if (!data) {
+    // The queue row is deleted after confirmed delivery. A later message in
+    // the same manual conversation must see that durable acknowledgement,
+    // rather than treating the already-notified handoff as a new failure.
+    if (expected?.checkDelivered) {
+      const { data: audit, error: auditError } = await db.from('email_deliveries')
+        .select('delivered').eq('idempotency_key', key).maybeSingle();
+      if (auditError) throw new Error('[whatsapp-handoff] delivery lookup failed');
+      if (audit?.delivered === true) return 'delivered';
+    }
+    return 'absent';
+  }
   const row = data as HandoffRow;
   if (row.status === 'dead') return 'dead';
   const { messageId, phone, firstAttemptAt } = row.payload ?? {};

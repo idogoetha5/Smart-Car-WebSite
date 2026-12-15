@@ -1,0 +1,7 @@
+# WhatsApp processing incident precision — 2026-12-15
+
+- Production inbox reports described recurring generic processing-failure emails. Runtime logs were not available; the actual historical incident distribution is unverified.
+- Source inspection identified two independently reproducible false/repeated-alert paths: a fresh YCloud FIFO wait and additional messages after a confirmed manual handoff.
+- For a non-emergency YCloud request, retry a DB-proven recent busy claim once after 350ms; only a still-busy, DB-verified oldest active journal entry less than 30 seconds old produces a deferred 503 without a generic incident. The provider retry and durable journal remain intact. Unverified or older contention, emergency events, database failures and uncertain sends retain alerts. No second send or ownership bypass.
+- For manual handoff only, look up the durable delivery audit after outbox cleanup and avoid generic duplicate processing alerts only when the operator notification was recorded delivered. Missing, pending, and dead handoffs remain alerted. No notification configuration or production data changed.
+- Local verification: 81 focused WhatsApp test files, 1,713 tests passed; typecheck and touched-file ESLint passed. The YCloud documentation confirms non-2xx retries (10s, 30s, 5m and later): https://ycloud.readme.io/reference/configure-webhooks. Full preservation/CI and production verification remain required; do not call historical alert cause proven.

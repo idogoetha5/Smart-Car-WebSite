@@ -9,7 +9,7 @@ import { quickStartMessageFromReply } from '@/lib/whatsapp-quick-start';
 import { logWhatsAppMessage, isConversationSilenced } from '@/lib/whatsapp-conversations';
 import { getRebuiltBotReply, isRebuiltSafetyMessage } from '@/lib/whatsapp-rebuild';
 import { createPersistentRebuildStore } from '@/lib/whatsapp-rebuild-store';
-import { withSerializedPhoneTurn, mutatePhoneTurn } from '@/lib/whatsapp-phone-turn';
+import { withSerializedPhoneTurn, mutatePhoneTurn, PhoneTurnPendingError } from '@/lib/whatsapp-phone-turn';
 import { reportBotIncident } from '@/lib/whatsapp-incidents';
 import { enqueueHandoffEmail, dispatchHandoffEmail } from '@/lib/whatsapp-handoff-outbox';
 import { claimInboundMessage, prepareInboundReply, recordInboundSend, suppressClaimedSend, suppressInboundWhileOff } from '@/lib/whatsapp-inbound-journal';
@@ -240,8 +240,13 @@ async function handleCustomerMessage(msg: InboundMessage, botEnabled: boolean) {
     if (claim.action !== 'send') await dispatchHandoffEmail(messageId, phone);
   }
   if (claim.action === 'uncertain' || claim.action === 'manual') {
-    if (turn.manualEventId) await dispatchHandoffEmail(turn.manualEventId, phone);
-    await reportBotIncident(claim.action === 'uncertain' ? 'delivery_failed' : 'processing_failed');
+    const handoff = turn.manualEventId ? await dispatchHandoffEmail(turn.manualEventId, phone, { checkDelivered: true }) : 'absent';
+    // An operator already notified of this exact manual event needs no new
+    // generic failure email on each follow-up. Missing/pending/dead alerts and
+    // uncertain customer delivery still require the independent notification.
+    if (claim.action === 'uncertain' || handoff !== 'delivered') {
+      await reportBotIncident(claim.action === 'uncertain' ? 'delivery_failed' : 'processing_failed');
+    }
     return;
   }
   if (claim.action === 'accepted') {
@@ -325,7 +330,7 @@ async function handleCustomerMessage(msg: InboundMessage, botEnabled: boolean) {
     // The queue already survived the state commit and WhatsApp outcome.
     await dispatchHandoffEmail(messageId, phone);
   }
-  });
+  }, { retryFreshBusy: process.env.WHATSAPP_TRANSPORT === 'ycloud' });
 }
 
 async function handleChange(change: WebhookChange, botEnabled: boolean) {
@@ -402,6 +407,12 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({ ok: true });
   } catch (error) {
+    if (error instanceof PhoneTurnPendingError) {
+      // Do not acknowledge a queued message as complete. YCloud will retry
+      // its signed webhook; the DB journal and FIFO deadline remain intact.
+      console.info('[whatsapp] processing_deferred', { reason: 'phone_busy' });
+      return NextResponse.json({ error: 'processing deferred' }, { status: 503 });
+    }
     // Do not log customer content, phone numbers or provider payloads. A fixed
     // reason code is enough to distinguish contention from a real processing
     // failure when investigating 503s and incident emails.
