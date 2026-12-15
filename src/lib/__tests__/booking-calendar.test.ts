@@ -130,10 +130,10 @@ describe("office booking calendar", () => {
       content.indexOf("calendar?day="),
     );
     expect(first).toMatch(
-      /15\/12\/26.*ירושלים.*09:00.*18\/12\/26.*תל אביב.*12:30/,
+      /15 בדצמבר.*09:00.*ירושלים.*18 בדצמבר.*12:30.*תל אביב/,
     );
     expect(second).toMatch(
-      /15\/12\/26.*הרצליה.*15:30.*01\/01\/27.*נתב.*לא צוינה שעה/,
+      /15\/12\/26.*15:30.*הרצליה.*01\/01\/27.*לא צוינה שעה.*נתב/,
     );
     expect(text).toContain("Sienna · #");
     expect(text).toContain("\nהחזרה · 01/01/27");

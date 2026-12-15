@@ -18,28 +18,32 @@ const escape = (s: string) =>
 const calendar = "https://www.smartcar.co.il/he/admin/bookings/calendar";
 const table =
   'role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" dir="rtl"';
-const weekday = new Intl.DateTimeFormat("he-IL", {
-  weekday: "long",
+const monthDay = new Intl.DateTimeFormat("he-IL", {
   day: "numeric",
   month: "long",
   timeZone: "Asia/Jerusalem",
 });
+const weekday = new Intl.DateTimeFormat("he-IL", {
+  weekday: "long",
+  timeZone: "Asia/Jerusalem",
+});
+const dateFor = (day: string) => new Date(day + "T12:00:00Z");
 const fullDate = (day: string) => shortDate(day) + "/" + day.slice(2, 4);
 const instructions =
   "אחרי עדכון הסניף, סמן ביומן ״עדכנתי את הסניף״. כך ההזמנה לא תופיע בתזכורת הבאה.";
 
 function rentalPoint(
   label: "איסוף" | "החזרה",
-  day: string,
+  date: string,
   hour: string,
   place: string,
 ) {
   const pickup = label === "איסוף";
   return `<td width="50%" valign="top" style="font-size:15px;color:#113d39;${pickup ? "padding-left:10px" : "border-right:1px solid #dbe7e4;padding-right:12px"}">
   <div style="font-weight:bold;font-size:13px;color:${pickup ? "#a8420f" : "#426660"}">${label}</div>
-  <strong dir="ltr" style="font-size:19px">${escape(fullDate(day))}</strong><br>
-  <b dir="auto" style="font-size:17px">${escape(place)}</b><br>
-  <span style="color:#3c5b57">${escape(hour)}</span></td>`;
+  <strong dir="auto" style="font-size:18px">${escape(date)}</strong><br>
+  <span dir="auto" style="color:#48635f;font-variant-numeric:tabular-nums">${escape(hour)}</span>
+  <div style="font-size:17px;font-weight:bold;margin-top:3px"><span dir="auto">${escape(place)}</span></div></td>`;
 }
 
 export function digestFor(rows: Rental[], today: string) {
@@ -63,7 +67,7 @@ export function digestFor(rows: Rental[], today: string) {
   <div dir="rtl" style="max-width:560px;margin:0 auto;padding:14px 10px 24px;text-align:right;font:16px/1.45 Arial,sans-serif;overflow-wrap:anywhere">
   <div style="background:#0c3432;padding:18px 20px 20px;border-radius:18px;color:white">
   <table ${table}><tr><td style="color:white;font:bold 20px Arial,sans-serif"><span dir="ltr">Smart<span style="color:#ffab76">Car</span></span></td>
-  <td align="left" style="color:#d2ebe5;font-size:14px">סיכום בוקר · ${shortDate(today)}</td></tr></table>
+  <td align="left" style="color:#d2ebe5;font-size:14px">סיכום בוקר · ${monthDay.format(dateFor(today))}</td></tr></table>
   <h1 style="margin:18px 0 3px;font-size:24px;line-height:1.3;color:white">בוקר טוב, דניאל</h1>
   <div style="color:#d8eee8"><b style="color:#ffb283">${count}</b> לעדכון הסניפים</div></div>`;
   for (const [day, items] of byDay) {
@@ -75,12 +79,19 @@ export function digestFor(rows: Rental[], today: string) {
         : day === tomorrow
           ? "מחר"
           : "";
-    const date = weekday.format(new Date(day + "T12:00:00Z"));
+    const date = weekday.format(dateFor(day));
+    const heading = badge ? date : date + ", " + monthDay.format(dateFor(day));
     const href = calendar + "?day=" + encodeURIComponent(day);
-    text.push("", [badge, date].filter(Boolean).join(" · "));
-    html += `<h2 style="margin:21px 4px 9px;color:#224c48;font-size:17px;line-height:1.65">${badge ? `<span style="display:inline-block;background:${past ? "#fce7e3;color:#923325" : "#ffebdb;color:#963909"};font-size:14px;padding:2px 10px;border-radius:8px;margin-left:6px">${badge}</span> ` : ""}${date}</h2>
+    text.push("", [badge, heading].filter(Boolean).join(" · "));
+    html += `<h2 style="margin:21px 4px 9px;color:#224c48;font-size:17px;line-height:1.65">${badge ? `<span style="display:inline-block;background:${past ? "#fce7e3;color:#923325" : "#ffebdb;color:#963909"};font-size:14px;padding:2px 10px;border-radius:8px;margin-left:6px">${badge}</span> ` : ""}${heading}</h2>
     <div style="border:1px solid #dbe6e3;background:white;border-radius:16px;padding:0 15px 14px">`;
     for (const r of items) {
+      // Keep both columns in the same format when a rental crosses a year.
+      const showYear = [r.start, r.end].some(
+        (d) => d.slice(0, 4) !== today.slice(0, 4),
+      );
+      const rentalDate = (d: string) =>
+        showYear ? fullDate(d) : monthDay.format(dateFor(d));
       const ref = numericOrderReference(r.id);
       const pickup = branchLabel(r.pickup_location);
       const dropoff = branchLabel(r.dropoff_location || r.pickup_location);
@@ -96,12 +107,12 @@ export function digestFor(rows: Rental[], today: string) {
       html += `<div style="padding:15px 0;${r === items[0] ? "" : "border-top:1px solid #dbe7e4"}">
       <table ${table} style="margin-bottom:12px"><tr>
       <td style="font-size:20px;line-height:1.25;color:#103a37;font-weight:bold;word-break:break-word"><span dir="auto">${escape(car)}</span></td>
-      <td align="left" width="74" style="font-size:13px;color:#53716d"><span dir="ltr">#${ref}</span></td></tr></table>
-      <table ${table} style="table-layout:fixed"><tr>${rentalPoint("איסוף", r.start, start, pickup)}${rentalPoint("החזרה", r.end, end, dropoff)}</tr></table></div>`;
+      <td align="left" width="74" style="font-size:13px;color:#607671;font-variant-numeric:tabular-nums"><span dir="ltr">#${ref}</span></td></tr></table>
+      <table ${table} style="table-layout:fixed"><tr>${rentalPoint("איסוף", rentalDate(r.start), start, pickup)}${rentalPoint("החזרה", rentalDate(r.end), end, dropoff)}</tr></table></div>`;
     }
-    const action = `פתיחת ${shortDate(day)} ביומן`;
+    const action = "ליום האיסוף ביומן";
     text.push("", action, href);
-    html += `<a href="${href}" style="display:block;text-align:center;text-decoration:none;font-weight:bold;font-size:16px;line-height:24px;padding:11px 4px;background:#10554e;color:white;border-radius:11px">${escape(action)} &nbsp;←</a></div>`;
+    html += `<a href="${href}" aria-label="פתיחת ${escape(fullDate(day))} ביומן" style="display:block;text-align:center;text-decoration:none;font-weight:bold;font-size:16px;line-height:24px;padding:11px 4px;background:#10554e;color:white;border-radius:11px">${escape(action)} &nbsp;←</a></div>`;
   }
   html += `<p style="font-size:14px;line-height:1.6;color:#41645f;text-align:center;margin:18px 8px 0">${instructions}</p></div></body></html>`;
   return { subject, text: text.join("\n"), html };
