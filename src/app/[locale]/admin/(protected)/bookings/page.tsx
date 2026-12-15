@@ -12,7 +12,8 @@ import { approvalResultMessage, filterAdminBookings, isOfficeBooking, type Admin
 import { numericOrderReference } from '@/lib/order-reference';
 import { useBookingContext } from '@/lib/use-booking-context';
 import { bookingDocumentHref } from '@/lib/admin-bookings';
-import { FileText, CalendarCheck } from 'lucide-react';
+import Link from 'next/link';
+import { FileText, CalendarCheck, CalendarDays } from 'lucide-react';
 
 function formatDate(val?: string) {
   if (!val) return 'לא צוין';
@@ -164,6 +165,10 @@ export default function AdminBookingsPage() {
           <h1 className="text-2xl font-black text-white sm:text-3xl">ניהול הזמנות</h1>
           <p className="mt-2 text-sm text-[#C5DDD6]">{filtered.length} / {officeBookings.length} הזמנות</p>
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/${locale}/admin/bookings/calendar`} className="inline-flex min-h-12 items-center gap-2 rounded-2xl bg-[#D9F1E9] px-4 font-bold text-[#0D2B2B] hover:bg-white">
+            <CalendarDays size={19} /> יומן הזמנות
+          </Link>
         <button
           onClick={() => mutateBookings()}
           disabled={refreshing}
@@ -172,6 +177,7 @@ export default function AdminBookingsPage() {
           <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
           רענן
         </button>
+        </div>
       </div>
 
       {/* Search bars – Issues 5 & 6 */}
