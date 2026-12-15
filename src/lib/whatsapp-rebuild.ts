@@ -1,5 +1,6 @@
 import { lastGeminiFailure } from './whatsapp-gemini-client';
 import { OFFICE_PHONE } from '@/lib/constants';
+import { namedCatalogueVehicle } from '@/lib/vehicle-search-metadata';
 import { isShabbat } from '@/lib/booking-notices';
 import { randomUUID } from 'node:crypto';
 import { termsConsent } from '@/lib/consent';
@@ -777,6 +778,12 @@ function applyExplicitLocations(input: string, draft: BookingDraft): void {
     if (keys.length === 1) draft.pickupLocation = (he ? { airport: 'נתב״ג', herzliya: 'הרצליה', telaviv: 'תל אביב', jerusalem: 'ירושלים' } : { airport: 'Ben Gurion Airport', herzliya: 'Herzliya', telaviv: 'Tel Aviv', jerusalem: 'Jerusalem' })[keys[0] as 'airport'];
   }
   if (draft.pickupLocation && (/אותו מקום|שם גם|(?:נחזיר|אחזיר|להחזיר|מחזירים?)\s+לשם|same place|same location|return there|drop.?off there/i.test(input) || explicitSameReturn(input))) draft.returnLocation = draft.pickupLocation;
+  // An explicit address-delivery request for both legs is not a branch pickup or an open location question.
+  const bothDelivery = input.match(/(?:שליחות|מסירה)\s+(?:ב|ל)(תל אביב|הרצליה|ירושלים)\s+(?:גם\s+)?(?:איסוף והחזרה|הלוך וחזור|לשני הכיוונים)(?![\p{L}])/u);
+  if (bothDelivery && !/(?:^|\s)(?:לא|בלי|אם|אולי)(?:\s|$)/u.test(input) && !isHypotheticalFactEvidence(input, bothDelivery[0])) {
+    draft.pickupLocation = `מסירה עד הבית (${bothDelivery[1]})`;
+    draft.returnLocation = `איסוף מהבית (${bothDelivery[1]})`;
+  }
 }
 
 function explicitBooking(input: string): boolean {
@@ -913,7 +920,7 @@ function plainLocationAnswer(input: string, locale: Locale): string | null {
     // A car category ("compact", "קטן", "SUV") answers the car question, never the place.
     || /^(?:a |an |the )?(?:compact|small|big|large|family|suv|jeep|sedan|van|minivan|seven[- ]?seat(?:er)?|7[- ]?seat(?:er)?|economy|cheap(?:est)?|קטן|קטנה|גדול|גדולה|משפחתי|משפחתית|קומפקטי|קומפקטית|פנאי|ג['׳]?יפ|ג['׳]?יפון|חסכוני|זול|7 מקומות|שבעה מקומות)(?: car| one| רכב)?$/iu.test(location.trim())) return null;
   if (/לא בטוח|לא יודעת|לא יודע|not sure|don['’]?t know|do not know/i.test(location)) return null;
-  if (affirms(location) || /^(?:thanks?(?: a lot)?|thank you(?: very much)?|תודה(?: רבה)?)[.!\s]*$/i.test(location)) return null;
+  if (affirms(location) || /^כע[.!\s]*$/u.test(location) || /^(?:thanks?(?: a lot)?|thank you(?: very much)?|תודה(?: רבה)?)[.!\s]*$/i.test(location)) return null;
   // "yes send it", "ok go ahead", "תשלח": an answer or a command, never a place.
   if (/^(?:yes|yeah|yep|ok(?:ay)?|sure|please|go|send|do|book|confirm|כן|אוקיי|סבבה|יאללה|תשלח|תשלחו|שלח|תזמין|תסגור|מאשר|מאשרת)(?:\s|$)/iu.test(location.trim()) || /\b(?:send|book|confirm|go ahead|do it)\b/iu.test(location)) return null;
   const serviceTopic = getSmartCarServiceAnswer(input, locale)?.topic;
@@ -1115,6 +1122,12 @@ function explicitVehicleNeed(input: string, locale: Locale): string | null {
 }
 
 function customerVehicleChoice(input: string, state: RebuildState): string | null {
+  const named = namedCatalogueVehicle(input);
+  if (named && !/(?:^|\s)(?:לא|בלי|אם|אולי|או|not|without|if|maybe|or)(?:\s|$)|השוואה|מה ההבדל|מתלבט|לא החלטת|compare|difference|undecided|not decided/iu.test(input)
+    && (input.trim().replace(/[.!]$/u, '').toLowerCase() === named.evidence.toLowerCase()
+      || /(?:הצעת מחיר|מעוניי?נ|רוצה|צריך|מעדיף|מחפש|נלך על|אבחר|לשכור|השכרה|שכירות|quote|prefer|want|need|rent|looking for)/iu.test(input))) {
+    return `${named.name} ${state.locale === 'he' ? '(העדפה לבדיקה)' : '(preference to check)'}`;
+  }
   if (!/[?؟]/u.test(input) && !/(?:^|\s)(?:לא|בלי|אם|אולי|not|without|if|maybe)(?:\s|$)/iu.test(input)
     && /^(?:(?:אני )?(?:רוצה|צריך|צריכה|מעדיף|מעדיפה|מחפש|מחפשת)\s+|(?:I |we )?(?:want|need|prefer)\s+(?:an?\s+)?)?(?:רכב )?(?:חשמלית?|מסחרית?|electric(?: car| vehicle)?|EV|commercial (?:vehicle|van)|cargo van|(?:Jaecoo|ג[׳'’]?אקו)\s*7)(?: בלבד| only)?[.!]?\s*$/iu.test(input.trim())) return explicitVehicleNeed(input.replace(/(?: בלבד| only)[.!]?$/iu, ''), state.locale);
   const bmwRequest = input.match(/(?:רוצה|רוצים|צריך|צריכה|מחפש|מחפשת|מעדיף|מעדיפה|אשמח|looking for|want|need|prefer|would like)[^.!?؟\n]{0,70}(?<![\p{L}\d])BMW\s*X[1-7](?![\p{L}\d])/iu);
@@ -1790,7 +1803,7 @@ function applyFields(input: string, state: RebuildState, reading: BotReading | n
   const previousBotForReturn = [...state.history].reverse().find(entry => entry.from === 'bot')?.text ?? '';
   const askedSameReturn = /להחזיר גם ב|לאסוף את הרכב גם מהבית|Return it to .{2,30} as well\?|collect the car from the same place/u.test(previousBotForReturn)
     || Boolean(state.booking.pickupLocation) && /[?؟]\s*$/u.test(previousBotForReturn.trim()) && new RegExp(`(?:להחזיר|החזרה|return)[^?؟]{0,40}${state.booking.pickupLocation!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'iu').test(previousBotForReturn);
-  if (!state.booking.returnLocation && state.booking.pickupLocation && askedSameReturn && /^\s*(?:כן|בטח|ברור|נכון|בדיוק|אותו דבר|yes|yep|yeah|sure|correct|right)(?![\p{L}])/iu.test(input) && !/להחזיר|החזרה|לאסוף|תאספו|איסוף|return|collect|pick/iu.test(input)) state.booking.returnLocation = sameReturnLabel(state);
+  if (!state.booking.returnLocation && state.booking.pickupLocation && askedSameReturn && /^\s*(?:כן|כע|בטח|ברור|נכון|בדיוק|אותו דבר|yes|yep|yeah|sure|correct|right)(?![\p{L}])/iu.test(input) && !/להחזיר|החזרה|לאסוף|תאספו|איסוף|return|collect|pick/iu.test(input)) state.booking.returnLocation = sameReturnLabel(state);
   if (!state.booking.returnLocation && state.booking.pickupLocation && (/אותו מקום|שם גם|same place|same location|return there|drop.?off there/i.test(input) || explicitSameReturn(input))) state.booking.returnLocation = sameReturnLabel(state);
   // "can I pick up the car on saturday?" — the model sometimes leaves a plain weekday out; it means the coming one.
   if (!state.booking.pickupDate && state.phase !== 'service' && !/\d/u.test(input.replace(/\b\d{1,2}(?::\d\d)?\s*(?:am|pm)\b|(?<!\d)\d{1,2}:\d\d(?!\d)|(?:ב|בשעה\s*)[-־]?\d{1,2}(?:\s*(?:בבוקר|בערב|בצהריים))?(?!\d)/giu, '')) && /איסוף|לאסוף|לקחת|לקבל|צריך רכב|pick(?:\s+(?:it|the car))?[\s-]*up|collect|need (?:a|the) car|rent/iu.test(input) && !/(?:^|\s)(?:what if|if i|אם)\s|every|כל יום/iu.test(input)) {
@@ -2746,7 +2759,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     if (state.booking.pickupDate && state.booking.returnDate) delete state.booking.datePreference;
     applyPromptedLocation(input, state, lastBot, pendingFieldAtTurnStart);
     if (/אותו מקום|שם גם|same place|same location|return there|drop.?off there/i.test(input) || explicitSameReturn(input)) state.booking.returnLocation = sameReturnLabel(state);
-    if (!state.booking.returnLocation && state.booking.pickupLocation && /להחזיר גם ב|לאסוף את הרכב גם מהבית|Return it to .{2,30} as well\?|collect the car from the same place/u.test(lastBot) && /^\s*(?:כן|בטח|ברור|נכון|בדיוק|אותו דבר|yes|yep|yeah|sure|correct|right)(?![\p{L}])/iu.test(input) && !/להחזיר|החזרה|לאסוף|תאספו|איסוף|return|collect|pick/iu.test(input)) state.booking.returnLocation = sameReturnLabel(state);
+    if (!state.booking.returnLocation && state.booking.pickupLocation && /להחזיר גם ב|לאסוף את הרכב גם מהבית|Return it to .{2,30} as well\?|collect the car from the same place/u.test(lastBot) && /^\s*(?:כן|כע|בטח|ברור|נכון|בדיוק|אותו דבר|yes|yep|yeah|sure|correct|right)(?![\p{L}])/iu.test(input) && !/להחזיר|החזרה|לאסוף|תאספו|איסוף|return|collect|pick/iu.test(input)) state.booking.returnLocation = sameReturnLabel(state);
     const statedAgeRange = driverAgeRange(input, state);
     if (statedAgeRange) {
       state.booking.driverAgeRange = statedAgeRange;
@@ -3653,9 +3666,14 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
         ? `${draft.replace(/\s*(?:אפשר גם להתקשר(?: אלינו)?(?: ישירות)?|You can also call us(?: directly)?)\.?\s*$/iu, '').trim()} ${he ? `לעזרה מיידית אפשר להתקשר ל־${OFFICE_PHONE}.` : `For immediate help call ${OFFICE_PHONE}.`}`
         : draft;
       text = restoreOfficePhone(text);
-      const digits = (value: string) => (value.match(/\d[\d\-–.,:/]*\d|\d/gu) ?? []).map(n => n.replace(/[^\d]/g, ''));
+      // Never flatten date/phone/range separators: 17.12–19.12 is NOT 17121912.
+      // Only ordinary thousands grouping and equivalent dash typography may be normalized.
+      const digits = (value: string) => (value.match(/\d+(?:[.,:/–—־-]\d+)*/gu) ?? []).map(n => {
+        const normalized = n.replace(/[–—־]/gu, '-');
+        return /^\d{1,3}(?:,\d{3})+$/u.test(normalized) ? normalized.replace(/,/gu, '') : normalized;
+      });
       const original = digits(reply);
-      let keepsNumbers = digits(text).every(n => original.includes(n)) && original.every(n => digits(text).includes(n));
+      let keepsNumbers = JSON.stringify(digits(text).sort()) === JSON.stringify([...original].sort());
       // A model sometimes omits a numeric budget from a commercial summary.
       // Give it one bounded correction attempt, then apply all checks below again.
       const missingNumbers = original.filter(n => !digits(text).includes(n));
@@ -3667,7 +3685,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
         if (retryText) {
           reworded = retry;
           text = restoreOfficePhone(retryText);
-          keepsNumbers = digits(text).every(n => original.includes(n)) && original.every(n => digits(text).includes(n));
+          keepsNumbers = JSON.stringify(digits(text).sort()) === JSON.stringify([...original].sort());
         }
       }
       // A question in the application wording must survive; one added question is allowed only for a missing booking reference.

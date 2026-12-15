@@ -94,6 +94,25 @@ const HEBREW_MODEL_ALIASES: Readonly<Record<string, string>> = {
   'mercedes c180': 'מרצדס C180',
 };
 
+/** Match one explicitly named catalogue model in ordinary HE/EN text, not a choice or availability guarantee. */
+export function namedCatalogueVehicle(input: string): { name: string; evidence: string } | undefined {
+  const normalized = input.replace(/[׳’]/gu, "'");
+  const matches = Object.entries(HEBREW_MODEL_ALIASES).flatMap(([key, hebrew]) => {
+    const aliases = [key, hebrew.replace(/[׳’]/gu, "'")];
+    return aliases.flatMap(alias => {
+      const escaped = alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return [...normalized.matchAll(new RegExp(`(?<![\\p{L}\\d])(?:[ולבמ])?(${escaped})(?![\\p{L}\\d])`, 'giu'))].map(match => {
+        const evidence = match[1];
+        const start = match.index! + match[0].length - evidence.length;
+        return { key, name: evidence, evidence, start, end: start + evidence.length };
+      });
+    });
+  });
+  // Corolla vs Corolla Cross etc: a shorter contained name is not a second choice.
+  const distinct = matches.filter(item => !matches.some(other => other.key !== item.key && other.start <= item.start && other.end >= item.end && (other.start < item.start || other.end > item.end)));
+  return new Set(distinct.map(item => item.key)).size === 1 ? distinct[0] : undefined;
+}
+
 function modelKey(vehicle: Vehicle): string {
   return `${vehicle.make ?? ''} ${vehicle.model ?? ''}`.trim().replace(/\s+/g, ' ').toLowerCase();
 }
