@@ -1,19 +1,22 @@
 import Link from 'next/link';
 import type { Vehicle } from '@/types';
 import type { BranchLocal } from '@/lib/branch-local-content';
+import type { BranchId } from '@/lib/branches';
 import { vehicleType } from '@/lib/vehicle-search-metadata';
 import { deliveryRateNotice } from '@/lib/delivery-pricing';
 
 /** Fleet examples, directions, driving distances and local tips on a branch page. */
-export default function BranchLocalGuide({ local, city, locale, vehicles }: { local: BranchLocal; city: string; locale: string; vehicles: readonly Vehicle[] }) {
+export default function BranchLocalGuide({ local, city, locale, branchId, vehicles }: { local: BranchLocal; city: string; locale: string; branchId: BranchId; vehicles: readonly Vehicle[] }) {
   const isHe = locale === 'he';
   const lang = isHe ? 'he' : 'en';
+  const isAirport = branchId === 'airport';
+  const rentalHref = `/${locale}/rental?pickupLocation=${branchId}&returnLocation=${branchId}`;
   return (
     <>
       {vehicles.length > 0 && (
         <section className="mb-8" aria-labelledby="branch-cars">
           <h2 id="branch-cars" className="text-2xl font-bold text-[#0D2B2B] mb-4">
-            {isHe ? `רכבים להשכרה ב${city}` : `Cars to rent in ${city}`}
+            {isHe ? `רכבים ומחירי השכרה ב${city}` : `Rental cars and prices ${isAirport ? 'at' : 'in'} ${city}`}
           </h2>
           <p className="mb-4 text-gray-700 leading-relaxed">
             {isHe
@@ -23,6 +26,8 @@ export default function BranchLocalGuide({ local, city, locale, vehicles }: { lo
           <ul className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {vehicles.map(vehicle => {
               const name = `${vehicle.make} ${vehicle.model}`;
+              const advertised = vehicle.displayPricePerDay ?? vehicle.pricePerDay;
+              const hasPrice = Number.isFinite(advertised) && advertised > 0;
               return (
                 <li key={vehicle.id}>
                   <Link
@@ -33,16 +38,18 @@ export default function BranchLocalGuide({ local, city, locale, vehicles }: { lo
                     <span className="text-sm text-gray-600">
                       {[vehicleType(vehicle, isHe), vehicle.seats ? `${vehicle.seats} ${isHe ? 'מושבים' : 'seats'}` : ''].filter(Boolean).join(' · ')}
                     </span>
+                    {hasPrice && <span className="mt-1 text-sm font-bold text-[#2D5F5F]">{isHe ? `החל מ-₪${advertised.toLocaleString('he-IL')} ליום` : `From ₪${advertised.toLocaleString('en-US')} per day`}</span>}
                   </Link>
                 </li>
               );
             })}
           </ul>
+          <p className="mt-3 text-xs leading-relaxed text-gray-600">{isHe ? 'מחירים התחלתיים לפני בחירת תאריכים, לא הצעה מחייבת. מחיר בפועל תלוי בתאריכים ובתנאי ההשכרה; מסירה ותוספות בנפרד.' : 'Indicative starting rates before dates, not a binding quote. Actual rental rates depend on dates and terms; delivery and extras are separate.'}</p>
           <Link
-            href={`/${locale}/rental`}
+            href={rentalHref}
             className="mt-4 flex min-h-12 items-center justify-center rounded-xl bg-[#2D5F5F] px-5 py-3 font-bold text-white hover:bg-[#1a3f3f] transition-colors"
           >
-            {isHe ? 'לכל הרכבים בצי' : 'See the whole fleet'}
+            {isHe ? 'כל הרכבים – בחרו תאריכי השכרה' : 'See all cars and choose rental dates'}
           </Link>
         </section>
       )}

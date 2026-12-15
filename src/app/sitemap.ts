@@ -29,6 +29,7 @@ const SEO_TOP3_LAST_MODIFIED = new Date('2026-12-09T00:00:00Z');
 const SEARCH_COPY_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
 const NATIONWIDE_RENTAL_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
 const PRICE_GUIDE_RELEASE_LAST_MODIFIED = new Date('2026-12-10T00:00:00Z');
+const LOCATION_DELIVERY_LAST_MODIFIED = new Date('2026-12-15T00:00:00Z');
 
 function addLanguageAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
   return routes.map(route => {
@@ -66,13 +67,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ...BRANCHES.flatMap((b) => [
       {
         url: `${baseUrl}/he/branches/${b.id}`,
-        lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED,
+        lastModified: LOCATION_DELIVERY_LAST_MODIFIED,
         changeFrequency: b.id === 'telaviv' ? 'weekly' as const : 'monthly' as const,
         priority: b.id === 'telaviv' ? 0.85 : 0.7,
       },
       {
         url: `${baseUrl}/en/branches/${b.id}`,
-        lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED,
+        lastModified: LOCATION_DELIVERY_LAST_MODIFIED,
         changeFrequency: b.id === 'telaviv' ? 'weekly' as const : 'monthly' as const,
         priority: b.id === 'telaviv' ? 0.85 : 0.7,
       },
@@ -102,8 +103,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       'business', 'commercial', 'daily', 'hourly',
       'leasing', 'monthly', 'new-driver', 'sale', 'weekly', '7-seater', '8-seater', 'delivery',
     ].flatMap((type) => [
-      { url: `${baseUrl}/he/services/${type}`, lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
-      { url: `${baseUrl}/en/services/${type}`, lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
+      { url: `${baseUrl}/he/services/${type}`, lastModified: type === 'delivery' ? LOCATION_DELIVERY_LAST_MODIFIED : PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
+      { url: `${baseUrl}/en/services/${type}`, lastModified: type === 'delivery' ? LOCATION_DELIVERY_LAST_MODIFIED : PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
     ]),
   ];
 

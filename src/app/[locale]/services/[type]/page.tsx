@@ -201,8 +201,8 @@ const SERVICES: Record<string, ServiceData> = {
     ],
   },
   delivery: {
-    titleHe: 'מסירה ואיסוף של רכב שכור – מחירון ואזורי שירות',
-    titleEn: 'Rental Car Delivery and Collection – Rates & Service Areas',
+    titleHe: 'השכרת רכב עד הבית – מחירון מסירה ואיסוף',
+    titleEn: 'Car Rental Delivery in Israel – Home, Hotel & Office',
     subtitleHe: 'מסירה והחזרה בכתובת שתבחרו, בתיאום מראש',
     subtitleEn: 'Arranged delivery and collection at an address of your choice',
     descHe: 'אפשר לבקש רכב שכור לבית, למלון או למשרד ולהחזיר אותו בכתובת אחרת. שלחו את שני המיקומים, התאריכים והשעות, ונציג יאשר את הרכב המתאים, זמינות ותנאים.',
@@ -382,9 +382,16 @@ export default async function ServicePage({
             {isHe ? 'שירות נתב״ג הוא שירות נפרד, בתוספת 150 ₪ לכל כיוון.' : 'Ben Gurion Airport service is separate and costs ₪150 per direction.'}
             {' '}
             <Link href={`/${locale}/branches/airport`} className="font-semibold text-[#2D5F5F] underline underline-offset-4">
-              {isHe ? 'פרטי השירות בנתב״ג' : 'Airport service details'}
+              {isHe ? 'השכרת רכב בנתב״ג – משלוח ואיסוף לפני הטיסה' : 'Ben Gurion Airport (TLV) car rental delivery and return'}
             </Link>
           </p>
+          <nav aria-label={isHe ? 'איסוף מסניף' : 'Collect at a rental branch'} className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-6">
+            {[
+              { id: 'telaviv', he: 'השכרת רכב בתל אביב', en: 'Car rental in Tel Aviv' },
+              { id: 'herzliya', he: 'השכרת רכב בהרצליה', en: 'Car rental in Herzliya' },
+              { id: 'jerusalem', he: 'השכרת רכב בירושלים', en: 'Car rental in Jerusalem' },
+            ].map(branch => <Link key={branch.id} href={`/${locale}/branches/${branch.id}`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-white px-4 py-3 font-semibold text-[#2D5F5F] hover:underline">{isHe ? branch.he : branch.en}</Link>)}
+          </nav>
           <nav aria-labelledby="delivery-areas">
             <h2 id="delivery-areas" className="text-xl font-bold text-[#0D2B2B] mb-3">
               {isHe ? 'אזורי מסירה בישראל' : 'Delivery areas in Israel'}
