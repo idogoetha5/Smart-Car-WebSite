@@ -61,8 +61,8 @@ export default function LeasingForm({
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <Input
-        label={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
-        value={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
+        label={`${vehicle.make} ${vehicle.model}`}
+        value={`${vehicle.make} ${vehicle.model}`}
         readOnly
         className="bg-gray-50"
       />

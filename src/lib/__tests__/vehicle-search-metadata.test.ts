@@ -46,10 +46,10 @@ describe('vehicle search metadata covers empty and generic inventory description
     const seven = { ...vehicle, make: 'Chevrolet', model: 'Traverse', category: 'VAN', seats: 7, fuelType: 'GASOLINE' } as Vehicle;
     expect(vehicleSearchMetadata(seven, 'he').title).toEqual({ absolute: 'Chevrolet Traverse להשכרה – רכב 7 מקומות | SmartCar' });
   });
-  it('adds the year only when another listed page has the same model in a different year', () => {
+  it('never exposes a model year, even when another listed page has the same model', () => {
     const a = { ...vehicle, id: 'a', make: 'Mazda', model: '2', year: 2025, isAvailable: true } as Vehicle;
     const b = { ...a, id: 'b', year: 2024 } as Vehicle;
-    expect(vehicleSearchMetadata(a, 'he', 'a', [a, b]).title).toEqual({ absolute: 'Mazda 2 2025 להשכרה | SmartCar' });
+    expect(vehicleSearchMetadata(a, 'he', 'a', [a, b]).title).toEqual({ absolute: 'Mazda 2 להשכרה | SmartCar' });
     expect(vehicleSearchMetadata(a, 'he', 'a', [a]).title).toEqual({ absolute: 'Mazda 2 להשכרה | SmartCar' });
   });
 });

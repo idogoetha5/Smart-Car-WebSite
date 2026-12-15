@@ -98,7 +98,7 @@ export default function BookingDetails({
         <dl>
           <Detail
             label="רכב"
-            value={[b.vehicle?.make, b.vehicle?.model, b.vehicle?.year]
+            value={[b.vehicle?.make, b.vehicle?.model]
               .filter(Boolean)
               .join(" ")}
           />

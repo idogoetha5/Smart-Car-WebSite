@@ -16,8 +16,8 @@ export async function generateMetadata({
       absolute: isHe ? 'רכבים למכירה מצי SmartCar – מחירים וקילומטראז׳' : 'Cars for Sale from the SmartCar Fleet – Prices & Mileage',
     },
     description: isHe
-      ? 'רכבים משומשים מצי ההשכרה של SmartCar שמוצעים עכשיו למכירה, עם שנה, קילומטראז׳ ומחיר לכל רכב. פנו אלינו לפרטים ולמסמכים לפני ההחלטה.'
-      : 'Used cars from the SmartCar rental fleet currently for sale, with the year, mileage and price of each car. Contact us for details and documents before you decide.',
+      ? 'רכבים משומשים מצי ההשכרה של SmartCar שמוצעים עכשיו למכירה, עם קילומטראז׳ ומחיר לכל רכב. פנו אלינו לפרטים ולמסמכים לפני ההחלטה.'
+      : 'Used cars from the SmartCar rental fleet currently for sale, with the mileage and price of each car. Contact us for details and documents before you decide.',
     alternates: localeAlternates(locale, 'cars-for-sale'),
   };
 }
@@ -165,7 +165,7 @@ export default async function CarsForSalePage({
 
               <div className="p-5">
                 <h3 className="font-bold text-xl text-gray-900 mb-1">
-                  {car.year} {car.make} {car.model}
+                  {car.make} {car.model}
                 </h3>
 
                 <div className="flex flex-wrap gap-3 mb-4 text-sm text-gray-600">

@@ -38,10 +38,10 @@ export default function ServiceExtras({ type, locale, fleet }: { type: string; l
                       href={`/${locale}/rental/${vehicle.id}`}
                       className="flex h-full min-h-14 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-start hover:border-[#2D5F5F] transition-colors"
                     >
-                      {vehicle.imageUrls?.[0] && <div className="relative h-36 w-full bg-gray-50"><Image src={vehicle.imageUrls[0]} alt={`${name} ${vehicle.year}`} fill loading="lazy" className="object-contain" sizes="(max-width: 640px) 100vw, 33vw" /></div>}
+                      {vehicle.imageUrls?.[0] && <div className="relative h-36 w-full bg-gray-50"><Image src={vehicle.imageUrls[0]} alt={name} fill loading="lazy" className="object-contain" sizes="(max-width: 640px) 100vw, 33vw" /></div>}
                       <div className="flex flex-1 flex-col gap-1 p-4">
                         <span className="font-bold text-[#0D2B2B]">{isHe ? `${name} להשכרה` : `${name} rental`}</span>
-                        <span className="text-sm text-gray-600">{[kind, vehicle.seats ? `${vehicle.seats} ${isHe ? 'מושבים' : 'seats'}` : '', vehicle.year].filter(Boolean).join(' · ')}</span>
+                        <span className="text-sm text-gray-600">{[kind, vehicle.seats ? `${vehicle.seats} ${isHe ? 'מושבים' : 'seats'}` : ''].filter(Boolean).join(' · ')}</span>
                         {(vehicle.displayPricePerDay ?? vehicle.pricePerDay) > 0 && <span className="text-sm font-semibold text-[#2D5F5F]">{isHe ? 'החל מ־' : 'From '}₪{(vehicle.displayPricePerDay ?? vehicle.pricePerDay).toLocaleString(isHe ? 'he-IL' : 'en-US')}{isHe ? ' ליום' : '/day'}</span>}
                         <span className="mt-1 text-sm font-bold text-[#2D5F5F] underline">{isHe ? 'בחירת תאריכים ובקשת השכרה' : 'Choose dates and request rental'}</span>
                       </div>

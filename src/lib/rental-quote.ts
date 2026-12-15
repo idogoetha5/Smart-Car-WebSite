@@ -105,7 +105,7 @@ export const RENTAL_EXTRA_PRESETS: RentalQuoteExtra[] = [
 export function emptyRentalVehicle(): RentalQuoteVehicle {
   return {
     name: '',
-    year: new Date().getFullYear().toString(),
+    year: '',
     category: '',
     imageUrl: '',
     dailyPrice: 0,
@@ -533,7 +533,7 @@ export function rentalQuoteBodyHTML(data: RentalQuoteData): string {
   const vehicleCards = activeVehicles
     .map((vehicle) => {
       const imageUrl = safeImageUrl(vehicle.imageUrl);
-      const subtitle = [vehicle.year, vehicle.category].filter(Boolean).join(' · ');
+      const subtitle = vehicle.category;
       return `<article class="vehicle">
         <div class="vehicle-photo">${imageUrl ? `<img src="${imageUrl}" alt="">` : '<span class="car-fallback">🚗</span>'}</div>
         <div>

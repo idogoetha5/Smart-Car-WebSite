@@ -27,7 +27,7 @@ export async function GET(request: Request) {
     .limit(1)
     .maybeSingle();
 
-  const fleetModel = data ? [data.make, data.model, data.year].filter(Boolean).join(' ') : null;
+  const fleetModel = data ? [data.make, data.model].filter(Boolean).join(' ') : null;
   if (fleetModel) return NextResponse.json({ model: fleetModel });
 
   const { data: prev } = await supabase

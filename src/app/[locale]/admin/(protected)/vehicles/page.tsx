@@ -153,7 +153,6 @@ export default function AdminVehiclesPage() {
   const textFields: FieldDef[] = [
     { label: 'יצרן', key: 'make', type: 'text', placeholder: 'Kia' },
     { label: 'דגם', key: 'model', type: 'text', placeholder: 'Picanto' },
-    { label: 'שנה', key: 'year', type: 'number', placeholder: '2024' },
     { label: 'מחיר ליום ₪', key: 'price_per_day', type: 'number', placeholder: '150' },
     { label: 'מחיר לחודש ₪', key: 'price_per_month', type: 'number', placeholder: '2000' },
     { label: 'פיקדון ₪', key: 'deposit_amount', type: 'number', placeholder: '1500' },
@@ -363,7 +362,7 @@ export default function AdminVehiclesPage() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <h2 className="text-lg font-black text-[#0D2B2B]">{v.make} {v.model}</h2>
-                    <p className="mt-0.5 text-sm text-gray-500">{v.year} · {v.category} · {v.color_he || v.color || 'ללא צבע'}</p>
+                    <p className="mt-0.5 text-sm text-gray-500">{v.category} · {v.color_he || v.color || 'ללא צבע'}</p>
                   </div>
                   <button onClick={() => handleToggle(v.id, v.is_available)} aria-label={v.is_available ? 'הסר מהקטלוג הציבורי' : 'הצג בקטלוג הציבורי'} className={`min-h-10 rounded-full px-3 text-sm font-bold ${v.is_available ? 'bg-[#E5F3F3] text-[#2D5F5F]' : 'bg-gray-100 text-gray-600'}`}>
                     {v.is_available ? 'מוצג באתר' : 'צי פנימי'}
@@ -392,7 +391,7 @@ export default function AdminVehiclesPage() {
               <tbody className="divide-y divide-gray-50">
                 {filtered.map((v) => (
                   <tr key={v.id} className="hover:bg-gray-50 transition-colors">
-                    <td className="p-4 font-medium text-gray-900">{v.make} {v.model} <span className="text-xs text-gray-400 font-normal">{v.year}</span></td>
+                    <td className="p-4 font-medium text-gray-900">{v.make} {v.model}</td>
                     <td className="p-4 text-gray-600">{v.category}</td>
                     <td className="p-4 text-gray-600">{v.color_he || v.color || '—'}</td>
                     <td className="p-4 text-gray-700 font-semibold">₪{v.price_per_day}</td>

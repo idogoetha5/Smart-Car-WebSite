@@ -213,9 +213,10 @@ describe('rental quotation insurance coverage', () => {
 });
 
 describe('rental quotation vehicle year and manual entry', () => {
-  it('drops the model year from the document once it is removed', () => {
+  it('omits the model year even from an existing saved quote', () => {
     const withYear = generateRentalQuoteHTML(quote);
-    expect(withYear).toContain('2026 · Mini');
+    expect(withYear).not.toContain('2026 · Mini');
+    expect(withYear).toContain('Toyota Aygo X');
 
     const withoutYear = generateRentalQuoteHTML({
       ...quote,
@@ -227,12 +228,13 @@ describe('rental quotation vehicle year and manual entry', () => {
     expect(withoutYear).not.toContain('>2026<');
   });
 
-  it('keeps a year that differs from the inventory', () => {
+  it('does not display a manually overridden year', () => {
     const html = generateRentalQuoteHTML({
       ...quote,
       vehicles: [{ ...quote.vehicles[0], year: '2019' }],
     });
-    expect(html).toContain('2019 · Mini');
+    expect(html).not.toContain('2019 · Mini');
+    expect(html).toContain('Mini');
   });
 
   it('renders a vehicle typed by hand, with no year, category or photo', () => {

@@ -369,7 +369,6 @@ export default function VehiclesView() {
             <div className="mb-4 flex flex-wrap items-center gap-2">
               <Plate plate={open.licensePlate} />
               <StatusPill v={open} />
-              {open.year ? <span className="text-sm text-gray-500">{open.year}</span> : null}
               {open.color ? <span className="text-sm text-gray-500">{open.color}</span> : null}
             </div>
             <dl className="mb-5 grid grid-cols-2 gap-2 text-center sm:grid-cols-4">
@@ -430,7 +429,6 @@ export default function VehiclesView() {
             <label><span className={label}>יצרן *</span><input required value={form.make} onChange={(e) => setField('make', e.target.value)} className={field} placeholder="לדוגמה: Kia" /></label>
             <label><span className={label}>דגם *</span><input required value={form.model} onChange={(e) => setField('model', e.target.value)} className={field} placeholder="לדוגמה: Picanto" /></label>
             <label><span className={label}>מספר רישוי *</span><input required dir="ltr" value={form.licensePlate} onChange={(e) => setField('licensePlate', e.target.value)} className={field} placeholder="12-345-67" /></label>
-            <label><span className={label}>שנת ייצור *</span><input required type="number" min="1950" max={new Date().getFullYear() + 1} value={form.year} onChange={(e) => setField('year', e.target.value)} className={field} /></label>
             <label><span className={label}>מועד הטסט הבא *</span><input required type="date" value={form.testDueDate} onChange={(e) => setField('testDueDate', e.target.value)} className={field} /></label>
             <label><span className={label}>קילומטרים נוכחיים</span><input type="number" min="0" value={form.currentOdometerKm} onChange={(e) => setField('currentOdometerKm', e.target.value)} className={field} placeholder="לדוגמה: 45210" /></label>
             <label><span className={label}>צבע</span><input value={form.color} onChange={(e) => setField('color', e.target.value)} className={field} /></label>

@@ -9,7 +9,7 @@ const booking: BookingDocumentSource = { id: 'test-booking', customer_name: 'Syn
 describe('booking document from saved record', () => {
   it('prefills every saved field and exact total, without delivery or current inventory repricing', () => {
     const d = bookingDocumentData(booking, 'confirmation', '2026-12-10');
-    expect(d).toMatchObject({ documentMode: 'confirmation', customerName: 'Synthetic Customer', customerPhone: '0501234567', customerEmail: 'synthetic@example.test', pickupDate: '2026-12-10', returnDate: '2026-12-13', pickupTime: '11:00', returnTime: '12:00', vehicles: [{ name: 'Jaecoo 7', year: '2026', dailyPrice: 485, quantity: 1 }], deliveryFee: 0, insuranceCoverage: 'כיסוי ביטוחי בסיסי בהתאם לתנאי ההשכרה' });
+    expect(d).toMatchObject({ documentMode: 'confirmation', customerName: 'Synthetic Customer', customerPhone: '0501234567', customerEmail: 'synthetic@example.test', pickupDate: '2026-12-10', returnDate: '2026-12-13', pickupTime: '11:00', returnTime: '12:00', vehicles: [{ name: 'Jaecoo 7', year: '', dailyPrice: 485, quantity: 1 }], deliveryFee: 0, insuranceCoverage: 'כיסוי ביטוחי בסיסי בהתאם לתנאי ההשכרה' });
     expect(calculateRentalQuoteTotals(d).total).toBe(1455);
     expect(d.pickupLocation).not.toBe('herzliya');
     expect(d.returnLocation).not.toBe('airport');

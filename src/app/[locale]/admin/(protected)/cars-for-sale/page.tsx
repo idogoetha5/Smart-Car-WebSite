@@ -95,7 +95,6 @@ export default function AdminCarsForSalePage() {
   const fields = [
     { key: 'make',      label: isHe ? 'יצרן' : 'Make',      required: true,  type: 'text' },
     { key: 'model',     label: isHe ? 'דגם' : 'Model',      required: true,  type: 'text' },
-    { key: 'year',      label: isHe ? 'שנה' : 'Year',       required: true,  type: 'number' },
     { key: 'price',     label: isHe ? 'מחיר (₪)' : 'Price (₪)', required: true,  type: 'number' },
     { key: 'km',        label: isHe ? 'ק"מ' : 'KM',          required: false, type: 'number' },
     { key: 'color',     label: isHe ? 'צבע' : 'Color',       required: false, type: 'text' },
@@ -216,7 +215,7 @@ export default function AdminCarsForSalePage() {
               )}
               <div className="p-4">
                 <h3 className="font-bold text-lg text-gray-900">
-                  {car.year} {car.make} {car.model}
+                  {car.make} {car.model}
                 </h3>
                 <div className="flex flex-wrap gap-2 mt-2 mb-3 text-sm text-gray-500">
                   <span className="font-bold text-[#2D5F5F] text-base">₪{car.price.toLocaleString()}</span>

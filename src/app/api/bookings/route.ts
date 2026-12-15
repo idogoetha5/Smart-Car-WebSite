@@ -321,7 +321,7 @@ async function sendRequestReceivedEmail({
   // it confusing next to the model name. Staff still get it, since it's
   // relevant when matching against the full fleet.
   const vehicleNameCustomer = `${vehicle.make} ${vehicle.model}`;
-  const vehicleNameOffice = `${vehicle.year} ${vehicle.make} ${vehicle.model}`;
+  const vehicleNameOffice = `${vehicle.make} ${vehicle.model}`;
   const startDate = isEnglish ? formatDateEn(booking.pickup_date) : formatDateHe(booking.pickup_date);
   const endDate = isEnglish ? formatDateEn(booking.dropoff_date) : formatDateHe(booking.dropoff_date);
   const pickupLocation = formatLocationForCustomer(booking.pickup_location);

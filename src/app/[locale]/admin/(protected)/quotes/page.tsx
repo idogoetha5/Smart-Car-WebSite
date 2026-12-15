@@ -189,7 +189,7 @@ export function LeasingQuoteBuilder({ loginUrl = '/he/admin/login' }: { loginUrl
     if (!v) return;
     updateVehicle(i, {
       name: `${v.make} ${v.model}`,
-      year: String(v.year ?? ''),
+      year: '',
       // Monthly lease price + the car photo auto-fill from inventory.
       // מחירון יבואן / מקדמה are leasing-catalog figures not stored on the
       // vehicle, so they stay for manual entry.
@@ -458,7 +458,7 @@ export function LeasingQuoteBuilder({ loginUrl = '/he/admin/login' }: { loginUrl
                 >
                   <option value="">— בחירה ידנית —</option>
                   {inventory.map((iv) => (
-                    <option key={iv.id} value={iv.id}>{iv.make} {iv.model} {iv.year}</option>
+                    <option key={iv.id} value={iv.id}>{iv.make} {iv.model}</option>
                   ))}
                 </select>
 
@@ -466,7 +466,6 @@ export function LeasingQuoteBuilder({ loginUrl = '/he/admin/login' }: { loginUrl
                   <Field label="שם רכב" value={v.name} onChange={(val) => updateVehicle(i, { name: val })} />
                   <Field label="תת-כותרת" value={v.subtitle} onChange={(val) => updateVehicle(i, { subtitle: val })} />
                   <Field label="רמת גימור" value={v.trim} onChange={(val) => updateVehicle(i, { trim: val })} />
-                  <Field label="שנת דגם" value={v.year} onChange={(val) => updateVehicle(i, { year: val })} />
                   <Field label="מס' חודשים" value={String(v.months)} onChange={(val) => updateVehicle(i, { months: Number(val) || 0 })} type="number" />
                   <Field label="ק״מ לשנה" value={String(v.annualKm)} onChange={(val) => updateVehicle(i, { annualKm: Number(val) || 0 })} type="number" />
                   <Field label="מחירון יבואן ₪" value={String(v.listPrice)} onChange={(val) => updateVehicle(i, { listPrice: Number(val) || 0 })} type="number" />

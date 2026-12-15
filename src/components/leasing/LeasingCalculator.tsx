@@ -73,7 +73,7 @@ export default function LeasingCalculator({
             <option value="">{t('vehicle')}...</option>
             {vehicles.map((v) => (
               <option key={v.id} value={v.id}>
-                {v.year} {v.make} {v.model} – ₪{v.pricePerMonth}/{t('months')}
+                {v.make} {v.model} – ₪{v.pricePerMonth}/{t('months')}
               </option>
             ))}
           </select>

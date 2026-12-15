@@ -110,8 +110,8 @@ export default function VehicleCard({ vehicle: initialVehicle, variants = [], di
               key={currentImg}
               src={currentImg}
               alt={isHe
-                ? `${vehicle.year} ${vehicle.make} ${vehicle.model} — תמונה ${imgIdx + 1} מתוך ${images.length}`
-                : `${vehicle.year} ${vehicle.make} ${vehicle.model} — image ${imgIdx + 1} of ${images.length}`}
+                ? `${vehicle.make} ${vehicle.model} — תמונה ${imgIdx + 1} מתוך ${images.length}`
+                : `${vehicle.make} ${vehicle.model} — image ${imgIdx + 1} of ${images.length}`}
               fill
               priority={priority && imgIdx === 0}
               loading={priority ? undefined : 'lazy'}
