@@ -88,6 +88,7 @@ const HEBREW_MODEL_ALIASES: Readonly<Record<string, string>> = {
   'chevrolet traverse': 'שברולט טראוורס',
   'bmw x1': 'ב.מ.וו X1',
   'audi a3 sportback': 'אודי A3 ספורטבק',
+  'audi q5': 'אודי Q5',
   'bmw series 5': 'ב.מ.וו סדרה 5',
   'bmw series 1': 'ב.מ.וו סדרה 1',
   'bmw x2': 'ב.מ.וו X2',

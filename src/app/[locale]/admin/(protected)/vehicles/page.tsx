@@ -4,10 +4,12 @@ import { useMemo, useState } from 'react';
 import useSWR from 'swr';
 import { HttpError, fetcher } from '@/lib/swr';
 import Link from 'next/link';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
 import { Pencil, Trash2, X } from 'lucide-react';
 import VehicleImageUpload from '@/components/admin/VehicleImageUpload';
+import { composeVehicleGallery } from '@/lib/admin-vehicle-gallery';
 
 const CATEGORIES = ['MINI', 'ECONOMY', 'COMPACT', 'SEDAN', 'CROSSOVER', 'SUV', 'LUXURY', 'VAN', 'COMMERCIAL', 'ELECTRIC'];
 const FUEL_TYPES = ['GASOLINE', 'DIESEL', 'ELECTRIC', 'HYBRID'];
@@ -38,6 +40,7 @@ export default function AdminVehiclesPage() {
   const [editVehicle, setEditVehicle] = useState<Vehicle | null>(null);
   const [form, setForm] = useState<VehicleForm>({ ...EMPTY_VEHICLE });
   const [imageUrl, setImageUrl] = useState('');
+  const [additionalImages, setAdditionalImages] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -87,6 +90,7 @@ export default function AdminVehiclesPage() {
       description_en: v.description_en ?? '',
     });
     setImageUrl((v.image_urls ?? [])[0] ?? '');
+    setAdditionalImages([]);
     setShowAddForm(false);
   };
 
@@ -95,6 +99,7 @@ export default function AdminVehiclesPage() {
     setEditVehicle(null);
     setForm({ ...EMPTY_VEHICLE });
     setImageUrl('');
+    setAdditionalImages([]);
     setShowAddForm(true);
   };
 
@@ -119,7 +124,7 @@ export default function AdminVehiclesPage() {
     if (saving || uploading) return;
     setSaving(true);
     setSaveError('');
-    const payload = { ...form, display_price_per_day: form.display_price_per_day === '' ? null : Number(form.display_price_per_day), minimum_daily_price: form.minimum_daily_price === '' ? null : Number(form.minimum_daily_price), image_urls: imageUrl ? [imageUrl, ...form.image_urls.slice(1)] : form.image_urls.slice(1) };
+    const payload = { ...form, display_price_per_day: form.display_price_per_day === '' ? null : Number(form.display_price_per_day), minimum_daily_price: form.minimum_daily_price === '' ? null : Number(form.minimum_daily_price), image_urls: composeVehicleGallery(imageUrl, form.image_urls, additionalImages) };
     try {
       const response = await fetch(editVehicle ? `/api/admin/vehicles/${editVehicle.id}` : '/api/admin/vehicles', {
         method: editVehicle ? 'PATCH' : 'POST',
@@ -207,7 +212,21 @@ export default function AdminVehiclesPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2"><VehicleImageUpload value={imageUrl} onChange={setImageUrl} onBusyChange={setUploading} disabled={saving} /></div>
+              <div className="sm:col-span-2"><VehicleImageUpload value={imageUrl} onChange={setImageUrl} onBusyChange={setUploading} disabled={saving || uploading} /></div>
+              <div className="sm:col-span-2 space-y-2">
+                {form.image_urls.length > 1 && <p className="text-xs text-gray-600">{form.image_urls.length - 1} תמונות קיימות בגלריה יישמרו ללא שינוי.</p>}
+                {additionalImages.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" aria-label="תמונות חדשות בגלריה">
+                    {additionalImages.map((url, index) => (
+                      <div key={url} className="relative rounded-xl border border-gray-200 bg-white overflow-hidden">
+                        <div className="relative h-24"><Image src={url} alt={`תמונה נוספת ${index + 1}`} fill sizes="160px" className="object-contain" unoptimized /></div>
+                        <button type="button" aria-label={`הסרת תמונה נוספת ${index + 1} מהטופס`} disabled={saving || uploading} onClick={() => setAdditionalImages(prev => prev.filter(value => value !== url))} className="absolute top-1 left-1 rounded-lg bg-white p-1 text-gray-600 shadow hover:text-red-600 disabled:opacity-40"><X className="h-4 w-4" /></button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                <VehicleImageUpload additional value="" onChange={url => { if (url) setAdditionalImages(prev => prev.includes(url) ? prev : [...prev, url]); }} onBusyChange={setUploading} disabled={saving || uploading} />
+              </div>
               {/* Text / number fields */}
               {textFields.map(f => (
                 <div key={f.key}>

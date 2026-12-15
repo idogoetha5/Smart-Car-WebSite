@@ -12,14 +12,16 @@ interface Props {
   onBusyChange: (busy: boolean) => void;
   isHe?: boolean;
   disabled?: boolean;
+  additional?: boolean;
 }
 
-export default function VehicleImageUpload({ value, onChange, onBusyChange, isHe = true, disabled = false }: Props) {
+export default function VehicleImageUpload({ value, onChange, onBusyChange, isHe = true, disabled = false, additional = false }: Props) {
   const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const previewUrl = resolveVehicleImageUrl(value);
+  const label = additional ? (isHe ? 'הוספת תמונה לגלריה' : 'Add gallery photo') : (isHe ? 'תמונת הרכב' : 'Vehicle photo');
 
   const upload = async (file?: File) => {
     if (!file || busy || disabled) return;
@@ -48,14 +50,14 @@ export default function VehicleImageUpload({ value, onChange, onBusyChange, isHe
   };
 
   return (
-    <section className="space-y-3 rounded-2xl border border-[#dce8e8] bg-[#f6f9f9] p-4" aria-label={isHe ? 'תמונת הרכב' : 'Vehicle photo'} aria-busy={busy}>
-      <div className="flex items-center gap-2 text-sm font-bold text-[#0D2B2B]"><Camera className="h-5 w-5" aria-hidden="true" />{isHe ? 'תמונת הרכב' : 'Vehicle photo'}</div>
+    <section className="space-y-3 rounded-2xl border border-[#dce8e8] bg-[#f6f9f9] p-4" aria-label={label} aria-busy={busy}>
+      <div className="flex items-center gap-2 text-sm font-bold text-[#0D2B2B]"><Camera className="h-5 w-5" aria-hidden="true" />{label}</div>
       {previewUrl && <div className="relative h-44 overflow-hidden rounded-xl bg-white"><Image src={previewUrl} alt={isHe ? 'התמונה שנבחרה לרכב' : 'Selected vehicle photo'} fill sizes="(max-width: 640px) 100vw, 600px" className="object-contain" unoptimized /></div>}
       <input ref={inputRef} id={id} type="file" accept="image/*" className="sr-only" disabled={busy || disabled} aria-describedby={`${id}-help`} onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; void upload(file); }} />
       <div className="flex gap-2">
         <button type="button" disabled={busy || disabled} onClick={() => inputRef.current?.click()} className="flex min-h-14 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-[#b9cece] bg-white px-3 text-sm font-bold text-[#2D5F5F] transition hover:bg-[#eef6f6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5F5F] disabled:opacity-60">
           {busy ? <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" /> : <ImagePlus className="h-5 w-5 shrink-0" aria-hidden="true" />}
-          {busy ? (isHe ? 'מעלה תמונה…' : 'Uploading…') : value ? (isHe ? 'החלפת תמונה' : 'Replace photo') : (isHe ? 'בחירת תמונה מהטלפון' : 'Choose a photo')}
+          {busy ? (isHe ? 'מעלה תמונה…' : 'Uploading…') : value ? (isHe ? 'החלפת תמונה' : 'Replace photo') : additional ? (isHe ? 'בחר תמונה נוספת' : 'Choose another photo') : (isHe ? 'בחירת תמונה מהטלפון' : 'Choose a photo')}
         </button>
         {value && <button type="button" disabled={busy || disabled} onClick={() => onChange('')} aria-label={isHe ? 'הסרת התמונה מהטופס' : 'Remove photo from form'} className="flex min-h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-red-600 disabled:opacity-50"><Trash2 className="h-5 w-5" /></button>}
       </div>

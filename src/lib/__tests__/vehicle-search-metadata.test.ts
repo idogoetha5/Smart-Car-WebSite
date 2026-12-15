@@ -90,7 +90,7 @@ describe('verified Hebrew aliases retain established titles and official names',
     ['Kia', 'Sportage', "קיה ספורטאז'"], ['Mitsubishi', 'Eclipse Cross', 'מיצובישי אקליפס קרוס'],
     ['Kia', 'Sorento', 'קיה סורנטו'], ['Chery', 'Tiggo 8', "צ'רי טיגו 8"],
     ['Chevrolet', 'Traverse', 'שברולט טראוורס'], ['BMW', 'X1', 'ב.מ.וו X1'],
-    ['Audi', 'A3 Sportback', 'אודי A3 ספורטבק'], ['BMW', 'Series 5', 'ב.מ.וו סדרה 5'],
+    ['Audi', 'A3 Sportback', 'אודי A3 ספורטבק'], ['Audi', 'Q5', 'אודי Q5'], ['BMW', 'Series 5', 'ב.מ.וו סדרה 5'],
     ['BMW', 'Series 1', 'ב.מ.וו סדרה 1'], ['BMW', 'X2', 'ב.מ.וו X2'],
     ['Mercedes', 'C180', 'מרצדס C180'],
   ];
