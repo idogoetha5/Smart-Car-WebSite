@@ -14,7 +14,7 @@ import { Toast } from '@/components/ui/Toast';
 import DatePickerInput from '@/components/ui/DatePickerInput';
 import BookingNotices from '@/components/booking/BookingNotices';
 import { bookingSchema, type BookingInput } from '@/lib/validations';
-import { calculateTotalDays } from '@/lib/utils';
+import { rentalBillableDays } from '@/lib/rental-duration';
 import { getSeasonalPrice, getSeasonalPriceRange, rentalDurationDiscount, cappedRentalCoupon } from '@/lib/seasonal';
 import { usePricingConfig } from '@/hooks/usePricingConfig';
 import type { Vehicle } from '@/types';
@@ -454,7 +454,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
 
   const totalDays =
     pickupDate && dropoffDate && dropoffDate > pickupDate
-      ? calculateTotalDays(new Date(pickupDate), new Date(dropoffDate))
+      ? rentalBillableDays(pickupDate, dropoffDate, pickupTime, returnTime)
       : 0;
 
   const { config: pricingConfig } = usePricingConfig();
@@ -463,8 +463,8 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
   // boundary (e.g. June → July) shows the correct total, not just the
   // pickup day's rate applied to every night.
   const { subtotal, avgPricePerDay: pricePerDay } =
-    pickupDate && dropoffDate
-      ? getSeasonalPriceRange(vehicle, pricingConfig, new Date(pickupDate), new Date(dropoffDate))
+    totalDays > 0
+      ? getSeasonalPriceRange(vehicle, pricingConfig, new Date(pickupDate), new Date(dropoffDate), { pickupTime, returnTime })
       : { subtotal: 0, avgPricePerDay: getSeasonalPrice(vehicle, pricingConfig, pickupDate ? new Date(pickupDate) : undefined) };
   const discountPct = totalDays >= 60 ? 15 : totalDays >= 30 ? 10 : totalDays >= 14 ? 7 : 0;
   const discount = rentalDurationDiscount(vehicle, subtotal, totalDays, discountPct);

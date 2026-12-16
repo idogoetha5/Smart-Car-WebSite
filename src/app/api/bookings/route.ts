@@ -10,6 +10,7 @@ import { checkRateLimit } from '@/lib/ratelimit';
 import { getSeasonalPriceRange, rentalDurationDiscount, type PricingVehicle } from '@/lib/seasonal';
 import { getActiveSeasons, getOverridesForVehicle } from '@/lib/db/pricing';
 import { bookingRequestSchema } from '@/lib/validations';
+import { DEFAULT_RENTAL_TIME, rentalBillableDays } from '@/lib/rental-duration';
 import { readJsonBody } from '@/lib/request-body';
 import { normalizeEmail } from '@/lib/email';
 import { sendTemplateEmail } from '@/lib/email-delivery';
@@ -140,9 +141,12 @@ export async function POST(request: NextRequest) {
   // group / similar vehicle). Admin approval is an office decision recorded atomically
   // (see api/admin/bookings/[id]/route.ts).
 
-  const totalDays = Math.ceil(
-    (new Date(dropoffDate).getTime() - new Date(pickupDate).getTime()) / (1000 * 60 * 60 * 24)
-  );
+  const pickupTime = input.pickup_time ?? DEFAULT_RENTAL_TIME;
+  const returnTime = input.return_time ?? DEFAULT_RENTAL_TIME;
+  const totalDays = rentalBillableDays(pickupDate, dropoffDate, pickupTime, returnTime);
+  if (totalDays <= 0) {
+    return NextResponse.json({ error: 'Invalid pickup or return date/time' }, { status: 400 });
+  }
 
   // Fetch vehicle to calculate server-side price
   const { data: vehicle, error: vehicleError } = await supabase
@@ -178,7 +182,8 @@ export async function POST(request: NextRequest) {
     vehicleForPricing,
     { seasons, overrides },
     new Date(pickupDate),
-    new Date(dropoffDate)
+    new Date(dropoffDate),
+    { pickupTime, returnTime },
   );
   const discountPct = totalDays >= 60 ? 15 : totalDays >= 30 ? 10 : totalDays >= 14 ? 7 : 0;
   const serverDiscount = rentalDurationDiscount(vehicleForPricing, subtotal, totalDays, discountPct);
@@ -233,8 +238,8 @@ export async function POST(request: NextRequest) {
       total_days:          totalDays,
       total_price:         serverTotalPrice,
       price_per_day:       serverPricePerDay,
-      pickup_time:         input.pickup_time ?? '09:00',
-      return_time:         input.return_time ?? '09:00',
+      pickup_time:         pickupTime,
+      return_time:         returnTime,
       status:              'PENDING',
     }])
     .select()

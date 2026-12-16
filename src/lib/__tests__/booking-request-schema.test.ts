@@ -25,6 +25,10 @@ function validPayload(overrides: Record<string, unknown> = {}) {
 }
 
 describe('bookingRequestSchema', () => {
+  it.each(['24:00','25:00','12:60','99:99'])('rejects an invalid clock time %s', value => {
+    expect(bookingRequestSchema.safeParse(validPayload({ pickup_time:value })).success).toBe(false);
+    expect(bookingRequestSchema.safeParse(validPayload({ return_time:value })).success).toBe(false);
+  });
   it('requires one of the two driver age groups and rejects a birth date', () => {
     expect(bookingRequestSchema.safeParse(validPayload({ driverAgeRange: undefined })).success).toBe(false);
     expect(bookingRequestSchema.safeParse(validPayload({ driverAgeRange: 'under-21' })).success).toBe(false);

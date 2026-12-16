@@ -57,6 +57,18 @@ describe('public staged rental request', () => {
     expect(host.textContent).not.toContain('850');
     expect(fetch).not.toHaveBeenCalled();
   });
+  it.each(['he','en'])('recomputes the estimate when a later return time creates an additional day (%s)', async (locale) => {
+    mocks.locale = locale;
+    await act(async () => root.render(createElement(BookingForm, { vehicle, initialLocation:'herzliya', initialReturnLocation:'telaviv', initialPickupDate:'2030-12-29', initialReturnDate:'2030-12-31' })));
+    expect(host.textContent).toContain('₪500');
+    const pickup = host.querySelector<HTMLSelectElement>('#pickup-time')!;
+    const returned = host.querySelector<HTMLSelectElement>('#return-time')!;
+    await act(async () => { pickup.value = '08:00'; pickup.dispatchEvent(new Event('change', { bubbles:true })); returned.value = '18:00'; returned.dispatchEvent(new Event('change', { bubbles:true })); });
+    expect(host.textContent).toContain('₪750');
+    await act(async () => { returned.value = '08:00'; returned.dispatchEvent(new Event('change', { bubbles:true })); });
+    expect(host.textContent).toContain('₪500');
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it('shows the airport surcharge only for an airport pickup or return, including before dates', async () => {
     await render('herzliya', false);
     expect(airportVisible()).toBe(false);

@@ -4,15 +4,24 @@ import { bookingDocumentHref } from '@/lib/admin-bookings';
 import { calculateRentalQuoteTotals } from '@/lib/rental-quote';
 import { rentalQuoteEmailContent } from '@/lib/rental-quote-email';
 
-const booking: BookingDocumentSource = { id: 'test-booking', customer_name: 'Synthetic Customer', customer_phone: '0501234567', customer_email: 'synthetic@example.test', pickup_date: '2026-12-10', dropoff_date: '2026-12-13', pickup_time: '11:00:00', return_time: '12:00:00', pickup_location: 'herzliya', dropoff_location: 'airport', total_days: 3, total_price: 1455, price_per_day: 485, consent_locale: 'he', vehicle: { make: 'Jaecoo', model: '7', year: 2026, category: 'SUV' } };
+const booking: BookingDocumentSource = { id: 'test-booking', customer_name: 'Synthetic Customer', customer_phone: '0501234567', customer_email: 'synthetic@example.test', pickup_date: '2026-12-10', dropoff_date: '2026-12-13', pickup_time: '11:00:00', return_time: '11:00:00', pickup_location: 'herzliya', dropoff_location: 'airport', total_days: 3, total_price: 1455, price_per_day: 485, consent_locale: 'he', vehicle: { make: 'Jaecoo', model: '7', year: 2026, category: 'SUV' } };
 
 describe('booking document from saved record', () => {
   it('prefills every saved field and exact total, without delivery or current inventory repricing', () => {
     const d = bookingDocumentData(booking, 'confirmation', '2026-12-10');
-    expect(d).toMatchObject({ documentMode: 'confirmation', customerName: 'Synthetic Customer', customerPhone: '0501234567', customerEmail: 'synthetic@example.test', pickupDate: '2026-12-10', returnDate: '2026-12-13', pickupTime: '11:00', returnTime: '12:00', vehicles: [{ name: 'Jaecoo 7', year: '', dailyPrice: 485, quantity: 1 }], deliveryFee: 0, insuranceCoverage: 'כיסוי ביטוחי בסיסי בהתאם לתנאי ההשכרה' });
+    expect(d).toMatchObject({ documentMode: 'confirmation', customerName: 'Synthetic Customer', customerPhone: '0501234567', customerEmail: 'synthetic@example.test', pickupDate: '2026-12-10', returnDate: '2026-12-13', pickupTime: '11:00', returnTime: '11:00', vehicles: [{ name: 'Jaecoo 7', year: '', dailyPrice: 485, quantity: 1 }], deliveryFee: 0, insuranceCoverage: 'כיסוי ביטוחי בסיסי בהתאם לתנאי ההשכרה' });
     expect(calculateRentalQuoteTotals(d).total).toBe(1455);
     expect(d.pickupLocation).not.toBe('herzliya');
     expect(d.returnLocation).not.toBe('airport');
+  });
+  it('counts an extra partial day but never silently increases the saved total for older bookings', () => {
+    const legacy = bookingDocumentData({ ...booking, pickup_date:'2026-12-29', dropoff_date:'2026-12-31', pickup_time:'08:00:00', return_time:'18:00:00', total_days:2, total_price:970 }, 'confirmation');
+    expect(calculateRentalQuoteTotals(legacy)).toMatchObject({ days:3 });
+    expect(calculateRentalQuoteTotals(legacy).total).toBeCloseTo(970);
+    expect(legacy.notes).toContain('הסכום הכולל השמור לא השתנה');
+    const current = bookingDocumentData({ ...booking, pickup_date:'2026-12-29', dropoff_date:'2026-12-31', pickup_time:'08:00:00', return_time:'18:00:00', total_days:3, total_price:1455 }, 'confirmation');
+    expect(calculateRentalQuoteTotals(current)).toMatchObject({ days:3, total:1455 });
+    expect(current.vehicles[0].dailyPrice).toBe(485);
   });
   it('uses the original booked gallery image without changing the booked price', () => {
     const d = bookingDocumentData({ ...booking, vehicle_id: 'exact-variant', vehicle: { ...booking.vehicle, image_urls: ['', '/images/vehicle-gallery/jaecoo-7-2025-front-v2.webp'] } }, 'quote');

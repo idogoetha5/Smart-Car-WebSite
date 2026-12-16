@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parsePhoneNumber, isValidPhoneNumber } from 'libphonenumber-js';
+import { RENTAL_TIME_PATTERN } from '@/lib/rental-duration';
 
 export function isValidInternationalPhone(value: string): boolean {
   const cleaned = value.trim();
@@ -89,8 +90,8 @@ export const bookingRequestSchema = z
     additionalDriverName: z.string().max(100).optional(),
 
     locale: z.enum(['he', 'en']).optional(),
-    pickup_time: z.string().regex(/^\d{2}:\d{2}$/, 'Invalid pickup time').optional(),
-    return_time: z.string().regex(/^\d{2}:\d{2}$/, 'Invalid return time').optional(),
+    pickup_time: z.string().regex(RENTAL_TIME_PATTERN, 'Invalid pickup time').optional(),
+    return_time: z.string().regex(RENTAL_TIME_PATTERN, 'Invalid return time').optional(),
 
     manualMatchRequired: z.boolean().optional(),
     // Marketing parameters only. Narrowed again server-side to a fixed

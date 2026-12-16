@@ -1,4 +1,5 @@
 import type { Vehicle } from '@/types';
+import { rentalBillableDays } from '@/lib/rental-duration';
 
 export type PricingVehicle = Pick<Vehicle, 'id' | 'pricePerDay' | 'minimumDailyPrice'>;
 
@@ -138,12 +139,13 @@ export function getSeasonalPriceRange(
   vehicle: PricingVehicle,
   config: PricingConfig,
   pickupDate: Date,
-  dropoffDate: Date
+  dropoffDate: Date,
+  times?: { pickupTime: string; returnTime: string },
 ): { subtotal: number; days: number; avgPricePerDay: number; sameSeasonThroughout: boolean } {
-  const days = Math.max(
-    1,
-    Math.ceil((dropoffDate.getTime() - pickupDate.getTime()) / (1000 * 60 * 60 * 24))
-  );
+  const days = times
+    ? rentalBillableDays(pickupDate.toISOString().slice(0, 10), dropoffDate.toISOString().slice(0, 10), times.pickupTime, times.returnTime)
+    : Math.max(1, Math.ceil((dropoffDate.getTime() - pickupDate.getTime()) / 86_400_000));
+  if (days <= 0) return { subtotal: 0, days: 0, avgPricePerDay: getSeasonalPrice(vehicle, config, pickupDate), sameSeasonThroughout: true };
 
   let subtotal = 0;
   let firstSeasonKey: string | null = null;
@@ -151,7 +153,7 @@ export function getSeasonalPriceRange(
 
   for (let i = 0; i < days; i++) {
     const day = new Date(pickupDate);
-    day.setDate(day.getDate() + i);
+    day.setUTCDate(day.getUTCDate() + i);
     const seasonKey = resolveSeason(day, config.seasons)?.id ?? 'regular';
     if (firstSeasonKey === null) firstSeasonKey = seasonKey;
     else if (seasonKey !== firstSeasonKey) sameSeasonThroughout = false;

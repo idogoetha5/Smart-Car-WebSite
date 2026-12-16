@@ -24,7 +24,7 @@ export function bookingDocumentData(b: BookingDocumentSource, mode: RentalDocume
     return branch ? (he ? branch.nameHe : branch.nameEn) : raw;
   };
   const pickupDate = date(b.pickup_date), returnDate = date(b.dropoff_date);
-  const days = calculateRentalDays(pickupDate, returnDate);
+  const days = calculateRentalDays(pickupDate, returnDate, time(b.pickup_time), time(b.return_time));
   const total = amount(b.total_price), base = amount(b.price_per_day);
   const selected = [...new Set(Array.isArray(b.extras) ? b.extras : [])];
   // The site's rental terms include basic cover, and the booking form stores
@@ -44,7 +44,7 @@ export function bookingDocumentData(b: BookingDocumentSource, mode: RentalDocume
   const dailyPrice = exact ? base! : total !== null ? total / days : base ?? 0;
   const extras = presets.map(e => bundled && e.selected ? { ...e, price: 0, billing: 'flat' as const, labelHe: `${e.labelHe} (כלול בסכום השמור)`, labelEn: `${e.labelEn} (included in saved total)` } : e);
   const sourceNote = he ? `מסמך עבור בקשת השכרה #${numericOrderReference(b.id)}.` : `Document for rental request #${numericOrderReference(b.id)}.`;
-  const notes = [sourceNote, bundled ? (he ? 'מחיר יומי ממוצע משקף את הסכום הכולל שנשמר, כולל התוספות המסומנות.' : 'Average daily price reflects the saved total, including selected extras.') : '', total === null ? (he ? 'לא נשמר סכום כולל; יש לאמת את המחיר לפני שליחה.' : 'No saved total; verify the price before sending.') : ''].filter(Boolean).join('\n');
+  const notes = [sourceNote, bundled ? (he ? 'מחיר יומי ממוצע משקף את הסכום הכולל שנשמר, כולל התוספות המסומנות.' : 'Average daily price reflects the saved total, including selected extras.') : '', b.total_days && b.total_days !== days ? (he ? 'משך ההשכרה מחושב לפי שעות האיסוף וההחזרה; הסכום הכולל השמור לא השתנה.' : 'Duration reflects the pickup and return times; the saved total remains unchanged.') : '', total === null ? (he ? 'לא נשמר סכום כולל; יש לאמת את המחיר לפני שליחה.' : 'No saved total; verify the price before sending.') : ''].filter(Boolean).join('\n');
   return {
     quoteNumber: rentalQuoteNumber(), date: today, validUntil: addIsoDays(today, 30), locale, documentMode: mode,
     customerName: b.customer_name ?? '', customerPhone: b.customer_phone ?? '', customerEmail: b.customer_email ?? '',
