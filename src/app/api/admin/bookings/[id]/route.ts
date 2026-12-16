@@ -1,3 +1,5 @@
+import { WHATSAPP_NUMBER } from '@/lib/constants';
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -8,15 +10,7 @@ import { formatLocationForCustomer } from '@/lib/location-display';
 import { numericOrderReference } from '@/lib/order-reference';
 import { sendBookingCustomerEmail } from '@/lib/booking-customer-email';
 
-// TEMPORARY (2026-07-20): there is no working online payment link yet.
-// HYP_TERMINAL/HYP_PASSP/HYP_REFERER exist in Vercel (Hyp/YaadPay clearing
-// credentials) but the integration needs a HYP_KEY we don't have, plus
-// real testing in Hyp's sandbox before it touches real money — not
-// something to guess and ship. Once that's built, this should generate
-// a real Hyp hosted-payment-page link instead, AND the "Post-transaction
-// address" callback URLs must be reconfigured in the Hyp Portal to point
-// at the final smartcar.co.il domain (not this Vercel one) once the
-// domain migration lands — see smartcar_icloud_git_corruption.md memory.
+// Booking deposit links use the shared business WhatsApp number.
 const EXTRAS_LABELS_HE: Record<string, string> = {
   insurance: '🛡️ הפחתה או ביטול השתתפות בנזק',
   highway6:  '🛣️ חבילת כביש 6 ומנהרות',
@@ -40,7 +34,7 @@ function whatsappDepositLink(orderId: string, locale: 'he' | 'en'): string {
   const text = locale === 'en'
     ? `Hello, I would like to pay the deposit for booking #${orderId}`
     : `שלום, אני רוצה לשלם מקדמה עבור ההזמנה שלי מספר #${orderId}`;
-  return `https://wa.me/97299509757?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 
 /** Only the fields the confirmation template actually reads. */
@@ -218,6 +212,11 @@ export async function PATCH(
     }
   }
 
+  await audit(({
+    CONFIRMED:'אישור הזמנה', REJECTED:'סירוב להזמנה', PENDING:'החזרת הזמנה להמתנה',
+    CANCELLED:'ביטול הזמנה', ACTIVE:'הפעלת הזמנה', COMPLETED:'סיום הזמנה',
+    CANCELLED_BY_CUSTOMER:'סימון ביטול על ידי לקוח',
+  } as Record<string,string>)[dbStatus] || 'עדכון הזמנה',id);
   const booking = { ...current, status: dbStatus };
 
   // "Booking confirmed — deposit due" email: sent exactly once, only by
@@ -256,5 +255,6 @@ export async function DELETE(
   const { id } = await params;
   const result = await deleteBookingCascade(id);
   if (!result.ok) return NextResponse.json({ error: result.error }, { status: 500 });
+  await audit('מחיקת הזמנה',id);
   return NextResponse.json({ success: true });
 }

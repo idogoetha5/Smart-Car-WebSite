@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { verifyAdminToken } from '@/lib/admin-auth';
@@ -26,5 +27,7 @@ export async function DELETE(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
   const { id } = await params;
-  return deleteCancelledTask(id);
+  const response = await deleteCancelledTask(id);
+  if(response.ok)await audit('מחיקת משימה',id);
+  return response;
 }

@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -50,5 +51,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
     .eq('id', id);
   if (error) return NextResponse.json({ error: 'server' }, { status: 500 });
   await logAccess(request, id, 'DELETE_CARD');
+  await audit('מחיקת פרטי תשלום',id);
   return NextResponse.json({ ok: true });
 }

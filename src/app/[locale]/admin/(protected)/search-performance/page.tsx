@@ -1,3 +1,4 @@
+import { requireOffice } from '@/lib/office-access';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { getSearchConsoleOverview } from '@/lib/search-console';
@@ -11,6 +12,7 @@ export default async function SearchPerformancePage({ params, searchParams }: {
   searchParams: Promise<{ days?: string }>;
 }) {
   const [{ locale }, filters] = await Promise.all([params, searchParams]);
+  await requireOffice(locale);
   const days = filters.days === '7' ? 7 : filters.days === '90' ? 90 : 28;
   const data = await getSearchConsoleOverview({ days, allQueries: true });
   const isHe = locale === 'he';

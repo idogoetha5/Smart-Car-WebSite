@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { revalidatePath } from 'next/cache';
@@ -41,6 +42,7 @@ export async function PATCH(
   const { data, error } = await supabase.from('vehicles').update(allowedFields).eq('id', id).select().single();
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   revalidatePath('/', 'layout');
+  await audit(Object.keys(allowedFields).some(key=>key.includes('price'))?'עדכון מחיר רכב':'עדכון רכב',id);
   return NextResponse.json(data);
 }
 
@@ -54,5 +56,6 @@ export async function DELETE(
   const { error } = await supabase.from('vehicles').delete().eq('id', id);
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   revalidatePath('/', 'layout');
+  await audit('מחיקת רכב',id);
   return NextResponse.json({ success: true });
 }
