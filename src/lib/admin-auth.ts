@@ -110,11 +110,11 @@ export async function officeSession(token: string, role: Role, agent = ''): Prom
   return session?.role === role && session.expires === expires ? session : null;
 }
 
-export async function verifyAdminToken(token: string): Promise<boolean> {
-  return !!(await officeSession(token, 'admin'));
+export async function verifyAdminToken(token: string, agent = ''): Promise<boolean> {
+  return !!(await officeSession(token, 'admin', agent));
 }
-export async function verifyInboxToken(token: string): Promise<boolean> {
-  return !!(await officeSession(token, 'inbox'));
+export async function verifyInboxToken(token: string, agent = ''): Promise<boolean> {
+  return !!(await officeSession(token, 'inbox', agent));
 }
 
 const DRIVER_TOKEN_MAX_AGE = 30 * 24 * 60 * 60; // 30 days — drivers stay logged in on their phone

@@ -2,7 +2,7 @@ import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
 import { locales, defaultLocale } from '../i18n';
 import { monitor } from '@/lib/office-security';
-import { officeSession, verifyAdminToken, verifyDriverToken } from '@/lib/admin-auth';
+import { officeSession, verifyAdminToken, verifyInboxToken, verifyDriverToken } from '@/lib/admin-auth';
 
 // Daniel's WhatsApp-inbox trial (see src/app/api/admin/whatsapp/inbox-login)
 // uses a separate, narrower cookie instead of the full admin session — both
@@ -215,10 +215,10 @@ async function gate(request:NextRequest) {
   if (/^\/(?:he|en)\/admin(?:\/|$)/.test(pathname) && !/^\/(?:he|en)\/admin\/(?:login|inbox-login)\/?$/.test(pathname)) {
     const agent=request.headers.get('user-agent') || '';
     request.headers.set('x-office-view', /^\/(?:he|en)\/admin\/inbox(?:\/|$)/.test(pathname) ? 'inbox' : 'admin');
-    const adminOk = await officeSession(request.cookies.get('admin_auth')?.value ?? '', 'admin',agent);
+    const adminOk = await verifyAdminToken(request.cookies.get('admin_auth')?.value ?? '', agent);
     if (!adminOk) {
       const inboxOk = /^\/(?:he|en)\/admin\/inbox(?:\/|$)/.test(pathname)
-        && await officeSession(request.cookies.get('inbox_auth')?.value ?? '', 'inbox',agent);
+        && await verifyInboxToken(request.cookies.get('inbox_auth')?.value ?? '', agent);
       if (!inboxOk) {
         const locale = pathname.split('/')[1] || defaultLocale;
         return NextResponse.redirect(new URL(`/${locale}/admin/login`, request.url));
