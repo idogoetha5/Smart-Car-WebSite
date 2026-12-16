@@ -1,4 +1,7 @@
-const TOKEN_MAX_AGE = 7 * 24 * 60 * 60; // 7 days in seconds
+// Fixed from sign-in, never renewed by page views. Existing v1 sessions retain
+// their old deadline so the longer lifetime cannot revive expired credentials.
+export const OFFICE_SESSION_SECONDS = 30 * 24 * 60 * 60;
+const LEGACY_SESSION_SECONDS = 7 * 24 * 60 * 60;
 
 function getSecret(): string {
   const secret =
@@ -43,7 +46,7 @@ function b64urlDecode(str: string): Uint8Array {
 
 export async function signAdminToken(): Promise<string> {
   const ts = Math.floor(Date.now() / 1000);
-  const payload = `admin:1:${ts}`;
+  const payload = `admin:2:${ts}`;
   const key = await getKey();
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
   return `${payload}.${b64urlEncode(sig)}`;
@@ -58,10 +61,12 @@ async function verifyTokenWithKind(token: string, kind: string): Promise<boolean
     if (!sigPart) return false;
 
     const parts = payloadPart.split(':');
-    if (parts[0] !== kind || parts[1] !== '1' || !parts[2]) return false;
-
-    const ts = parseInt(parts[2], 10);
-    if (isNaN(ts) || Math.floor(Date.now() / 1000) - ts > TOKEN_MAX_AGE) return false;
+    if (parts.length !== 3 || parts[0] !== kind || !/^\d+$/.test(parts[2])) return false;
+    const version = parts[1];
+    if (version !== '1' && version !== '2') return false;
+    const maxAge = version === '2' ? OFFICE_SESSION_SECONDS : LEGACY_SESSION_SECONDS;
+    const age = Math.floor(Date.now() / 1000) - Number(parts[2]);
+    if (age < 0 || age >= maxAge) return false;
 
     const key = await getKey();
     const sigBytes = b64urlDecode(sigPart);
@@ -87,7 +92,7 @@ export async function verifyAdminToken(token: string): Promise<boolean> {
  */
 export async function signInboxToken(): Promise<string> {
   const ts = Math.floor(Date.now() / 1000);
-  const payload = `inbox:1:${ts}`;
+  const payload = `inbox:2:${ts}`;
   const key = await getKey();
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
   return `${payload}.${b64urlEncode(sig)}`;
