@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -37,6 +38,7 @@ export async function PATCH(
     .single();
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   invalidatePricingConfigCache();
+  await audit('עדכון עונת תמחור',id);
   return NextResponse.json({ data: mapSeasonRow(data) });
 }
 
@@ -50,5 +52,6 @@ export async function DELETE(
   const { error } = await supabase.from('pricing_seasons').delete().eq('id', id);
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   invalidatePricingConfigCache();
+  await audit('מחיקת עונת תמחור',id);
   return NextResponse.json({ success: true });
 }

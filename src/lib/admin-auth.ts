@@ -1,3 +1,4 @@
+import { deviceLabel, digest, lookup, register, type Role, type Connection } from './office-security';
 // Fixed from sign-in, never renewed by page views. Existing v1 sessions retain
 // their old deadline so the longer lifetime cannot revive expired credentials.
 export const OFFICE_SESSION_SECONDS = 30 * 24 * 60 * 60;
@@ -44,62 +45,76 @@ function b64urlDecode(str: string): Uint8Array {
   return bytes;
 }
 
-export async function signAdminToken(): Promise<string> {
-  const ts = Math.floor(Date.now() / 1000);
-  const payload = `admin:2:${ts}`;
+type Browser = { agent: string; marker: string };
+async function start(role: Role, browser: Browser) {
+  const started = Math.floor(Date.now() / 1000);
+  const payload = `${role}:3:${started}:${crypto.randomUUID()}`;
   const key = await getKey();
   const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
-  return `${payload}.${b64urlEncode(sig)}`;
+  const token = `${payload}.${b64urlEncode(sig)}`;
+  await register(
+    {
+      id: await digest(token),
+      role,
+      started,
+      expires: started + OFFICE_SESSION_SECONDS,
+      label: deviceLabel(browser.agent),
+    },
+    browser.marker,
+  );
+  return token;
+}
+export async function signAdminToken(browser: Browser) {
+  return start('admin', browser);
+}
+export async function signInboxToken(browser: Browser) {
+  return start('inbox', browser);
 }
 
-async function verifyTokenWithKind(token: string, kind: string): Promise<boolean> {
+// Verify signature and fixed lifetime before consulting any server record.
+export async function officeSession(token: string, role: Role, agent = ''): Promise<Connection | null> {
+  if (!token || token.length > 240) return null;
+  const [payload, signature, extra] = token.split('.');
+  if (!signature || extra !== undefined) return null;
+  const parts = payload.split(':');
+  const version = parts[1];
+  if (parts[0] !== role || !/^\d+$/.test(parts[2])) return null;
+  if (version === '3') {
+    if (parts.length !== 4 || !/^[0-9a-f-]{36}$/.test(parts[3])) return null;
+  } else if (parts.length !== 3 || (version !== '1' && version !== '2')) return null;
+  const started = Number(parts[2]);
+  const expires = started + (version === '1' ? LEGACY_SESSION_SECONDS : OFFICE_SESSION_SECONDS);
+  const current = Math.floor(Date.now() / 1000);
+  if (started > current || current >= expires) return null;
   try {
-    const dot = token.lastIndexOf('.');
-    if (dot === -1) return false;
-    const payloadPart = token.slice(0, dot);
-    const sigPart = token.slice(dot + 1);
-    if (!sigPart) return false;
-
-    const parts = payloadPart.split(':');
-    if (parts.length !== 3 || parts[0] !== kind || !/^\d+$/.test(parts[2])) return false;
-    const version = parts[1];
-    if (version !== '1' && version !== '2') return false;
-    const maxAge = version === '2' ? OFFICE_SESSION_SECONDS : LEGACY_SESSION_SECONDS;
-    const age = Math.floor(Date.now() / 1000) - Number(parts[2]);
-    if (age < 0 || age >= maxAge) return false;
-
-    const key = await getKey();
-    const sigBytes = b64urlDecode(sigPart);
-    const sigBuffer: ArrayBuffer = sigBytes.buffer instanceof ArrayBuffer
-      ? sigBytes.buffer.slice(sigBytes.byteOffset, sigBytes.byteOffset + sigBytes.byteLength)
-      : new Uint8Array(sigBytes).buffer;
-    return await crypto.subtle.verify('HMAC', key, sigBuffer, new TextEncoder().encode(payloadPart));
+    const bytes = b64urlDecode(signature);
+    const signatureBytes = new Uint8Array(bytes);
+    if (b64urlEncode(signatureBytes.buffer) !== signature) return null;
+    if (
+      !(await crypto.subtle.verify(
+        'HMAC',
+        await getKey(),
+        signatureBytes,
+        new TextEncoder().encode(payload),
+      ))
+    )
+      return null;
   } catch {
-    return false;
+    return null;
   }
+  const id = await digest(token);
+  const session = await lookup(
+    id,
+    version === '3' ? undefined : { id, role, started, expires, label: deviceLabel(agent) },
+  );
+  return session?.role === role && session.expires === expires ? session : null;
 }
 
-export async function verifyAdminToken(token: string): Promise<boolean> {
-  return verifyTokenWithKind(token, 'admin');
+export async function verifyAdminToken(token: string, agent = ''): Promise<boolean> {
+  return !!(await officeSession(token, 'admin', agent));
 }
-
-/**
- * A narrower credential for Daniel's WhatsApp-inbox trial (see the plan) —
- * gated by a plain PIN rather than the password+TOTP admin login, and
- * accepted only by the whatsapp conversation routes, never by
- * verifyAdminToken. So a leaked inbox cookie exposes WhatsApp threads, not
- * bookings, leasing requests or pricing.
- */
-export async function signInboxToken(): Promise<string> {
-  const ts = Math.floor(Date.now() / 1000);
-  const payload = `inbox:2:${ts}`;
-  const key = await getKey();
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(payload));
-  return `${payload}.${b64urlEncode(sig)}`;
-}
-
-export async function verifyInboxToken(token: string): Promise<boolean> {
-  return verifyTokenWithKind(token, 'inbox');
+export async function verifyInboxToken(token: string, agent = ''): Promise<boolean> {
+  return !!(await officeSession(token, 'inbox', agent));
 }
 
 const DRIVER_TOKEN_MAX_AGE = 30 * 24 * 60 * 60; // 30 days — drivers stay logged in on their phone

@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -52,5 +53,6 @@ export async function DELETE(
   const supabase = createAdminClient();
   const { error } = await supabase.from('leasing_requests').delete().eq('id', id);
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
+  await audit('מחיקת פניית ליסינג',id);
   return NextResponse.json({ success: true });
 }

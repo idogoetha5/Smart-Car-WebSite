@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
       .in('vehicle_id', vehicle_ids);
     if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
     invalidatePricingConfigCache();
+    await audit('איפוס מחירים · '+vehicle_ids.length+' רכבים',season_id);
     return NextResponse.json({ success: true, affected: vehicle_ids.length });
   }
 
@@ -64,5 +66,6 @@ export async function POST(request: Request) {
 
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   invalidatePricingConfigCache();
+  await audit('עדכון מחירים · '+rows.length+' רכבים',season_id);
   return NextResponse.json({ success: true, affected: rows.length, data: (data ?? []).map(mapOverrideRow) });
 }

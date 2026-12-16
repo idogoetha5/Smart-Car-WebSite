@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -39,6 +40,7 @@ export async function PATCH(
     .single();
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   invalidatePricingConfigCache();
+  await audit('עדכון מחיר',id);
   return NextResponse.json({ data: mapOverrideRow(data) });
 }
 
@@ -52,5 +54,6 @@ export async function DELETE(
   const { error } = await supabase.from('vehicle_price_overrides').delete().eq('id', id);
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   invalidatePricingConfigCache();
+  await audit('מחיקת מחיר',id);
   return NextResponse.json({ success: true });
 }

@@ -1,6 +1,7 @@
+import { marker, deviceCookie, closeSessions, record } from '@/lib/office-security';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { OFFICE_SESSION_SECONDS, signAdminToken } from '@/lib/admin-auth';
+import { OFFICE_SESSION_SECONDS, signAdminToken, officeSession } from '@/lib/admin-auth';
 import { checkRateLimit } from '@/lib/ratelimit';
 import bcrypt from 'bcryptjs';
 import { verifyTotp } from '@/lib/totp';
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
   if (!success) {
     return NextResponse.json(
       { success: false, error: 'Too many attempts' },
-      { status: 429, headers: { 'Retry-After': String(retryAfter ?? 60) } }
+      { status: 429, headers: { 'Retry-After': String(retryAfter ?? 60) } },
     );
   }
 
@@ -33,10 +34,14 @@ export async function POST(request: Request) {
   if (passwordHash && isBcryptHash(passwordHash)) {
     passwordValid = await bcrypt.compare(password, passwordHash);
   } else if (plaintextPassword && process.env.NODE_ENV !== 'production') {
-    console.warn('[admin-login] ADMIN_PASSWORD_HASH not set — using plaintext comparison (insecure, dev-only)');
+    console.warn(
+      '[admin-login] ADMIN_PASSWORD_HASH not set — using plaintext comparison (insecure, dev-only)',
+    );
     passwordValid = password === plaintextPassword;
   } else {
-    console.error('[admin-login] ADMIN_PASSWORD_HASH is not set to a valid bcrypt hash — refusing all logins');
+    console.error(
+      '[admin-login] ADMIN_PASSWORD_HASH is not set to a valid bcrypt hash — refusing all logins',
+    );
     return NextResponse.json({ success: false, error: 'Server configuration error' }, { status: 500 });
   }
 
@@ -58,24 +63,32 @@ export async function POST(request: Request) {
       // Distinguishable from a wrong code on purpose: the client needs to know
       // to show the field. It reveals nothing — whether TOTP is on is not a
       // secret, and this is only reachable after the password already matched.
-      return NextResponse.json(
-        { success: false, error: 'totp_required' },
-        { status: 401 },
-      );
+      return NextResponse.json({ success: false, error: 'totp_required' }, { status: 401 });
     }
     if (!(await verifyTotp(totpSecret, code))) {
       return NextResponse.json({ success: false, error: 'totp_invalid' }, { status: 401 });
     }
   }
 
+  const cookieStore = await cookies();
+  const browser = {
+    agent: request.headers.get('user-agent') || '',
+    marker: marker(cookieStore.get(deviceCookie)?.value),
+  };
   let token: string;
   try {
-    token = await signAdminToken();
+    token = await signAdminToken(browser);
   } catch {
     return NextResponse.json({ success: false, error: 'Server configuration error' }, { status: 500 });
   }
 
-  const cookieStore = await cookies();
+  cookieStore.set(deviceCookie, browser.marker, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/',
+    maxAge: 90 * 86400,
+  });
   cookieStore.set('admin_auth', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -89,6 +102,17 @@ export async function POST(request: Request) {
 
 export async function DELETE() {
   const cookieStore = await cookies();
+  try {
+    const sessions = await Promise.all([
+      officeSession(cookieStore.get('admin_auth')?.value ?? '', 'admin'),
+      officeSession(cookieStore.get('inbox_auth')?.value ?? '', 'inbox'),
+    ]);
+    const active = sessions.filter((s) => s !== null);
+    await closeSessions(active);
+    await Promise.allSettled(active.map((s) => record(s, 'התנתקות')));
+  } catch {
+    return NextResponse.json({ success: false }, { status: 503 });
+  }
   cookieStore.delete('admin_auth');
   cookieStore.delete('inbox_auth');
   return NextResponse.json({ success: true });

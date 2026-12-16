@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -47,5 +48,7 @@ export async function POST(request: Request) {
     .single();
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   invalidatePricingConfigCache();
-  return NextResponse.json({ data: mapOverrideRow(data) });
+  const result = mapOverrideRow(data);
+  await audit('הוספת מחיר', result.id);
+  return NextResponse.json({ data: result });
 }

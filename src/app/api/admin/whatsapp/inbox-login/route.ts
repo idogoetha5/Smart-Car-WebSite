@@ -1,3 +1,4 @@
+import { marker, deviceCookie } from '@/lib/office-security';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { checkRateLimit } from '@/lib/ratelimit';
@@ -31,8 +32,24 @@ export async function POST(request: Request) {
     return NextResponse.json({ success: false }, { status: 401 });
   }
 
-  const token = await signInboxToken();
   const cookieStore = await cookies();
+  const browser = {
+    agent: request.headers.get('user-agent') || '',
+    marker: marker(cookieStore.get(deviceCookie)?.value),
+  };
+  let token: string;
+  try {
+    token = await signInboxToken(browser);
+  } catch {
+    return NextResponse.json({ success: false, error: 'Service unavailable' }, { status: 503 });
+  }
+  cookieStore.set(deviceCookie, browser.marker, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'strict',
+    path: '/',
+    maxAge: 90 * 86400,
+  });
   cookieStore.set('inbox_auth', token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

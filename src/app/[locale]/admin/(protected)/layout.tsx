@@ -1,12 +1,16 @@
+import { requireOfficeLayout } from '@/lib/office-access';
 import AdminSidebar from '@/components/layout/AdminSidebar';
 import AdminAppSetup from '@/components/admin/AdminAppSetup';
 import { ToastProvider } from '@/components/ui/AppToast';
 
-export default function AdminLayout({
+export default async function AdminLayout({
+  params,
   children,
 }: {
+  params: Promise<{ locale: string }>;
   children: React.ReactNode;
 }) {
+  await requireOfficeLayout((await params).locale);
   return (
     // `flex-col` below md so the compact bar sits above the content rather
     // than beside it; `md:flex-row` restores the desktop rail.

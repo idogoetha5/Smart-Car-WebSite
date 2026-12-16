@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { clearOfficeDrafts } from '@/lib/quote-drafts';
 import { clearBookingContext } from '@/lib/use-booking-context';
@@ -25,6 +25,7 @@ import {
   Users,
   Table2,
   ShieldAlert,
+  ShieldCheck,
   X,
 } from 'lucide-react';
 
@@ -37,11 +38,16 @@ import {
  * document sideways. On small screens it is now a compact bar plus a drawer
  * over the content.
  */
+function clearLocalData() {
+  try { clearOfficeDrafts(localStorage); } catch { /* Optional storage. */ }
+  clearBookingContext();
+}
+
 export default function AdminSidebar() {
   const t = useTranslations('admin');
   const locale = useLocale();
   const pathname = usePathname();
-  const router = useRouter();
+
   const isHe = locale === 'he';
 
   const [open, setOpen] = useState(false);
@@ -86,12 +92,59 @@ export default function AdminSidebar() {
     };
   }, [open]);
 
+  const [alerts, setAlerts] = useState(0);
+  const [logoutFailed, setLogoutFailed] = useState(false);
+  const [office, setOffice] = useState(false);
+  const securityPath = `/${locale}/admin/security`;
+
+  useEffect(() => {
+    let disposed = false;
+    let pending = false;
+    const check = async () => {
+      if (pending || document.hidden || disposed) return;
+      pending = true;
+      try {
+        const response = await fetch('/api/admin/security/status', { cache: 'no-store' });
+        if (disposed) return;
+        if (response.status === 401) {
+          clearLocalData();
+          window.location.replace(`/${locale}/admin/login`);
+          return;
+        }
+        if (!response.ok) return;
+        const state = await response.json();
+        if (disposed) return;
+        if (state.role === 'inbox' && !pathname.startsWith(`/${locale}/admin/inbox`)) {
+          clearLocalData();
+          window.location.replace(`/${locale}/admin/login`);
+          return;
+        }
+        setOffice(state.role === 'admin');
+        setAlerts(state.alerts);
+      } catch { /* Connectivity errors are not logout requests. */ }
+      finally { pending = false; }
+    };
+    void check();
+    const timer = window.setInterval(check, 60000);
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('pageshow', check);
+    window.addEventListener('office-security-change', check);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', check);
+      window.removeEventListener('pageshow', check);
+      window.removeEventListener('office-security-change', check);
+    };
+  }, [locale, pathname]);
+
   const handleLogout = async () => {
-    const response = await fetch('/api/admin/login', { method: 'DELETE' });
-    if (!response.ok) return;
-    try { clearOfficeDrafts(localStorage); } catch { /* Storage may be disabled on a private browser. */ }
-    clearBookingContext();
-    router.push(`/${locale}/admin/login`);
+    try {
+      const response = await fetch('/api/admin/login', { method: 'DELETE' });
+      if (!response.ok) throw new Error();
+      clearLocalData();
+      window.location.replace(`/${locale}/admin/login`);
+    } catch { setLogoutFailed(true); }
   };
 
   // This is the office's daily flow. Keep the exact order on desktop and in
@@ -152,6 +205,11 @@ export default function AdminSidebar() {
       </nav>
 
       <div className="p-4 border-t border-gray-800">
+        {office && <Link href={securityPath} prefetch={false} onClick={() => setOpen(false)} className="flex min-h-12 items-center gap-3 rounded-xl px-4 text-sm font-bold hover:bg-[#1A3A3A]">
+          <ShieldCheck className="size-5" aria-hidden="true" />{isHe ? 'אבטחה ומכשירים' : 'Security & devices'}
+          {alerts > 0 && <span className="ms-auto rounded-full bg-orange-200 px-2 text-[#72340a]">{alerts}</span>}
+        </Link>}
+        {logoutFailed && <p role="alert" className="text-sm text-orange-200">{isHe ? 'הניתוק נכשל. נסו שוב.' : 'Sign-out failed. Please retry.'}</p>}
         <button
           onClick={handleLogout}
           className="flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-3 text-base font-bold transition-colors hover:bg-[#1A3A3A] hover:text-white"
@@ -171,6 +229,7 @@ export default function AdminSidebar() {
           <div className="flex items-center gap-2 text-lg font-black text-white">
             <Car className="h-6 w-6 text-[#B8D8D8]" aria-hidden="true" />
             SmartCar Admin
+            {office && alerts > 0 && <Link href={securityPath} prefetch={false} aria-label={isHe ? 'התראות אבטחה' : 'Security alerts'} className="ms-auto rounded-full bg-orange-200 px-2 text-sm text-[#72340a]">{alerts}</Link>}
           </div>
         </div>
         {nav}
@@ -197,6 +256,10 @@ export default function AdminSidebar() {
         </div>
         <div className="flex min-w-0 items-center gap-2 text-lg font-black">
           <Car className="h-6 w-6 shrink-0 text-[#B8D8D8]" aria-hidden="true" />
+          {office && <Link href={securityPath} prefetch={false} aria-label={isHe ? 'אבטחה ומכשירים' : 'Security & devices'} className="relative flex size-11 items-center justify-center rounded-full bg-white/10">
+            <ShieldCheck className="size-5" />
+            {alerts > 0 && <span className="absolute -top-1 end-0 rounded-full bg-orange-200 px-1.5 text-xs font-bold text-[#72340a]">{alerts}</span>}
+          </Link>}
           <span className="truncate">SmartCar Admin</span>
         </div>
       </div>

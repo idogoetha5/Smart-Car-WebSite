@@ -1,7 +1,8 @@
 import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
 import { locales, defaultLocale } from '../i18n';
-import { verifyAdminToken, verifyInboxToken, verifyDriverToken } from '@/lib/admin-auth';
+import { monitor } from '@/lib/office-security';
+import { officeSession, verifyAdminToken, verifyInboxToken, verifyDriverToken } from '@/lib/admin-auth';
 
 // Daniel's WhatsApp-inbox trial (see src/app/api/admin/whatsapp/inbox-login)
 // uses a separate, narrower cookie instead of the full admin session — both
@@ -87,6 +88,20 @@ const OLD_PATH_REDIRECTS: Record<string, string> = {
 };
 
 export async function proxy(request: NextRequest) {
+  const path=request.nextUrl.pathname;
+  if (!/^\/(?:api|he|en)\/admin(?:\/|$)/.test(path)) return gate(request);
+  try {
+    const response=await gate(request);
+    response.headers.set('Cache-Control','private, no-store, max-age=0');
+    return response;
+  } catch {
+    return new NextResponse('שירות האימות אינו זמין כרגע. נסו שוב בעוד רגע.', {
+      status:503, headers:{'Cache-Control':'private, no-store','Retry-After':'10','Content-Type':'text/plain; charset=utf-8'},
+    });
+  }
+}
+
+async function gate(request:NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Keep each declaration share URL independent of locale detection.
@@ -141,22 +156,25 @@ export async function proxy(request: NextRequest) {
     // Defense-in-depth: every admin API route already verifies the session
     // itself, but enforce it here too (except login, which issues the
     // cookie) so a future route can't be silently exposed by forgetting to.
-    if (!pathname.startsWith('/api/admin/login') && pathname !== INBOX_LOGIN_API) {
-      const adminOk = await verifyAdminToken(request.cookies.get('admin_auth')?.value ?? '');
-      if (!adminOk) {
+    if (pathname !== '/api/admin/login' && pathname !== INBOX_LOGIN_API) {
+      const agent=request.headers.get('user-agent') || '';
+      let entry=await officeSession(request.cookies.get('admin_auth')?.value ?? '', 'admin', agent);
+      if (!entry) {
         const managerQuoteOk = MANAGER_QUOTE_APIS.has(pathname) && (
           (await verifyDriverToken(request.cookies.get('manager_auth')?.value)) ||
           (await verifyDriverToken(request.cookies.get('driver_auth')?.value))
         );
         if (managerQuoteOk) return NextResponse.next();
-        const inboxOk = pathname.startsWith(INBOX_API_PREFIX)
-          && await verifyInboxToken(request.cookies.get('inbox_auth')?.value ?? '');
-        if (!inboxOk) {
-          return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+        if (pathname === '/api/admin/security/status' || pathname === INBOX_API_PREFIX || pathname.startsWith(INBOX_API_PREFIX+'/')) {
+          entry=await officeSession(request.cookies.get('inbox_auth')?.value ?? '', 'inbox',agent);
         }
+        if (!entry) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
+      const category=pathname.endsWith('/card')?'private':
+        /(?:-pdf|\/pdf|\/document|\/signed)$/.test(pathname)?'document':
+        ['POST','PATCH','PUT','DELETE'].includes(request.method)?'write':null;
+      if(category)await monitor(entry,category).catch(()=>console.error('[office] activity count unavailable'));
     }
-
     return NextResponse.next();
   }
 
@@ -194,11 +212,13 @@ export async function proxy(request: NextRequest) {
   // Protect admin routes — redirect to login if not authenticated. The
   // PIN-entry page itself is excluded the same way /admin/login is; the
   // inbox page it leads to accepts the PIN cookie as an alternative below.
-  if (pathname.match(/\/[a-z]{2}\/admin/) && !pathname.includes('/admin/login') && !pathname.includes('/admin/inbox-login')) {
-    const adminOk = await verifyAdminToken(request.cookies.get('admin_auth')?.value ?? '');
+  if (/^\/(?:he|en)\/admin(?:\/|$)/.test(pathname) && !/^\/(?:he|en)\/admin\/(?:login|inbox-login)\/?$/.test(pathname)) {
+    const agent=request.headers.get('user-agent') || '';
+    request.headers.set('x-office-view', /^\/(?:he|en)\/admin\/inbox(?:\/|$)/.test(pathname) ? 'inbox' : 'admin');
+    const adminOk = await verifyAdminToken(request.cookies.get('admin_auth')?.value ?? '', agent);
     if (!adminOk) {
-      const inboxOk = pathname.includes('/admin/inbox')
-        && await verifyInboxToken(request.cookies.get('inbox_auth')?.value ?? '');
+      const inboxOk = /^\/(?:he|en)\/admin\/inbox(?:\/|$)/.test(pathname)
+        && await verifyInboxToken(request.cookies.get('inbox_auth')?.value ?? '', agent);
       if (!inboxOk) {
         const locale = pathname.split('/')[1] || defaultLocale;
         return NextResponse.redirect(new URL(`/${locale}/admin/login`, request.url));

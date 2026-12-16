@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { cookies } from "next/headers";
 import { verifyAdminToken } from "@/lib/admin-auth";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -69,5 +70,6 @@ export async function POST(request: Request) {
   );
   if (error) return fail(503);
   if (data !== true) return fail(409);
+  await audit(action === "mark" ? "עדכון סניף" : "ביטול סימון סניף", id);
   return Response.json({ ok: true });
 }

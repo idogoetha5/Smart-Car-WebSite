@@ -1,3 +1,4 @@
+import { audit } from '@/lib/office-audit';
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { createAdminClient } from '@/lib/supabase/server';
@@ -46,5 +47,7 @@ export async function POST(request: Request) {
   const { data, error } = await supabase.from('pricing_seasons').insert(payload).select(SEASON_COLUMNS).single();
   if (error) { console.error(error.message); return NextResponse.json({ error: 'שגיאת שרת, נסה שוב' }, { status: 500 }); }
   invalidatePricingConfigCache();
-  return NextResponse.json({ data: mapSeasonRow(data) });
+  const result = mapSeasonRow(data);
+  await audit('הוספת עונת תמחור', result.id);
+  return NextResponse.json({ data: result });
 }
