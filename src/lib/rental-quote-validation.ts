@@ -1,7 +1,7 @@
 import type { RentalQuoteData } from '@/lib/rental-quote';
+import { RENTAL_TIME_PATTERN, rentalBillableDays } from '@/lib/rental-duration';
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const TIME_PATTERN = /^\d{2}:\d{2}$/;
 
 export function validRentalQuoteData(value: unknown): value is RentalQuoteData {
   if (!value || typeof value !== 'object') return false;
@@ -24,9 +24,10 @@ export function validRentalQuoteData(value: unknown): value is RentalQuoteData {
       DATE_PATTERN.test(data.returnDate) &&
       data.returnDate >= data.pickupDate &&
       data.pickupTime &&
-      TIME_PATTERN.test(data.pickupTime) &&
+      RENTAL_TIME_PATTERN.test(data.pickupTime) &&
       data.returnTime &&
-      TIME_PATTERN.test(data.returnTime) &&
+      RENTAL_TIME_PATTERN.test(data.returnTime) &&
+      rentalBillableDays(data.pickupDate, data.returnDate, data.pickupTime, data.returnTime) > 0 &&
       data.pickupLocation?.trim() &&
       data.pickupLocation.length <= 240 &&
       data.returnLocation?.trim() &&

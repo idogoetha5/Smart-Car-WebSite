@@ -1,3 +1,4 @@
+import { rentalBillableDays } from '@/lib/rental-duration';
 import { RENTAL_DAMAGE_WAIVER_DAILY_PRICE } from '@/lib/pricing';
 import { BRANCHES } from '@/lib/branches';
 import { OFFICE_EMAIL, OFFICE_PHONE } from '@/lib/constants';
@@ -142,15 +143,16 @@ export function addIsoDays(date: string, days: number): string {
   return parsed.toISOString().slice(0, 10);
 }
 
-export function calculateRentalDays(pickupDate: string, returnDate: string): number {
-  const pickup = new Date(`${pickupDate}T00:00:00`);
-  const dropoff = new Date(`${returnDate}T00:00:00`);
-  if (Number.isNaN(pickup.getTime()) || Number.isNaN(dropoff.getTime())) return 1;
-  return Math.max(1, Math.ceil((dropoff.getTime() - pickup.getTime()) / 86_400_000));
+export function calculateRentalDays(pickupDate: string, returnDate: string, pickupTime?: string, returnTime?: string): number {
+  // Incomplete draft or legacy record without both times: keep its date-only
+  // fallback until the representative supplies the missing time.
+  return Math.max(1, rentalBillableDays(pickupDate, returnDate,
+    pickupTime && returnTime ? pickupTime : undefined,
+    pickupTime && returnTime ? returnTime : undefined));
 }
 
 export function calculateRentalQuoteTotals(data: RentalQuoteData): RentalQuoteTotals {
-  const days = calculateRentalDays(data.pickupDate, data.returnDate);
+  const days = calculateRentalDays(data.pickupDate, data.returnDate, data.pickupTime, data.returnTime);
   const vehicles = data.vehicles.reduce(
     (sum, vehicle) => sum + Math.max(0, vehicle.dailyPrice) * days * Math.max(1, vehicle.quantity),
     0

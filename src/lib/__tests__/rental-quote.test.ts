@@ -125,6 +125,13 @@ describe('rental quotation calculations', () => {
     expect(calculateRentalDays('2026-08-01', '2026-08-01')).toBe(1);
   });
 
+  it('includes a partial final day in the quote and daily extras', () => {
+    const timed = { ...quote, pickupDate:'2026-12-29', returnDate:'2026-12-31', pickupTime:'08:00', returnTime:'18:00' };
+    expect(calculateRentalQuoteTotals(timed)).toEqual(calculateRentalQuoteTotals(quote));
+    expect(calculateRentalDays('2026-12-29','2026-12-31','08:00','08:00')).toBe(2);
+    expect(validRentalQuoteData({ ...timed, returnDate:timed.pickupDate, returnTime:'07:00' })).toBe(false);
+  });
+
   it('calculates vehicles, daily extras, flat extras, discount and VAT', () => {
     expect(calculateRentalQuoteTotals(quote)).toEqual({
       days: 3,
