@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { signAdminToken } from '@/lib/admin-auth';
+import { OFFICE_SESSION_SECONDS, signAdminToken } from '@/lib/admin-auth';
 import { checkRateLimit } from '@/lib/ratelimit';
 import bcrypt from 'bcryptjs';
 import { verifyTotp } from '@/lib/totp';
@@ -80,7 +80,7 @@ export async function POST(request: Request) {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
-    maxAge: 7 * 24 * 60 * 60,
+    maxAge: OFFICE_SESSION_SECONDS,
     path: '/',
   });
 
@@ -90,5 +90,6 @@ export async function POST(request: Request) {
 export async function DELETE() {
   const cookieStore = await cookies();
   cookieStore.delete('admin_auth');
+  cookieStore.delete('inbox_auth');
   return NextResponse.json({ success: true });
 }

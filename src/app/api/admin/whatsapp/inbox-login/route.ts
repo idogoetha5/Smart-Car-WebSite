@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { checkRateLimit } from '@/lib/ratelimit';
-import { signInboxToken } from '@/lib/admin-auth';
+import { OFFICE_SESSION_SECONDS, signInboxToken } from '@/lib/admin-auth';
 
 function getClientIp(req: Request): string {
   const fwd = req.headers.get('x-forwarded-for');
@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
     sameSite: 'strict',
-    maxAge: 7 * 24 * 60 * 60,
+    maxAge: OFFICE_SESSION_SECONDS,
     path: '/',
   });
 
