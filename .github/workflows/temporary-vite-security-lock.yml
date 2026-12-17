@@ -1,0 +1,25 @@
+name: Generate and verify isolated Vite security update
+on:
+  push:
+    branches:
+      - codex/vite-security-lock-generation-20261217
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Generate and verify lockfile with same npm as CI
+        run: |
+          npm ci --ignore-scripts --no-audit
+          npm install --ignore-scripts --no-audit --save-dev --save-exact vite@8.3.7
+          node -e "const p=require('./package-lock.json').packages['node_modules/vite'];if(p.version!=='8.3.7')throw Error('Unexpected Vite version '+p.version);"
+          npm ci --ignore-scripts --no-audit
+          node scripts/ci/audit-critical.mjs
+          git diff -- package.json package-lock.json
