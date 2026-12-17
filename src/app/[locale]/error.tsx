@@ -1,18 +1,23 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, usePathname } from 'next/navigation';
 import * as Sentry from '@sentry/nextjs';
 
 export default function Error({
   error,
   reset,
+  retry,
 }: {
   error: Error & { digest?: string };
   reset: () => void;
+  retry: () => void;
 }) {
   const params = useParams();
   const locale = typeof params?.locale === 'string' ? params.locale : 'unknown';
+  const pathname = usePathname();
+  // A failed route load needs fresh server data. Reset alone reuses the failed tree.
+  const isAdmin = pathname === `/${locale}/admin` || pathname.startsWith(`/${locale}/admin/`);
   const isHe = locale === 'he';
 
   useEffect(() => {
@@ -37,7 +42,7 @@ export default function Error({
           : 'We apologize — something went wrong loading this page. Please try again.'}
       </p>
       <button
-        onClick={reset}
+        onClick={isAdmin ? retry : reset}
         className="bg-[#2D5F5F] hover:bg-[#1A3A3A] text-white px-6 py-2.5 rounded-xl font-semibold transition-colors"
       >
         {isHe ? 'נסה שנית' : 'Try again'}

@@ -187,6 +187,8 @@ export default function AdminSidebar() {
             <Link
               key={link.href}
               href={link.href}
+              // Opening the drawer should not start requests for every visible office page.
+              prefetch={false}
               aria-current={isActive ? 'page' : undefined}
               // Closed on the click rather than by watching the pathname:
               // that would be a setState inside an effect, which is the very
@@ -273,7 +275,7 @@ export default function AdminSidebar() {
           const active = pathname === link.href;
           const label = link.href.endsWith('/admin') ? (isHe ? 'ראשי' : 'Home') : link.href.endsWith('/bookings') ? (isHe ? 'הזמנות' : 'Bookings') : link.href.endsWith('/booking-confirmations') ? (isHe ? 'אישור הזמנה' : 'Confirm') : (isHe ? 'הצעת השכרה' : 'Rental quote');
           return (
-            <Link key={link.href} href={link.href} onNavigate={event => { if (pathname.startsWith(`/${locale}/admin/inbox`)) { event.preventDefault(); window.location.assign(link.href); } }} aria-current={active ? 'page' : undefined} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#2D5F5F] ${active ? 'text-[#0D2B2B]' : 'text-slate-500'}`}>
+            <Link key={link.href} href={link.href} prefetch={false} onNavigate={event => { if (pathname.startsWith(`/${locale}/admin/inbox`)) { event.preventDefault(); window.location.assign(link.href); } }} aria-current={active ? 'page' : undefined} className={`flex min-h-16 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-[#2D5F5F] ${active ? 'text-[#0D2B2B]' : 'text-slate-500'}`}>
               <span className={`flex h-8 w-12 items-center justify-center rounded-xl ${active ? 'bg-[#e8f1f1] text-[#2D5F5F]' : ''}`}><Icon className="h-5 w-5" aria-hidden="true" /></span>
               <span className="whitespace-nowrap">{label}</span>
             </Link>

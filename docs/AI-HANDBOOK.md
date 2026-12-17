@@ -1820,3 +1820,5 @@ Change log: 2026-12-15 — local reply-integrity regression candidate; review an
 The vehicle creation endpoint previously omitted the mandatory `price_per_month` column from its allowlist, causing inserts to fail when the database has no default. Persist the valid non-negative monthly value (zero denotes no separate monthly pricing); use zero when older clients omit it. Existing gallery, daily pricing, minimum floor, authorization and all other routes are unchanged. Regression covers the actual create payload, six gallery URLs, floor, invalid input and auth. No database migration or existing-vehicle edits.
 
 Change log: 2026-12-15 — fixed mandatory monthly price persistence in admin vehicle creation.
+
+Change log: 2026-12-17 — Office navigation and load recovery (NODE-NESTJS-G). Menu and bottom-bar links load on selection. The locale error screen uses Next.js retry on admin paths to request fresh route data on tap. Public reset behavior, error reporting, authentication, inbox document navigation and form submissions are unchanged. No migration.
