@@ -85,6 +85,7 @@ export default function InspectionSignScreen({
   const [declarationAccepted, setDeclarationAccepted] = useState(false);
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [challengeVersion, setChallengeVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const [done, setDone] = useState(false);
@@ -96,7 +97,7 @@ export default function InspectionSignScreen({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!signatureDataUrl || !declarationAccepted) return;
+    if (submitting || !signatureDataUrl || !declarationAccepted || (requireTurnstile && !turnstileToken)) return;
     setSubmitting(true);
     setSubmitError('');
     try {
@@ -120,6 +121,8 @@ export default function InspectionSignScreen({
     } catch {
       setSubmitError(isHe ? 'החתימה נכשלה. נסה שוב.' : 'Signing failed. Try again.');
     } finally {
+      setTurnstileToken('');
+      setChallengeVersion(v => v + 1);
       setSubmitting(false);
     }
   };
@@ -351,7 +354,7 @@ export default function InspectionSignScreen({
 
         {submitError && <p className="text-red-600 text-sm text-center">{submitError}</p>}
 
-        {requireTurnstile && <TurnstileWidget onSuccess={setTurnstileToken} onExpire={() => setTurnstileToken('')} />}
+        {requireTurnstile && <TurnstileWidget key={challengeVersion} onSuccess={setTurnstileToken} onError={() => setTurnstileToken('')} onExpire={() => setTurnstileToken('')} />}
 
         <button
           type="submit"

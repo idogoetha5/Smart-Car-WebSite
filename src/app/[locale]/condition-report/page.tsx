@@ -35,6 +35,7 @@ function ConditionReportForm() {
   const [error, setError] = useState('');
   const [website, setWebsite] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [challengeVersion, setChallengeVersion] = useState(0);
 
   // The booking is carried by the signed link the office sent, not typed
   // by the customer — the API derives it from the token and ignores any
@@ -50,6 +51,7 @@ function ConditionReportForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || !turnstileToken || !token) return;
     setLoading(true);
     setError('');
     try {
@@ -69,6 +71,8 @@ function ConditionReportForm() {
     } catch {
       setError(isHe ? 'שמירת הדוח נכשלה. נסה שוב.' : 'Failed to save the report. Please try again.');
     } finally {
+      setTurnstileToken('');
+      setChallengeVersion(v => v + 1);
       setLoading(false);
     }
   };
@@ -268,7 +272,7 @@ function ConditionReportForm() {
 
         {error && <p className="text-red-600 text-sm text-center">{error}</p>}
 
-        <TurnstileWidget onSuccess={setTurnstileToken} onExpire={() => setTurnstileToken('')} />
+        <TurnstileWidget key={challengeVersion} onSuccess={setTurnstileToken} onError={() => setTurnstileToken('')} onExpire={() => setTurnstileToken('')} />
 
         <button
           type="submit"

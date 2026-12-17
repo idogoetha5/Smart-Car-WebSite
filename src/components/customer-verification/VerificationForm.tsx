@@ -50,6 +50,8 @@ const T = {
     retake: 'צילום מחדש',
     uploading: 'מעלה…',
     uploadFailed: 'התמונה לא עלתה. בדקו את החיבור וצלמו שוב.',
+    unsupportedImage: 'לא הצלחנו לפתוח את התמונה. צלמו מחדש או בחרו תמונת JPG/PNG.',
+    licenseNotStored: 'לא הצלחנו לאמת את שני הצילומים. צלמו מחדש את הרישיון ונסו שוב.',
     needBoth: 'חסר צילום של אחד מצדי הרישיון',
     next: 'המשך לפרטי הכרטיס',
     back_: 'חזרה',
@@ -115,6 +117,8 @@ const T = {
     retake: 'Retake',
     uploading: 'Uploading…',
     uploadFailed: 'The photo did not upload. Check your connection and try again.',
+    unsupportedImage: 'We could not open the image. Take another photo or choose a JPG/PNG image.',
+    licenseNotStored: 'We could not verify both photos. Retake the licence photos and try again.',
     needBoth: 'One side of the licence is missing',
     next: 'Continue to card details',
     back_: 'Back',
@@ -216,6 +220,7 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
   const [starting, setStarting] = useState(false);
   const [front, setFront] = useState<Upload | null>(null);
   const [back, setBack] = useState<Upload | null>(null);
+  const submitPending = useRef(false);
   const [busySide, setBusySide] = useState<'front' | 'back' | null>(null);
   const [uploadErr, setUploadErr] = useState('');
   const [card, setCard] = useState('');
@@ -311,17 +316,21 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
   };
 
   const upload = async (file: File | undefined, side: 'front' | 'back') => {
-    if (!file || !file.type.startsWith('image/')) return;
+    if (!file || busySide !== null) return;
+    if (file.type && !file.type.startsWith('image/')) { setUploadErr(t.unsupportedImage); return; }
     setUploadErr('');
     setBusySide(side);
     try {
-      const [full, small] = await Promise.all([compress(file, 2000, 0.85), compress(file, 900, 0.75)]);
+      const images = await Promise.all([compress(file, 2000, 0.85), compress(file, 900, 0.75)]).catch(() => null);
+      if (!images) { setUploadErr(t.unsupportedImage); return; }
+      const [full, small] = images;
       const res = await fetch('/api/customer-verification/upload-url', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ t: tk, side, contentType: 'image/jpeg' }),
       });
       if (res.status === 410) { setState('invalid'); return; }
+      if (res.status === 429) { setUploadErr(t.errRate); return; }
       if (!res.ok) throw new Error('url');
       const { path, token: uploadToken } = await res.json();
       const { error } = await createClient().storage.from('customer-verifications').uploadToSignedUrl(path, uploadToken, full, { contentType: 'image/jpeg' });
@@ -364,8 +373,10 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
   };
 
   const submit = async () => {
+    if (submitPending.current) return;
     setSubmitErr('');
     if (!validateCard()) return;
+    submitPending.current = true;
     setSending(true);
     try {
       const { m, y } = expParts();
@@ -389,14 +400,21 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
         }),
       });
       if (res.status === 410) { setState('invalid'); return; }
+      if (res.status === 429) { setSubmitErr(t.errRate); return; }
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (d.fields?.includes('license')) { setStep('license'); setErrors({ license: t.needBoth }); return; }
+        if (d.fields?.includes('license')) { setStep('license'); setErrors({ license: t.licenseNotStored }); return; }
         if (d.fields?.includes('cardDeclined')) { setSubmitErr(t.errDeclined); return; }
-        const contactField = ['email', 'address'].find((key) => d.fields?.includes(key));
-        if (contactField) {
-          setErrors((prev) => ({ ...prev, [contactField]: contactErrors[contactField] }));
-          document.getElementById(`cv-${contactField}`)?.focus();
+        const serverFields: Record<string, [string, string]> = {
+          email: ['email', t.errEmail], address: ['address', t.errAddress],
+          cardNumber: ['card', t.errCard], expiry: ['exp', t.errExpiry],
+          holderId: ['id', foreign ? t.errPassport : t.errId], cvv: ['cvv', t.errCvv],
+          consent: ['consent', t.errConsent],
+        };
+        const issues = Array.isArray(d.fields) ? d.fields.flatMap((key: string) => serverFields[key] ? [serverFields[key]] : []) : [];
+        if (issues.length) {
+          setErrors(Object.fromEntries(issues));
+          document.getElementById(`cv-${issues[0][0]}`)?.focus();
           return;
         }
         setSubmitErr(t.submitFailed);
@@ -409,6 +427,7 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
     } catch {
       setSubmitErr(t.submitFailed);
     } finally {
+      submitPending.current = false;
       setSending(false);
     }
   };
@@ -632,12 +651,12 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
                 </>
               )}
             </span>
-            <input id={`cv-file-${side}`} type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy}
+            <input id={`cv-file-${side}`} type="file" accept="image/*" capture="environment" className="sr-only" disabled={busySide !== null}
               onChange={(e) => { upload(e.target.files?.[0], side); e.target.value = ''; }} />
           </label>
           <label className="mx-auto flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[15px] font-semibold text-[#2D5F5F] active:bg-[#E6EFEF]">
             <ImageIcon className="h-4 w-4" aria-hidden />{t.fromGallery}
-            <input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={(e) => { upload(e.target.files?.[0], side); e.target.value = ''; }} />
+            <input type="file" accept="image/*" className="sr-only" disabled={busySide !== null} onChange={(e) => { upload(e.target.files?.[0], side); e.target.value = ''; }} />
           </label>
         </div>
       );
@@ -669,7 +688,7 @@ export default function VerificationForm({ locale, token }: { locale: Lang; toke
                   <span className="flex items-center gap-1.5 text-[15px] font-bold text-[#0D2B2B]"><Check className="h-4 w-4 text-[#1E7A46]" strokeWidth={3} aria-hidden />{side === 'front' ? t.front : t.back}</span>
                   <label className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[14px] font-semibold text-[#2D5F5F] active:bg-[#E6EFEF]">
                     <RotateCcw className="h-4 w-4" aria-hidden />{t.retake}
-                    <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busy} onChange={(e) => { upload(e.target.files?.[0], side); e.target.value = ''; }} />
+                    <input type="file" accept="image/*" capture="environment" className="sr-only" disabled={busySide !== null} onChange={(e) => { upload(e.target.files?.[0], side); e.target.value = ''; }} />
                   </label>
                 </div>
               </div>

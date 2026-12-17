@@ -59,6 +59,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
   const [formSent, setFormSent] = useState(false);
   const [formError, setFormError] = useState('');
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [challengeVersion, setChallengeVersion] = useState(0);
 
   // Scrolling the section into view stays in an effect: it drives the DOM
   // rather than React state. Deliberately not conditioned on the vehicle
@@ -89,7 +90,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
 
   const handleSubmitInquiry = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName.trim() || !formPhone.trim()) return;
+    if (formSending || !turnstileToken || !formName.trim() || !formPhone.trim()) return;
     setFormSending(true);
     setFormError('');
     try {
@@ -119,6 +120,8 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
     } catch {
       setFormError(isHe ? 'שגיאה, נסה שנית' : 'Error, please try again');
     } finally {
+      setTurnstileToken(null);
+      setChallengeVersion(v => v + 1);
       setFormSending(false);
     }
   };
@@ -368,7 +371,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
                   className="w-full p-3 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2D5F5F] resize-none bg-white" />
               </div>
               <div className="sm:col-span-2">
-                <TurnstileWidget onSuccess={setTurnstileToken} onExpire={() => setTurnstileToken(null)} />
+                <TurnstileWidget key={challengeVersion} onSuccess={setTurnstileToken} onError={() => setTurnstileToken(null)} onExpire={() => setTurnstileToken(null)} />
               </div>
               {formError && <p className="sm:col-span-2 text-red-600 text-sm">{formError}</p>}
               <div className="sm:col-span-2 space-y-1">
