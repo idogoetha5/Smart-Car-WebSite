@@ -17,8 +17,8 @@ jobs:
           node-version: 22
       - name: Generate lock update without running install scripts
         run: |
-          npm update vite --package-lock-only --ignore-scripts --no-audit
+          npx --yes npm@11.6.2 install --package-lock-only --ignore-scripts --no-audit --save-dev --save-exact vite@8.3.7
           node -e "const p=require('./package-lock.json').packages['node_modules/vite'];if(p.version!=='8.3.7')throw Error('Unexpected Vite version '+p.version);"
-          git diff --exit-code -- package.json
+          git diff -- package.json
           git diff --stat -- package-lock.json
           git diff -- package-lock.json
