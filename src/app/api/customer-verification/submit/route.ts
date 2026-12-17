@@ -64,7 +64,11 @@ export async function POST(request: Request) {
 
   // Both photos must really be in storage under this verification's folder.
   const supabase = createAdminClient();
-  const { data: files } = await supabase.storage.from(CV_BUCKET).list(row.id, { limit: 100 });
+  const { data: files, error: listError } = await supabase.storage.from(CV_BUCKET).list(row.id, { limit: 100 });
+  if (listError || !files) {
+    console.warn('[cv-submit] licence storage temporarily unavailable');
+    return NextResponse.json({ error: 'server' }, { status: 503 });
+  }
   const names = new Set((files ?? []).map((f) => `${row.id}/${f.name}`));
   if (!names.has(front) || !names.has(back)) {
     return NextResponse.json({ error: 'invalid', fields: ['license'] }, { status: 400 });

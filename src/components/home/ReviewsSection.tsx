@@ -75,6 +75,7 @@ export default function ReviewsSection({ locale }: { locale: string }) {
   const [formRating, setFormRating] = useState(5);
   const [formText, setFormText] = useState('');
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [challengeVersion, setChallengeVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const fieldId = useId();
   const [submitted, setSubmitted] = useState(false);
@@ -102,7 +103,7 @@ export default function ReviewsSection({ locale }: { locale: string }) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName.trim() || !formText.trim() || formRating < 1) return;
+    if (submitting || !turnstileToken || !formName.trim() || !formText.trim() || formRating < 1) return;
     setSubmitting(true);
     setFormError('');
     try {
@@ -122,6 +123,8 @@ export default function ReviewsSection({ locale }: { locale: string }) {
     } catch {
       setFormError(isHe ? 'שגיאה, נסה שנית' : 'Error, please try again');
     } finally {
+      setTurnstileToken(null);
+      setChallengeVersion(v => v + 1);
       setSubmitting(false);
     }
   };
@@ -296,7 +299,7 @@ export default function ReviewsSection({ locale }: { locale: string }) {
                 />
               </div>
 
-              <TurnstileWidget onSuccess={setTurnstileToken} onExpire={() => setTurnstileToken(null)} />
+              <TurnstileWidget key={challengeVersion} onSuccess={setTurnstileToken} onError={() => setTurnstileToken(null)} onExpire={() => setTurnstileToken(null)} />
 
               {formError && <p role="alert" className="text-red-700 text-sm">{formError}</p>}
 

@@ -2,13 +2,14 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Check, CheckCircle2, ChevronLeft, ChevronRight, LockKeyhole } from 'lucide-react';
 import type { CountryCode } from 'libphonenumber-js';
 import TurnstileWidget from '@/components/ui/Turnstile';
 import CityCountryInput from '@/components/customer-details/CityCountryInput';
 import PhoneWithCountryInput from '@/components/customer-details/PhoneWithCountryInput';
 import { type BranchId } from '@/lib/branches';
+import { customerDetailsSchema } from '@/lib/validations';
 import { composeInternationalPhone, DEFAULT_PHONE_COUNTRY, isSupportedPhoneCountry } from '@/lib/phone-prefix';
 
 type FormValues = {
@@ -56,6 +57,8 @@ export default function CustomerDetailsForm({
   const [values, setValues] = useState<FormValues>(() => emptyForm(initialBranch));
   const [invoiceNoticeAccepted, setInvoiceNoticeAccepted] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [challengeVersion, setChallengeVersion] = useState(0);
+  const pending = useRef(false);
   const [website, setWebsite] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -109,17 +112,35 @@ export default function CustomerDetailsForm({
     setValues((current) => ({ ...current, [key]: event.target.value }));
   };
 
-  const stepOneComplete = values.fullName.trim().length >= 2 && values.dateOfBirth
-    && values.passportNumber.trim().length >= 3 && values.driverLicenseNumber.trim().length >= 3;
-  const stepTwoComplete = values.city.trim().length >= 2
-    && values.address.trim().length >= 4
-    && phoneNational.replace(/\D/g, '').length >= 4 && values.email.includes('@');
-
+  // The wizard and API validate with the same schema. Consent and the
+  // challenge are checked separately on the last step, not while editing.
+  const payload = { ...values, phone: composeInternationalPhone(phoneCountry, phoneNational), locale, invoiceNoticeAccepted, turnstileToken, _website: website };
+  const identityFields = ['fullName', 'dateOfBirth', 'passportNumber', 'driverLicenseNumber'];
+  const contactFields = ['country', 'city', 'address', 'phone', 'israelAddress', 'email'];
+  const fieldNames: Record<string, string> = {
+    fullName: text.fullName, dateOfBirth: text.dateOfBirth, passportNumber: text.passportNumber,
+    driverLicenseNumber: text.driverLicenseNumber, city: isHe ? 'עיר' : 'City',
+    country: isHe ? 'מדינה' : 'Country', address: text.address, phone: text.phone,
+    israelAddress: text.israelAddress, email: text.email,
+  };
+  const fieldIds: Record<string, string> = {
+    fullName: 'full-name', dateOfBirth: 'date-of-birth', passportNumber: 'passport-number',
+    driverLicenseNumber: 'licence-number', city: 'city-country', country: 'city-country',
+    address: 'home-address', phone: 'phone', israelAddress: 'israel-address', email: 'email',
+  };
+  const invalidFields = () => {
+    const checked = customerDetailsSchema.safeParse({ ...payload, invoiceNoticeAccepted: true });
+    return checked.success ? [] : [...new Set(checked.error.issues.map(issue => String(issue.path[0])))];
+  };
+  const showFieldError = (fields: string[], targetStep: number) => {
+    setStep(targetStep);
+    setTurnstileToken('');
+    setError((isHe ? 'בדקו את השדות הבאים: ' : 'Check the following fields: ') + fields.map(key => fieldNames[key] || key).join(', '));
+    requestAnimationFrame(() => document.getElementById(fieldIds[fields[0]])?.focus());
+  };
   const goNext = () => {
-    if ((step === 1 && !stepOneComplete) || (step === 2 && !stepTwoComplete)) {
-      setError(text.required);
-      return;
-    }
+    const fields = invalidFields().filter(key => (step === 1 ? identityFields : contactFields).includes(key));
+    if (fields.length) { showFieldError(fields, step); return; }
     setError('');
     setStep((current) => Math.min(3, current + 1));
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -127,24 +148,41 @@ export default function CustomerDetailsForm({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!invoiceNoticeAccepted || !turnstileToken) {
-      setError(text.required);
+    if (pending.current) return;
+    if (step !== 3) { goNext(); return; }
+    const fields = invalidFields();
+    const identity = fields.filter(key => identityFields.includes(key));
+    const contact = fields.filter(key => contactFields.includes(key));
+    if (identity.length) { showFieldError(identity, 1); return; }
+    if (contact.length) { showFieldError(contact, 2); return; }
+    if (!invoiceNoticeAccepted) { setError(text.required); return; }
+    if (!turnstileToken) {
+      setError(isHe ? 'מחדשים את אימות השליחה. נסו שוב לאחר השלמתו.' : 'Refreshing verification. Try again once it completes.');
+      setChallengeVersion(v => v + 1);
       return;
     }
+    pending.current = true;
     setLoading(true);
     setError('');
     try {
       const response = await fetch('/api/customer-details', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...values, phone: composeInternationalPhone(phoneCountry, phoneNational), locale, invoiceNoticeAccepted, turnstileToken, _website: website }),
+        body: JSON.stringify(payload),
       });
       const json = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(json.error || 'submit_failed');
+      if (response.status === 429) {
+        setError(isHe ? 'נשלחו יותר מדי בקשות. נסו שוב מאוחר יותר או פנו לסניף.' : 'Too many attempts. Try again later or contact the branch.');
+        return;
+      }
+      if (!response.ok) throw new Error('submit_failed');
       setReferenceId(json.data?.id ?? 'received');
     } catch {
       setError(text.error);
     } finally {
+      setTurnstileToken('');
+      setChallengeVersion(v => v + 1);
+      pending.current = false;
       setLoading(false);
     }
   };
@@ -279,13 +317,13 @@ export default function CustomerDetailsForm({
                   <LockKeyhole className="mt-0.5 h-5 w-5 shrink-0 text-[#2D5F5F]" aria-hidden="true" />
                   <p>{text.privacy}{' '}<Link href={`/${locale}/privacy`} className="font-bold text-[#2D5F5F] underline">{text.privacyLink}</Link></p>
                 </div>
-                <div className="flex justify-center"><TurnstileWidget onSuccess={setTurnstileToken} onError={() => setTurnstileToken('')} onExpire={() => setTurnstileToken('')} /></div>
+                <div className="flex justify-center"><TurnstileWidget key={challengeVersion} onSuccess={setTurnstileToken} onError={() => setTurnstileToken('')} onExpire={() => setTurnstileToken('')} /></div>
               </fieldset>
             )}
 
             {error && <p role="alert" className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</p>}
             <div className="mt-8 flex items-center gap-3">
-              {step > 1 && <button type="button" onClick={() => { setError(''); setStep((current) => current - 1); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 font-bold text-gray-700 transition hover:bg-gray-50">{isHe ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}{text.back}</button>}
+              {step > 1 && <button type="button" disabled={loading} onClick={() => { setError(''); setTurnstileToken(''); setStep((current) => current - 1); }} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-gray-300 px-5 font-bold text-gray-700 transition hover:bg-gray-50">{isHe ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}{text.back}</button>}
               {step < 3 ? (
                 <button type="button" onClick={goNext} className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#C24E17] px-5 font-black text-white transition hover:bg-[#A8420F] focus:outline-none focus:ring-4 focus:ring-[#E8743B]/25">{text.next}{isHe ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</button>
               ) : (

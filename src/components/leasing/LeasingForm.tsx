@@ -30,6 +30,7 @@ export default function LeasingForm({
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [challengeVersion, setChallengeVersion] = useState(0);
 
   const { register, handleSubmit, formState: { errors } } = useForm<LeasingInput>({
     resolver: zodResolver(leasingSchema),
@@ -42,6 +43,7 @@ export default function LeasingForm({
   });
 
   const onSubmit = async (data: LeasingInput) => {
+    if (isSubmitting || !turnstileToken) return;
     setIsSubmitting(true);
     try {
       const res = await fetch('/api/leasing', {
@@ -54,6 +56,8 @@ export default function LeasingForm({
     } catch {
       setToast({ message: t('error' as never) ?? 'שגיאה בשליחת הבקשה, נסה שנית', type: 'error' });
     } finally {
+      setTurnstileToken(null);
+      setChallengeVersion(v => v + 1);
       setIsSubmitting(false);
     }
   };
@@ -92,7 +96,7 @@ export default function LeasingForm({
         {...register('companyName')}
       />
       <div className="flex justify-center">
-        <TurnstileWidget
+        <TurnstileWidget key={challengeVersion}
           onSuccess={setTurnstileToken}
           onError={() => setTurnstileToken(null)}
           onExpire={() => setTurnstileToken(null)}

@@ -22,10 +22,11 @@ export default function NewsletterSection({ locale }: { locale: string }) {
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [challengeVersion, setChallengeVersion] = useState(0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !turnstileToken || !consent) return;
+    if (status === 'loading' || !email.trim() || !turnstileToken || !consent) return;
     setStatus('loading');
     try {
       const res = await fetch('/api/newsletter', {
@@ -46,6 +47,8 @@ export default function NewsletterSection({ locale }: { locale: string }) {
       setEmail('');
       setConsent(false);
     } catch {
+      setTurnstileToken(null);
+      setChallengeVersion(v => v + 1);
       setStatus('error');
     }
   };
@@ -81,6 +84,7 @@ export default function NewsletterSection({ locale }: { locale: string }) {
 
             <div className="flex justify-center mb-4">
               <TurnstileWidget
+                key={challengeVersion}
                 onSuccess={setTurnstileToken}
                 onError={() => setTurnstileToken(null)}
                 onExpire={() => setTurnstileToken(null)}
@@ -100,7 +104,7 @@ export default function NewsletterSection({ locale }: { locale: string }) {
               />
               <button
                 type="submit"
-                disabled={status === 'loading' || !consent}
+                disabled={status === 'loading' || !consent || !turnstileToken}
                 className="px-6 py-3 bg-[#C24E17] hover:bg-[#d4632a] disabled:opacity-60 text-white font-bold rounded-xl transition-colors text-sm whitespace-nowrap"
               >
                 {status === 'loading'

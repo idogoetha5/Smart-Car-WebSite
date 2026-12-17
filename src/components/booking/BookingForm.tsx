@@ -305,6 +305,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
   const stepNavRef = useRef<HTMLElement>(null);
   const stepNames = isHe ? ['פרטי ההשכרה', 'פרטים אישיים', 'תוספות וסיכום'] : ['Rental details', 'Your details', 'Extras & review'];
   const changeStep = (next: number) => {
+    if (next !== 2) { setTurnstileToken(null); setTurnstileFailed(false); }
     setStep(next);
     setStepMessage('');
     requestAnimationFrame(() => {
@@ -327,6 +328,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
   const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [turnstileFailed, setTurnstileFailed] = useState(false);
+  const [challengeVersion, setChallengeVersion] = useState(0);
 
   const [additionalDriverName, setAdditionalDriverName] = useState('');
 
@@ -503,6 +505,12 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
 
   const onSubmit = async (data: BookingInput) => {
     if (submittingRef.current) return;
+    if (!turnstileToken) {
+      setTurnstileFailed(false);
+      setChallengeVersion(v => v + 1);
+      setToast({ message: isHe ? 'מחדשים את אימות השליחה. נסו שוב לאחר השלמתו.' : 'Refreshing verification. Try again once it completes.', type: 'error' });
+      return;
+    }
     submittingRef.current = true;
     setIsSubmitting(true);
     try {
@@ -579,6 +587,9 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
 
       router.push(`/${locale}/booking-confirmation`);
     } catch {
+      setTurnstileToken(null);
+      setTurnstileFailed(false);
+      setChallengeVersion(v => v + 1);
       setToast({
         message: isHe
               ? 'לא הצלחנו לשלוח את הבקשה. נסו שוב או התקשרו אלינו בטלפון 09-9509757.'
@@ -1035,6 +1046,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
       <div className="flex justify-center">
         {step === 2 && (
         <TurnstileWidget
+          key={challengeVersion}
           onSuccess={(token) => { setTurnstileToken(token); setTurnstileFailed(false); }}
           onError={() => { setTurnstileToken(null); setTurnstileFailed(true); }}
           onExpire={() => setTurnstileToken(null)}
