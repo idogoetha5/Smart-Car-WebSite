@@ -26,6 +26,7 @@ import {
   type IdType,
   isValidLicenseNumber,
   isValidPhone,
+  isValidReportEmail,
   isValidPlate,
   type DamageZone,
   type Insurer,
@@ -153,7 +154,7 @@ function validate(step: number, f: FormState, t: (typeof T)['he']): Errors {
       if (!isValidPassport(f.idNumber)) e.idNumber = f.idNumber ? t.errIdInvalid : t.errId;
       if (!isValidPhone(f.phone)) e.phone = f.phone ? t.errPhoneInvalid : t.errPhone;
       need('address', t.errAddress);
-      if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email.trim())) e.email = t.errEmail;
+      if (!isValidReportEmail(f.email)) e.email = t.errEmail;
       break;
     case 2:
       if (!isValidLicenseNumber(f.licenseNumber)) e.licenseNumber = f.licenseNumber ? t.errLicenseInvalid : t.errLicense;
@@ -367,7 +368,9 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
   const [uploadError, setUploadError] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [sending, setSending] = useState(false);
+  const [verificationAttempt, setVerificationAttempt] = useState(0);
   const [sendError, setSendError] = useState('');
+  const [emailRejected, setEmailRejected] = useState(false);
   const [reportId, setReportId] = useState('');
   const [linkInvalid, setLinkInvalid] = useState(false);
   const [gpsState, setGpsState] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -442,10 +445,17 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
     } catch {}
   }, [ready, draftId, step, f, locked, token]);
 
-  const set = useCallback(<K extends keyof FormState>(k: K, v: FormState[K]) => setF((p) => ({ ...p, [k]: v })), []);
+  const set = useCallback(<K extends keyof FormState>(k: K, v: FormState[K]) => {
+    if (k === 'email') setEmailRejected(false);
+    setF((p) => ({ ...p, [k]: v }));
+  }, []);
   const blur = (k: string) => () => setTouched((p) => ({ ...p, [k]: true }));
 
-  const errors = useMemo(() => validate(step, f, t), [step, f, t]);
+  const errors = useMemo(() => {
+    const current = validate(step, f, t);
+    if (step === 1 && emailRejected) current.email = t.errEmail;
+    return current;
+  }, [step, f, t, emailRejected]);
   const showErr = (k: string) => (submitted[step] || touched[k] ? errors[k] : undefined);
 
   /* ---- navigation ---- */
@@ -459,6 +469,8 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
   };
 
   const goTo = (s: number) => {
+    setTurnstileToken('');
+    setSendError('');
     setStep(s);
     setTouched({});
     window.scrollTo({ top: 0 });
@@ -581,7 +593,23 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
   };
 
   /* ---- submit ---- */
+  const refreshVerification = () => {
+    setTurnstileToken('');
+    setVerificationAttempt((n) => n + 1);
+  };
+
+  const editInvalidEmail = () => {
+    setSubmitted((p) => ({ ...p, 1: true }));
+    editFrom(1);
+  };
+
   const submit = async () => {
+    // Existing drafts may have reached the signature using older validation.
+    if (!isValidReportEmail(f.email)) {
+      editInvalidEmail();
+      return;
+    }
+    if (sending || !turnstileToken) return;
     if (Object.keys(errors).length) {
       setSubmitted((p) => ({ ...p, [CHECK]: true }));
       summaryRef.current?.focus();
@@ -647,8 +675,14 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.id) {
-        setSendError(res.status === 429 ? t.sendRateLimited : t.sendFailed);
         setSending(false);
+        refreshVerification();
+        if (json.error === 'invalid' && Array.isArray(json.issues) && json.issues.includes('driver.email')) {
+          setEmailRejected(true);
+          editInvalidEmail();
+          return;
+        }
+        setSendError(res.status === 429 ? t.sendRateLimited : json.error === 'turnstile' ? t.sendVerificationFailed : t.sendFailed);
         return;
       }
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
@@ -658,6 +692,7 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
     } catch {
       setSendError(t.sendFailed);
       setSending(false);
+      refreshVerification();
     }
   };
 
@@ -908,7 +943,7 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
           {ErrorSummary()}
           {rows(t.secCar, 0, [[t.plateShort, formatPlate(f.plate)], [t.modelShort, f.model]])}
           {rows(t.secDriver, 1, [
-            [t.nameShort, f.name], [t.idLabel, f.idNumber], [t.phoneShort, f.phone], [t.addressShort, f.address],
+            [t.nameShort, f.name], [t.idLabel, f.idNumber], [t.phoneShort, f.phone], [t.addressShort, f.address], [t.emailLabel, f.email || '—'],
             [t.licenseShort, `${f.licenseNumber} · ${t.validUntil} ${f.expD}.${f.expM}.${f.expY}`],
           ])}
           {rows(t.secAccident, 3, [
@@ -940,7 +975,7 @@ export default function AccidentReportForm({ locale, branch, token }: { locale: 
             </label>
             <ErrorText id="declaration" msg={showErr('declaration')} />
           </Card>
-          <div className="flex justify-center"><TurnstileWidget onSuccess={setTurnstileToken} onExpire={() => setTurnstileToken('')} /></div>
+          <div className="flex justify-center"><TurnstileWidget key={verificationAttempt} onSuccess={setTurnstileToken} onExpire={() => setTurnstileToken('')} onError={() => setTurnstileToken('')} /></div>
           {sendError && <div role="alert" className="rounded-xl border-[3px] border-red-700 bg-white p-4 text-[15px] font-semibold text-red-700">{sendError}</div>}
         </div>
         <div className="sticky bottom-0 mt-auto border-t border-[#E1E8E8] bg-white px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-3.5">

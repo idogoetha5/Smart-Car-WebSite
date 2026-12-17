@@ -167,6 +167,15 @@ export function isValidDateParts(d: string, m: string, y: string): boolean {
   return day <= last;
 }
 
+/** The same optional email constraint is used by the browser and server. */
+const reportEmailSchema = z.string().trim().pipe(
+  z.union([z.literal(''), z.string().email().max(160)]),
+);
+
+export function isValidReportEmail(raw: string): boolean {
+  return reportEmailSchema.safeParse(raw).success;
+}
+
 /* ---------- submitted payload ---------- */
 
 const str = (max = 300) => z.string().trim().max(max);
@@ -189,7 +198,7 @@ export const reportSchema = z
       idNumber: req(20),
       phone: req(20).refine(isValidPhone),
       address: req(200),
-      email: z.union([z.literal(''), z.string().trim().email().max(160)]),
+      email: reportEmailSchema,
       licenseNumber: req(12).refine(isValidLicenseNumber),
       licenseExpiry: z.object({ d: req(2), m: req(2), y: req(4) }).refine((v) => isValidDateParts(v.d, v.m, v.y)),
       licensePhoto: storagePath.optional(),
