@@ -1,0 +1,62 @@
+name: Customer languages IL mobile verification
+on:
+  push:
+    branches: ['qa/mobile-language-day-9a13231']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      TZ: Asia/Jerusalem
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: local-fixture
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9a13231e0f39da94f9a70acf4586a6bf6a3faed2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm install --no-save --ignore-scripts playwright@1.59.1
+      - name: Align fixture day with Israel and check both signing languages
+        shell: python
+        run: |
+          from pathlib import Path
+          path = Path('scripts/mobile-audit/run.mjs')
+          src = path.read_text()
+          assert src.count('x.setUTCHours(h,0,0,0)') == 1
+          src = src.replace('x.setUTCHours(h,0,0,0)', 'x.setHours(h,0,0,0)')
+          # The overdue alert needs morning tasks in the past and the 23:30 pickup in the future.
+          assert src.count('p=await ctx.newPage();') == 1
+          src = src.replace('p=await ctx.newPage();', 'p=await ctx.newPage(); await p.clock.setFixedTime(new Date(iso(0,17)));')
+          before = " if(path==='/driver/manage') await manageFlow('');"
+          assert before in src
+          path.write_text(src.replace(before, """
+           if (path.endsWith('/sign')) {
+             await p.getByRole('button', {name:'English', exact:true}).click();
+             await p.getByRole('heading',{name: /Vehicle (handover|return)/}).waitFor();
+             await check('english_'+path.split('/').at(-2));
+             await p.getByRole('button', {name:'עברית', exact:true}).click();
+             await p.getByRole('heading',{name:/מסירת הרכב|החזרת הרכב/}).waitFor();
+           }
+          """ + before))
+      - name: Check mobile and desktop with the repository fixtures
+        run: |
+          npm run dev > "$RUNNER_TEMP/next-dev.log" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          curl -fsSL --retry 8 --retry-delay 3 --retry-connrefused http://localhost:3000/driver/login -o /dev/null
+          npm run audit:mobile
+      - name: Collect test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-fixtures
+          path: scripts/mobile-audit/out/*.png
+          retention-days: 1
