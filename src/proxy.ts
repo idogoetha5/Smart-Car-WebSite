@@ -1,3 +1,4 @@
+import { legacyRentalRedirect } from '@/lib/rental-paths';
 import createMiddleware from 'next-intl/middleware';
 import { NextRequest, NextResponse } from 'next/server';
 import { locales, defaultLocale } from '../i18n';
@@ -103,6 +104,11 @@ export async function proxy(request: NextRequest) {
 
 async function gate(request:NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (pathname.startsWith('/he/rental/') || pathname.startsWith('/en/rental/')) {
+    const destination = legacyRentalRedirect(new URL(request.url), request.method);
+    if (destination) return NextResponse.redirect(destination, 308);
+  }
 
   // Keep each declaration share URL independent of locale detection.
   if (pathname === '/declaration' || pathname === '/declaration/en') return NextResponse.next();

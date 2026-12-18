@@ -40,7 +40,7 @@ describe('dated rental price guide',()=>{
     expect(html).toContain('₪2,100');
     expect(html).not.toContain('₪8,400');
     expect(html).not.toMatch(/>30 (days|ימים)</);
-    expect(html).toContain(`/${locale}/rental/small?pickup=`);
+    expect(html).toContain(`/${locale}/rental/kia-picanto-2?pickup=`);
     expect(html).toContain(`/${locale}/services/delivery`);
     expect(html).not.toContain('half an hour'); expect(html).not.toContain('חצי שעה');
     const meta=await generateMetadata({params:Promise.resolve({locale})});

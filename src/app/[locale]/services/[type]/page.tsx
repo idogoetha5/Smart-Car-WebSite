@@ -1,3 +1,4 @@
+import { rentalPaths } from '@/lib/rental-paths';
 import { localeAlternates, ogImage, siteUrl } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -287,7 +288,9 @@ export default async function ServicePage({
   if (!service) notFound();
   // Public fleet read (shared 60s cache). A database hiccup only hides the
   // matching-cars list; the rest of the page still renders.
-  const fleet = canonicalVehicles(await getRentalPageVehicles().catch(() => []));
+  const publicFleet = await getRentalPageVehicles().catch(() => []);
+  const { pathFor } = rentalPaths(publicFleet);
+  const fleet = canonicalVehicles(publicFleet);
 
   const title    = isHe ? service.titleHe    : service.titleEn;
   const subtitle = isHe ? service.subtitleHe : service.subtitleEn;
@@ -413,7 +416,7 @@ export default async function ServicePage({
         </section>
       )}
 
-      <ServiceExtras type={type} locale={locale} fleet={fleet} />
+      <ServiceExtras pathFor={pathFor} type={type} locale={locale} fleet={fleet} />
 
       <div className="bg-[#0D2B2B] py-16 px-6 text-center">
         <h2 className="text-2xl font-bold text-white mb-8">

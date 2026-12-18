@@ -6,7 +6,7 @@ import { vehicleType } from '@/lib/vehicle-search-metadata';
 import JsonLd from '@/components/seo/JsonLd';
 
 /** Matching cars, common questions and related pages under a service page. */
-export default function ServiceExtras({ type, locale, fleet }: { type: string; locale: string; fleet: readonly Vehicle[] }) {
+export default function ServiceExtras({ pathFor = id => id, type, locale, fleet }: { pathFor?: (id: string) => string; type: string; locale: string; fleet: readonly Vehicle[] }) {
   const isHe = locale === 'he';
   const lang = isHe ? 'he' : 'en';
   const vehicles = serviceVehicles(type, fleet);
@@ -35,7 +35,7 @@ export default function ServiceExtras({ type, locale, fleet }: { type: string; l
                 return (
                   <li key={vehicle.id}>
                     <Link
-                      href={`/${locale}/rental/${vehicle.id}`}
+                      href={`/${locale}/rental/${pathFor(vehicle.id)}`}
                       className="flex h-full min-h-14 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white text-start hover:border-[#2D5F5F] transition-colors"
                     >
                       {vehicle.imageUrls?.[0] && <div className="relative h-36 w-full bg-gray-50"><Image src={vehicle.imageUrls[0]} alt={name} fill loading="lazy" className="object-contain" sizes="(max-width: 640px) 100vw, 33vw" /></div>}

@@ -1,3 +1,4 @@
+import { rentalPaths } from '@/lib/rental-paths';
 import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
@@ -123,7 +124,9 @@ export default async function BranchDetailPage({
       : `The branch is at ${branch.streetEn}, ${branch.cityEn}.`);
   const local = BRANCH_LOCAL[branch.id];
   // Public fleet read; a database hiccup only hides the fleet examples.
-  const fleet = canonicalVehicles(await getRentalPageVehicles().catch(() => []));
+  const publicFleet = await getRentalPageVehicles().catch(() => []);
+  const { pathFor } = rentalPaths(publicFleet);
+  const fleet = canonicalVehicles(publicFleet);
   const locationFaq = [
     {
       question: locationQuestion,
@@ -307,7 +310,7 @@ export default async function BranchDetailPage({
           {isHe ? content.bodyHe : content.bodyEn}
         </p>
 
-        <BranchLocalGuide local={local} city={city} locale={locale} branchId={branch.id} vehicles={serviceVehicles('daily', fleet)} />
+        <BranchLocalGuide pathFor={pathFor} local={local} city={city} locale={locale} branchId={branch.id} vehicles={serviceVehicles('daily', fleet)} />
 
         <PublicRentalAdvice advice={BRANCH_RENTAL_ADVICE[branch.id]} locale={locale} />
 

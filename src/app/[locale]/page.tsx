@@ -1,3 +1,4 @@
+import { rentalPaths } from '@/lib/rental-paths';
 import { BRANCHES, branchAddress, branchName, getBranch, mapsUrl, wazeUrl } from '@/lib/branches';
 import NewTabHint from '@/components/ui/NewTabHint';
 import { publicPageMetadata, siteUrl } from '@/lib/seo';
@@ -58,6 +59,7 @@ async function FeaturedVehicles() {
     getRentalPageVehicles().catch(() => []),
   ]);
 
+  const { pathFor } = rentalPaths(fleet);
   if (vehicles.length === 0) {
     return (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
@@ -67,7 +69,7 @@ async function FeaturedVehicles() {
   }
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-      {vehicles.slice(0, 3).map(v => <VehicleCard key={v.id} vehicle={v} discoveryId={preferredVehicleId(v, fleet)} />)}
+      {vehicles.slice(0, 3).map(v => <VehicleCard key={v.id} vehicle={v} rentalPath={pathFor(preferredVehicleId(v, fleet))} />)}
     </div>
   );
 }

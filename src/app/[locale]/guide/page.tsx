@@ -1,3 +1,4 @@
+import { rentalPaths } from '@/lib/rental-paths';
 import { publicPageMetadata, siteUrl } from '@/lib/seo';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -30,7 +31,11 @@ export default async function GuidePage({ params }: { params: Promise<{ locale: 
   const pickup = guideReturnDate(isoToday(), 1);
   // If pricing or inventory cannot be read, never publish fallback prices.
   const examples = await Promise.all([getRentalPageVehicles(), getActiveSeasons(), getAllOverrides()])
-    .then(([fleet, seasons, overrides]) => guidePriceExamples(canonicalVehicles(fleet), { seasons, overrides }, pickup))
+    .then(([fleet, seasons, overrides]) => {
+      const { pathFor } = rentalPaths(fleet);
+      return guidePriceExamples(canonicalVehicles(fleet), { seasons, overrides }, pickup)
+        .map(row => ({ ...row, path: pathFor(row.vehicle.id) }));
+    })
     .catch(() => []);
 
   const sections: Section[] = [
@@ -260,7 +265,7 @@ export default async function GuidePage({ params }: { params: Promise<{ locale: 
           <div className="overflow-x-auto rounded-xl border border-[#D5E4E4] bg-white">
             <table className="w-full min-w-[360px] text-sm">
               <thead className="bg-[#E6F1EF]"><tr><th scope="col" className="p-3 text-start">{isHe ? 'דגם לדוגמה' : 'Example model'}</th>{GUIDE_DURATIONS.map(days => <th key={days} scope="col" className="p-3 text-center">{isHe ? (days === 1 ? 'יום' : `${days} ימים`) : (days === 1 ? '1 day' : `${days} days`)}</th>)}</tr></thead>
-              <tbody>{examples.map(row => <tr key={row.id} className="border-t border-[#D5E4E4]"><th scope="row" className="p-3 text-start"><span className="block text-xs font-normal text-gray-600">{isHe ? row.he : row.en}</span><span className="block" dir="ltr">{row.vehicle.make} {row.vehicle.model}</span></th>{GUIDE_DURATIONS.map((days, index) => <td key={days} className="p-3 text-center"><Link href={`/${locale}/rental/${row.vehicle.id}?pickup=${pickup}&return=${guideReturnDate(pickup, days)}`} className="inline-flex min-h-11 items-center font-bold text-[#2D5F5F] underline underline-offset-4">₪{row.totals[index].toLocaleString(isHe ? 'he-IL' : 'en-US')}</Link></td>)}</tr>)}</tbody>
+              <tbody>{examples.map(row => <tr key={row.id} className="border-t border-[#D5E4E4]"><th scope="row" className="p-3 text-start"><span className="block text-xs font-normal text-gray-600">{isHe ? row.he : row.en}</span><span className="block" dir="ltr">{row.vehicle.make} {row.vehicle.model}</span></th>{GUIDE_DURATIONS.map((days, index) => <td key={days} className="p-3 text-center"><Link href={`/${locale}/rental/${row.path}?pickup=${pickup}&return=${guideReturnDate(pickup, days)}`} className="inline-flex min-h-11 items-center font-bold text-[#2D5F5F] underline underline-offset-4">₪{row.totals[index].toLocaleString(isHe ? 'he-IL' : 'en-US')}</Link></td>)}</tr>)}</tbody>
             </table>
           </div>
           <p className="mt-3 text-xs leading-relaxed text-gray-600">{isHe ? 'סכומים לכל התקופה, לפי מנוע התמחור באתר, ללא תוספות, מסירה או פיקדון. דוגמה בלבד, בכפוף לזמינות ולאישור הצעה בכתב; לא מחיר ליסינג.' : 'Totals for the full period using the site pricing engine, excluding extras, delivery and deposit. Examples only, subject to availability and written confirmation; not leasing prices.'}</p>

@@ -1,3 +1,4 @@
+import { rentalPaths } from '@/lib/rental-paths';
 import { siteUrl } from '@/lib/seo';
 import { vehicleSearchMetadata, vehicleHebrewName } from '@/lib/vehicle-search-metadata';
 import { vehicleRentalSchema, rentalSchemaJson } from '@/lib/vehicle-rental-schema';
@@ -22,7 +23,14 @@ export async function generateStaticParams() {
 }
 
 // Fetched once per render: generateMetadata and the page share the result.
-const getVehicle = cache((id: string) => getVehicleById(id));
+const getVehicle = cache(async (segment: string) => {
+  // A failed fleet read must not turn new model names into cached 404s.
+  const fleet = await getRentalPageVehicles();
+  const routes = rentalPaths(fleet);
+  const vehicle = await getVehicleById(routes.idFor(segment));
+  const canonicalPath = vehicle ? routes.pathFor(preferredVehicleId(vehicle, fleet)) : undefined;
+  return { vehicle, fleet, canonicalPath };
+});
 
 export async function generateMetadata({
   params,
@@ -30,10 +38,9 @@ export async function generateMetadata({
   params: Promise<{ locale: string; id: string }>;
 }) {
   const { locale, id } = await params;
-  const vehicle = await getVehicle(id);
+  const { vehicle, fleet, canonicalPath } = await getVehicle(id);
   if (!vehicle) return {};
-  const fleet = await getRentalPageVehicles().catch(() => []);
-  return vehicleSearchMetadata(vehicle, locale, preferredVehicleId(vehicle, fleet), fleet);
+  return vehicleSearchMetadata(vehicle, locale, canonicalPath, fleet);
 }
 
 // No searchParams here on purpose: reading them made every visit a fresh
@@ -46,7 +53,7 @@ export default async function RentalDetailPage({
 }) {
   const { locale, id } = await params;
 
-  const vehicle = await getVehicle(id);
+  const { vehicle, canonicalPath } = await getVehicle(id);
 
   // A real 404, not a 200 page that says "not found". Returning markup with a
   // 200 let search engines index every non-existent vehicle URL as a valid
@@ -60,9 +67,7 @@ export default async function RentalDetailPage({
     locale === 'he' ? vehicle.descriptionHe : vehicle.descriptionEn;
 
   const baseUrl = siteUrl();
-  const fleet = await getRentalPageVehicles().catch(() => []);
-  const canonicalId = preferredVehicleId(vehicle, fleet);
-  const vehicleJsonLd = vehicleRentalSchema(vehicle, locale, baseUrl, canonicalId);
+  const vehicleJsonLd = vehicleRentalSchema(vehicle, locale, baseUrl, canonicalPath);
   const hebrewName = locale === 'he' ? vehicleHebrewName(vehicle) : undefined;
   const advertisedPrice = vehicle.displayPricePerDay ?? vehicle.pricePerDay;
 
@@ -72,7 +77,7 @@ export default async function RentalDetailPage({
     itemListElement: [
       { '@type': 'ListItem', position: 1, name: locale === 'he' ? 'ראשי' : 'Home', item: `${baseUrl}/${locale}` },
       { '@type': 'ListItem', position: 2, name: locale === 'he' ? 'צי הרכבים' : 'Vehicle Catalog', item: `${baseUrl}/${locale}/catalog` },
-      { '@type': 'ListItem', position: 3, name: `${vehicle.make} ${vehicle.model}`, item: `${baseUrl}/${locale}/rental/${canonicalId}` },
+      { '@type': 'ListItem', position: 3, name: `${vehicle.make} ${vehicle.model}`, item: `${baseUrl}/${locale}/rental/${canonicalPath}` },
     ],
   };
 
