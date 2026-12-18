@@ -1,5 +1,6 @@
 'use client';
 
+import { alternateLanguageUrl } from '@/lib/public-links';
 import { useLocale } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 
@@ -9,8 +10,7 @@ export default function LanguageToggle() {
   const pathname = usePathname();
 
   const toggle = () => {
-    const newLocale = locale === 'he' ? 'en' : 'he';
-    router.push(pathname.replace(`/${locale}`, `/${newLocale}`));
+    router.push(alternateLanguageUrl(pathname, window.location));
   };
 
   return (

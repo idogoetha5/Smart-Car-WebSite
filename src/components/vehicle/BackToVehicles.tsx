@@ -1,5 +1,6 @@
 'use client';
 
+import { rentalListingUrl } from '@/lib/public-links';
 import { useRouter } from 'next/navigation';
 
 /**
@@ -32,7 +33,7 @@ export default function BackToVehicles({ locale }: { locale: string }) {
     }
 
     if (window.history.length > 1 && sameOriginReferrer) router.back();
-    else router.push(`/${locale}/rental`);
+    else router.push(rentalListingUrl(locale, window.location.search));
   };
 
   return (

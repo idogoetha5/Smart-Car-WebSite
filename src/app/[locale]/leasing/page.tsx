@@ -1,3 +1,4 @@
+import { leasingPaths } from '@/lib/rental-paths';
 import JsonLd from '@/components/seo/JsonLd';
 import { localeAlternates, ogImage, breadcrumbJsonLd } from '@/lib/seo';
 import type { Metadata } from 'next';
@@ -34,7 +35,7 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
   };
 }
 
-function VehicleLeaseCard({ vehicle, locale }: { vehicle: Vehicle; locale: string }) {
+function VehicleLeaseCard({ vehicle, locale, slug }: { vehicle: Vehicle; locale: string; slug: string }) {
   const isHe = locale === 'he';
   const img = vehicle.imageUrls?.[0];
 
@@ -106,7 +107,7 @@ function VehicleLeaseCard({ vehicle, locale }: { vehicle: Vehicle; locale: strin
               what the click actually does. No rental action here — this is
               the leasing page. */}
           <Link
-            href={`/${locale}/leasing?vehicle=${vehicle.id}#calculator`}
+            href={`/${locale}/leasing?vehicle=${encodeURIComponent(slug)}#calculator`}
             className="block w-full py-2.5 text-center bg-[#C24E17] hover:bg-[#d4632a] text-white font-bold rounded-xl transition-colors text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#C24E17] focus-visible:ring-offset-2"
           >
             {isHe ? 'שליחת בקשה לליסינג' : 'Send leasing request'}
@@ -146,6 +147,8 @@ export default async function LeasingPage({
   }
   const vehicles = Array.from(seen.values())
     .sort((a, b) => calcMinLeasingPrice(a.category) - calcMinLeasingPrice(b.category) || (CATEGORY_ORDER[a.category] ?? 99) - (CATEGORY_ORDER[b.category] ?? 99));
+
+  const { pathFor } = leasingPaths(vehicles);
 
   // What a plan actually contains varies and is fixed in the written
   // quote, so these must not state that maintenance or comprehensive
@@ -253,7 +256,7 @@ export default async function LeasingPage({
           {vehicles.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {vehicles.map((v) => (
-                <VehicleLeaseCard key={v.id} vehicle={v} locale={locale} />
+                <VehicleLeaseCard key={v.id} vehicle={v} slug={pathFor(v.id)} locale={locale} />
               ))}
             </div>
           ) : (
@@ -266,7 +269,7 @@ export default async function LeasingPage({
         </div>
       </section>
 
-      {/* ── INQUIRY SECTION (reads ?vehicle=id) ───────────────── */}
+      {/* ── INQUIRY SECTION (accepts model names and existing ID links) ───────────────── */}
       <LeasingInquirySection vehicles={vehicles} locale={locale} />
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <PublicRentalAdvice advice={SERVICE_RENTAL_ADVICE.leasing} locale={locale} />

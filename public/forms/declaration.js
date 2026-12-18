@@ -354,6 +354,11 @@ languageButton.addEventListener('click', () => {
     if (node.matches('[data-he-aria], [data-en-aria]')) node.setAttribute('aria-label', tr(heAria, enAria));
     if (node.matches('[data-he-title], [data-en-title]')) node.setAttribute('title', tr(heTitle, enTitle));
   }
+  document.querySelector('a.identity').href = 'https://www.smartcar.co.il/' + tr('he', 'en');
+  // Share the visible language without reloading a partially completed form.
+  if (location.pathname === '/declaration' || location.pathname === '/declaration/en') {
+    history.replaceState(history.state, '', tr('/declaration', '/declaration/en') + location.search + location.hash);
+  }
   document.querySelector('footer a').href = 'https://www.smartcar.co.il/' + tr('he', 'en') + '/contact';
   fields.end.setCustomValidity('');
   fields.cardNumber.setCustomValidity('');

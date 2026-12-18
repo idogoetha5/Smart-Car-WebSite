@@ -216,7 +216,7 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
 
             <section>
               <h2 className="text-2xl font-bold text-[#0D2B2B] mb-4">10. פנייה לרשות</h2>
-              <p>אם אינך מרוצה מטיפולנו בפנייתך, תוכל להגיש תלונה לרשות להגנת הפרטיות בישראל: <a href="https://www.gov.il/he/departments/the_privacy_protection_authority" className="text-[#2D5F5F] underline" target="_blank" rel="noopener noreferrer">gov.il/departments/privacy</a></p>
+              <p>אם אינך מרוצה מטיפולנו בפנייתך, תוכל להגיש תלונה לרשות להגנת הפרטיות בישראל: <a href="https://www.gov.il/he/departments/the_privacy_protection_authority/govil-landing-page" className="text-[#2D5F5F] underline" target="_blank" rel="noopener noreferrer">אתר הרשות להגנת הפרטיות</a></p>
             </section>
 
             <LegalContact topic="privacy" locale={locale} />
@@ -329,7 +329,7 @@ export default async function PrivacyPage({ params }: { params: Promise<{ locale
 
             <section>
               <h2 className="text-2xl font-bold text-[#0D2B2B] mb-4">10. Complaints to the Authority</h2>
-              <p>If you are not satisfied with how we have handled your request, you may file a complaint with the Israeli Privacy Protection Authority: <a href="https://www.gov.il/he/departments/the_privacy_protection_authority" className="text-[#2D5F5F] underline" target="_blank" rel="noopener noreferrer">gov.il/departments/privacy</a></p>
+              <p>If you are not satisfied with how we have handled your request, you may file a complaint with the Israeli Privacy Protection Authority: <a href="https://www.gov.il/en/departments/the_privacy_protection_authority/govil-landing-page" className="text-[#2D5F5F] underline" target="_blank" rel="noopener noreferrer">Privacy Protection Authority website</a></p>
             </section>
 
             <LegalContact topic="privacy" locale={locale} />

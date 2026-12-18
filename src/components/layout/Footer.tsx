@@ -1,5 +1,6 @@
 'use client';
 
+import { alternateLanguageUrl } from '@/lib/public-links';
 import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -21,8 +22,7 @@ export default function Footer() {
   const pathname = usePathname();
 
   const toggleLanguage = () => {
-    const newLocale = locale === 'he' ? 'en' : 'he';
-    router.push(pathname.replace(`/${locale}`, `/${newLocale}`));
+    router.push(alternateLanguageUrl(pathname, window.location));
   };
 
   // The public footer — marketing links, branches, legal pages — has no place

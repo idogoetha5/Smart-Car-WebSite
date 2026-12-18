@@ -53,8 +53,6 @@ export const legacyRentals = new Map<string, string>([
   ['ccb375dafe50f4ba5930ba77a6e90297a', 'audi-q5'],
 ]);
 
-const originalIds = new Map(Array.from(legacyRentals, ([id, path]) => [path, id]));
-
 export function legacyRentalRedirect(url: URL, method: string): URL | undefined {
   if (method !== 'GET' && method !== 'HEAD') return;
   const match = /^\/(he|en)\/rental\/([^/]+)\/?$/.exec(url.pathname);
@@ -76,6 +74,17 @@ function modelName(vehicle: Vehicle): string {
 // order as preferredVehicleId keeps newer cars from displacing an older one.
 // Reserve actual model names before assigning short variant suffixes.
 export function rentalPaths(fleet: readonly Vehicle[]) {
+  return vehiclePaths(fleet, legacyRentals);
+}
+
+// Leasing lists one representative per model. Its IDs can differ from the
+// published rental records, so derive the names from that list alone.
+export function leasingPaths(vehicles: readonly Vehicle[]) {
+  return vehiclePaths(vehicles, new Map());
+}
+
+function vehiclePaths(fleet: readonly Vehicle[], pinned: ReadonlyMap<string, string>) {
+  const originalIds = new Map(Array.from(pinned, ([id, path]) => [path, id]));
   const byId = new Map<string, string>();
   const byPath = new Map<string, string>();
   const used = new Set(fleet.map(v => v.id));
@@ -88,7 +97,7 @@ export function rentalPaths(fleet: readonly Vehicle[]) {
   });
   for (const vehicle of sorted) {
     const base = modelName(vehicle);
-    let slug = legacyRentals.get(vehicle.id);
+    let slug = pinned.get(vehicle.id);
     if (!slug && base) {
       slug = base;
       let index = 1;
@@ -102,7 +111,7 @@ export function rentalPaths(fleet: readonly Vehicle[]) {
     byPath.set(segment, vehicle.id);
   }
   return {
-    pathFor: (id: string) => byId.get(id) ?? legacyRentals.get(id) ?? id,
+    pathFor: (id: string) => byId.get(id) ?? pinned.get(id) ?? id,
     // Keep old non-indexed links and the direct lookup fallback for a
     // previously published vehicle outside the current public fleet.
     idFor: (segment: string) => byPath.get(segment) ?? originalIds.get(segment) ?? segment,
