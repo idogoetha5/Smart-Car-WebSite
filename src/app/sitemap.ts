@@ -120,7 +120,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const vehicleRoutes: MetadataRoute.Sitemap = (vehicles ?? []).flatMap((v) => [
       {
         url: `${baseUrl}/he/rental/${pathFor(v.id)}`,
-        lastModified: new Date(v.updatedAt),
+        lastModified: pathFor(v.id) === 'mazda-2-alt'
+          ? new Date(Math.max(VISITOR_UPDATE.getTime(), new Date(v.updatedAt).getTime()))
+          : new Date(v.updatedAt),
         changeFrequency: 'daily' as const,
         priority: 0.7,
       },

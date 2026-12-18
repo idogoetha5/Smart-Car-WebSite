@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { vehicleLabel } from '@/lib/customer-labels';
 import { rentalPaths } from '@/lib/rental-paths';
 import { siteUrl } from '@/lib/seo';
-import { vehicleSearchMetadata, vehicleHebrewName } from '@/lib/vehicle-search-metadata';
+import { vehicleSearchMetadata, vehicleHebrewName, showCityRentalGuide } from '@/lib/vehicle-search-metadata';
 import { vehicleRentalSchema, rentalSchemaJson } from '@/lib/vehicle-rental-schema';
 export const revalidate = 3600;
 
@@ -158,6 +158,24 @@ export default async function RentalDetailPage({
 
           {description && (
             <p className="text-gray-600 leading-relaxed mb-6">{description}</p>
+          )}
+
+          {showCityRentalGuide(vehicle, canonicalPath) && (
+            <section className="mb-6 border-s-4 border-[#2D5F5F] ps-4 text-sm leading-6 text-gray-700">
+              {locale === 'he' ? (
+                <>
+                  <h2 className="mb-2 text-lg font-bold text-[#0D2B2B]">מאזדה 2 לנסיעות בעיר</h2>
+                  <p>מתארחים ליד הטיילת בתל אביב? אפשר לבקש איסוף ב<Link className="underline" href="/he/branches/telaviv">סניף הירקון 112</Link> ביום שבו מתחילים לנסוע, או לבדוק את עלות ה<Link className="underline" href="/he/services/delivery">מסירה למלון</Link>. כדאי לברר מראש אם יש חניה במלון ומה עלותה ללילה.</p>
+                  <p className="mt-2">אם כל המושבים דרושים לנוסעים, ציינו כמה מזוודות ועגלות תביאו. נציג יוכל לבדוק אם המטען מתאים בלי לקפל את המושבים האחוריים.</p>
+                </>
+              ) : (
+                <>
+                  <h2 className="mb-2 text-lg font-bold text-[#0D2B2B]">Hiring a Mazda 2 for city trips</h2>
+                  <p>Staying near the Tel Aviv promenade? Compare collection at <Link className="underline" href="/en/branches/telaviv">112 HaYarkon Street</Link> on your first driving day with <Link className="underline" href="/en/services/delivery">delivery to your hotel</Link>. Ask the hotel about overnight parking and charges before deciding when to start your rental.</p>
+                  <p className="mt-2">If you need every seat, include the number of suitcases and strollers in your request. Ask us to check whether the luggage will fit without folding the rear seats.</p>
+                </>
+              )}
+            </section>
           )}
 
           {vehicle.features?.length > 0 && (
