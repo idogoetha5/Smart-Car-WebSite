@@ -1,5 +1,5 @@
 import { rentalPaths } from '@/lib/rental-paths';
-import { BRANCHES, branchAddress, branchName, getBranch, mapsUrl, wazeUrl } from '@/lib/branches';
+import { rentalPhone, BRANCHES, branchAddress, branchName, getBranch, mapsUrl, wazeUrl } from '@/lib/branches';
 import NewTabHint from '@/components/ui/NewTabHint';
 import { publicPageMetadata, siteUrl } from '@/lib/seo';
 import type { Metadata } from 'next';
@@ -19,10 +19,10 @@ export async function generateMetadata({
   const isHe = locale === 'he';
   const title = isHe
     ? 'השכרת רכב עם מסירה עד הבית בכל הארץ | SmartCar'
-    : 'Car Rental in Israel with Delivery to Your Door | SmartCar';
+    : 'Car Rental in Israel | Airport & Hotel Delivery | SmartCar';
   const description = isHe
     ? 'השכרת רכב ב-SmartCar: יותר מ־400 רכבים, שלושה סניפים ושירות נתב״ג. מסירה עד הבית בכל הארץ, השכרה יומית, חודשית ולפי שעה, ליסינג ומענה אנושי 24/7.'
-    : 'Car rental in Israel with SmartCar: 400+ vehicles, three branches and airport service. Door-to-door delivery, daily, monthly and hourly rentals, leasing and 24/7 human support.';
+    : 'Rent a car in Israel with three branches and airport service at Ben Gurion (TLV). Compare cars for a day, a week or a month and request hotel delivery.';
   return publicPageMetadata(locale, '', title, description);
 }
 import Image from 'next/image';
@@ -31,6 +31,8 @@ import { preferredVehicleId } from '@/lib/vehicle-canonical';
 import { getRentalPageVehicles } from '@/lib/rental-page-data';
 import { getFeaturedVehicles } from '@/lib/db/vehicles';
 import VehicleCard from '@/components/catalog/VehicleCard';
+import { rentalDiscovery } from '@/lib/rental-discovery';
+import VisitorPickupGuide from '@/components/home/VisitorPickupGuide';
 import HeroSection from '@/components/home/HeroSection';
 import FaqSection from '@/components/home/FaqSection';
 import { FAQ_HE, FAQ_EN } from '@/lib/faq-data';
@@ -103,7 +105,7 @@ export default async function HomePage({
     name: branchName(b, locale),
     image: b.image,
     address: branchAddress(b, locale),
-    phone: b.phone,
+    phone: rentalPhone(b.phone, locale),
     wazeUrl: wazeUrl(b),
   }));
 
@@ -148,6 +150,9 @@ export default async function HomePage({
   const faqJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
+    '@id': `${baseUrl}/${locale}#rental-questions`,
+    inLanguage: isHe ? 'he-IL' : 'en',
+    about: { '@id': `${baseUrl}/#organization` },
     mainEntity: (isHe ? FAQ_HE : FAQ_EN).map((item) => ({
       '@type': 'Question',
       name: item.q,
@@ -166,8 +171,14 @@ export default async function HomePage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }}
       />
 
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(rentalDiscovery(locale)).replace(/</g, '\\u003c') }}
+      />
+
       {/* ══ HERO + CATEGORIES ════════════════════════════════════ */}
       <HeroSection locale={locale} />
+      {!isHe && <VisitorPickupGuide />}
 
       {/* ══ כאן בשבילכם ══════════════════════════════════════════ */}
       <section className="py-14 bg-white">
@@ -213,7 +224,7 @@ export default async function HomePage({
                   </div>
                 </Link>
                 <div className="p-4 text-start flex flex-col flex-1">
-                  <h3 className="font-bold text-[#0D2B2B] text-sm mb-1"><Link href={`/${locale}/branches/${b.id}`} className="hover:underline">{b.id === 'airport' ? (isHe ? 'שירות נתב״ג' : 'Airport delivery') : b.name}</Link></h3>
+                  <h3 className="font-bold text-[#0D2B2B] text-sm mb-1"><Link href={`/${locale}/branches/${b.id}`} className="hover:underline">{b.id === 'airport' ? (isHe ? 'שירות נתב״ג' : 'Ben Gurion Airport (TLV)') : b.name}</Link></h3>
                   <p className="text-xs text-gray-600 mb-2 leading-snug" style={{ minHeight: '33px' }}>📍 {b.address}</p>
                   <a href={`tel:${b.phone}`} className="text-xs text-[#B64916] font-semibold block mb-2">
                     📞 {b.phone}
@@ -235,14 +246,16 @@ export default async function HomePage({
 
       <section className="bg-white py-10 px-4 sm:px-6" aria-labelledby="rental-planning">
         <div className="max-w-5xl mx-auto">
-          <h2 id="rental-planning" className="mb-4 text-xl font-bold text-[#0D2B2B]">{isHe ? 'מתכננים את ההשכרה?' : 'Planning your rental?'}</h2>
+          <h2 id="rental-planning" className="mb-4 text-xl font-bold text-[#0D2B2B]">{isHe ? 'מתכננים את ההשכרה?' : 'Rental prices and travel options in Israel'}</h2>
           <nav className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label={isHe ? 'מידע לפי צורכי ההשכרה' : 'Rental planning links'}>
             {[
+              {path:'rental', he:'השוואת רכבים להשכרה בישראל', en:'Compare rental cars in Israel'},
+              {path:'services/monthly', he:'השכרת רכב לחודש ולתקופה ארוכה', en:'Monthly and long-term car rental'},
               {path:'guide', he:'כמה עולה השכרת רכב? מדריך מחירים',en:'How much does car rental cost? Price guide'},
               {path:'services/weekly',he:'השכרת רכב לשבוע',en:'Weekly car rental'},
               {path:'services/7-seater',he:'השכרת רכב 7 מקומות',en:'7-seater car rental'},
               {path:'services/8-seater',he:'השכרת רכב 8 מקומות',en:'8-seater car rental'},
-              {path:'services/delivery',he:'מסירה עד הבית – מחירון ואזורי שירות',en:'Door-to-door delivery rates and coverage'},
+              {path:'services/delivery',he:'מסירה עד הבית – מחירון ואזורי שירות',en:'Hotel and home delivery rates'},
             ].map(item => <Link key={item.path} href={`/${locale}/${item.path}`} className="flex min-h-12 items-center rounded-xl border border-[#D5E4E4] bg-[#F4F8F7] px-4 py-3 text-sm font-semibold text-[#2D5F5F] hover:underline">{isHe ? item.he : item.en}</Link>)}
           </nav>
         </div>
@@ -309,10 +322,10 @@ export default async function HomePage({
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center items-center">
             <a
-              href="tel:09-9509757"
+              href={isHe ? 'tel:09-9509757' : 'tel:+97299509757'}
               className="flex items-center gap-2 px-6 py-3 bg-[#C24E17] hover:bg-[#d4632a] text-white font-bold rounded-full transition-colors shadow-md"
             >
-              📞 09-9509757
+              📞 {isHe ? '09-9509757' : '+972 9 950 9757'}
             </a>
             <a
               href="https://wa.me/97299509757"

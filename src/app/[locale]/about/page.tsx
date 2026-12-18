@@ -16,7 +16,7 @@ export async function generateMetadata({
     description:
       locale === 'he'
         ? 'הכירו את SmartCar: חברת השכרת רכב וליסינג ישראלית עם ארבעה סניפים – הרצליה, תל אביב, ירושלים ונתב״ג – מסירה עד הבית ושירות אישי בכל הארץ.'
-        : 'Meet SmartCar: an Israeli car rental and leasing company with four branches – Herzliya, Tel Aviv, Jerusalem and Ben Gurion Airport – home delivery and personal service.',
+        : 'Meet SmartCar, an Israeli car rental and leasing company with branches in Herzliya, Tel Aviv and Jerusalem and prearranged service at Ben Gurion Airport.',
     alternates: localeAlternates(locale, 'about'),
   };
 }
@@ -85,7 +85,7 @@ export default async function AboutPage({
               <p className="text-[#0D2B2B] leading-relaxed text-lg mb-4 font-medium">
                 {isHe
                   ? 'SmartCar היא חברת השכרת רכב וליסינג ישראלית עם ארבעה סניפים – הרצליה, תל אביב, ירושלים ונתב״ג – ומסירת רכב עד הבית בכל הארץ. החברה מציעה השכרה יומית, חודשית ולפי שעה, ליסינג פרטי ועסקי ומענה אנושי 24/7.'
-                  : 'SmartCar is an Israeli car rental and leasing company with four branches – Herzliya, Tel Aviv, Jerusalem and Ben Gurion Airport – and car delivery to your door anywhere in Israel. It offers daily, monthly and hourly rental, private and business leasing, and human support 24/7.'}
+                  : 'SmartCar is an Israeli car rental and leasing company with branches in Herzliya, Tel Aviv and Jerusalem. We also arrange airport pickup at Ben Gurion and deliver cars to hotels and homes across Israel. It offers daily, monthly and hourly rental, private and business leasing, and human support 24/7.'}
               </p>
               <p className="text-gray-600 leading-relaxed text-lg mb-4">
                 {isHe

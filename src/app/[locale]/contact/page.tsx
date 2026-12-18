@@ -15,7 +15,7 @@ export async function generateMetadata({
     title: { absolute: isHe ? 'צור קשר עם SmartCar – טלפון, וואטסאפ וסניפים' : 'Contact SmartCar – Phone, WhatsApp & Branches' },
     description: isHe
       ? 'צרו קשר עם SmartCar – חייגו 09-9509757, שלחו וואטסאפ או מייל לoffice@smartcar.co.il. נציג יחזור אליכם תוך שעה בשעות הפעילות א׳–ה׳ 8:00–18:00.'
-      : 'Contact SmartCar – call 09-9509757, WhatsApp or email office@smartcar.co.il. A representative will respond within one hour, Sun–Thu 8:00–18:00.',
+      : 'Contact SmartCar – call +972 9 950 9757, WhatsApp or email office@smartcar.co.il. A representative will respond within one hour, Sun–Thu 8:00–18:00.',
     alternates: localeAlternates(locale, 'contact'),
   };
 }
@@ -74,10 +74,10 @@ export default async function ContactPage({
               </h3>
               <div className="flex flex-wrap items-center gap-3">
                 <a
-                  href="tel:09-9509757"
+                  href={isHe ? 'tel:09-9509757' : 'tel:+97299509757'}
                   className="text-[#1B4D3E] font-semibold text-sm hover:underline"
                 >
-                  09-9509757
+                  {isHe ? '09-9509757' : '+972 9 950 9757'}
                 </a>
                 <a
                   href="https://wa.me/97299509757"

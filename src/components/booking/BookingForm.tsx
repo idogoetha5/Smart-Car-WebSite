@@ -696,7 +696,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
               className="w-full"
             />
           </div>
-          {errors.pickupDate && <p className="text-xs text-red-700 mt-1">{errors.pickupDate.message}</p>}
+          {errors.pickupDate && <p className="text-xs text-red-700 mt-1">{isHe ? 'בחרו תאריך איסוף.' : 'Select a pickup date.'}</p>}
         </div>
         {/* Return date */}
         <div>
@@ -712,7 +712,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
               className="w-full"
             />
           </div>
-          {errors.dropoffDate && <p className="text-xs text-red-700 mt-1">{errors.dropoffDate.message}</p>}
+          {errors.dropoffDate && <p className="text-xs text-red-700 mt-1">{errors.dropoffDate.type === 'manual' ? errors.dropoffDate.message : isHe ? 'בחרו תאריך החזרה אחרי תאריך האיסוף.' : 'Select a return date after pickup.'}</p>}
         </div>
       </div>
 
@@ -752,7 +752,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
           value={pickupLocation}
           onChange={(val) => setValue('pickupLocation', val, { shouldValidate: true })}
           locale={locale}
-          error={errors.pickupLocation?.message}
+          error={errors.pickupLocation ? (isHe ? 'בחרו מקום איסוף.' : 'Choose a pickup location.') : undefined}
         />
         <LocationSelector
           id="dropoff-location"
@@ -760,7 +760,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
           value={dropoffLocation}
           onChange={(val) => setValue('dropoffLocation', val, { shouldValidate: true })}
           locale={locale}
-          error={errors.dropoffLocation?.message}
+          error={errors.dropoffLocation ? (isHe ? 'בחרו מקום החזרה.' : 'Choose a return location.') : undefined}
         />
       </div>
 
@@ -795,7 +795,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
             label={t('customer_name')}
             autoComplete="name"
             placeholder="John Doe"
-            error={errors.customerName?.message}
+            error={errors.customerName ? (isHe ? 'הזינו שם באורך 2 עד 100 תווים.' : 'Enter a name between 2 and 100 characters.') : undefined}
             {...register('customerName')}
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -804,7 +804,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
               type="email"
               autoComplete="email"
               placeholder="john@example.com"
-              error={errors.customerEmail?.message}
+              error={errors.customerEmail ? (isHe ? 'הזינו כתובת אימייל תקינה.' : 'Enter a valid email address.') : undefined}
               {...register('customerEmail')}
             />
             <Input
@@ -812,7 +812,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
               type="tel"
               autoComplete="tel"
               placeholder={isHe ? '+972-50-0000000' : '+1-555-0000'}
-              error={errors.customerPhone?.message}
+              error={errors.customerPhone ? (isHe ? 'הזינו מספר טלפון תקין כולל קידומת מדינה.' : 'Enter a valid phone number with country code, e.g. +1, +44 or +972.') : undefined}
               {...register('customerPhone')}
             />
           </div>
@@ -826,7 +826,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
                 </label>
               ))}
             </div>
-            {errors.driverAgeRange && <p className="mt-1 text-xs text-red-700" role="alert">{errors.driverAgeRange.message}</p>}
+            {errors.driverAgeRange && <p className="mt-1 text-xs text-red-700" role="alert">{isHe ? 'בחרו את קבוצת הגיל של הנהג.' : 'Select the driver’s age group.'}</p>}
           </fieldset>
           <div>
             <div className="flex items-center gap-1.5 mb-1">
@@ -845,7 +845,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
               className={`w-full h-10 rounded-lg border px-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#2D5F5F] ${errors.customerIdNumber ? 'border-red-400' : 'border-gray-200'}`}
               {...register('customerIdNumber')}
             />
-            {errors.customerIdNumber && <p className="text-xs text-red-700 mt-1">{errors.customerIdNumber.message}</p>}
+            {errors.customerIdNumber && <p className="text-xs text-red-700 mt-1">{isHe ? 'הזינו עד 9 אותיות באנגלית או ספרות.' : 'Enter up to 9 letters (A–Z) or digits for the ID or passport.'}</p>}
           </div>
         </div>
       </div>
@@ -1083,7 +1083,7 @@ export default function BookingForm({ vehicle, initialPickupDate = '', initialRe
           </span>
         </label>
         {errors.agreeTerms && (
-          <p className="text-xs text-red-700 me-7">{errors.agreeTerms.message}</p>
+          <p className="text-xs text-red-700 me-7">{isHe ? 'יש לאשר את תנאי השימוש ומדיניות הפרטיות כדי להמשיך.' : 'Please accept the terms and privacy policy to continue.'}</p>
         )}
 
         <label className="flex min-h-12 items-start gap-3 cursor-pointer group py-2">

@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { vehicleLabel } from '@/lib/customer-labels';
 import { rentalPaths } from '@/lib/rental-paths';
 import { siteUrl } from '@/lib/seo';
@@ -120,7 +121,7 @@ export default async function RentalDetailPage({
           </p>
 
           <h1 className="text-2xl lg:text-3xl font-black text-gray-900 mb-2">
-            {hebrewName ? `${hebrewName} (${vehicle.make} ${vehicle.model})` : `${vehicle.make} ${vehicle.model}`}
+            {locale === 'en' ? `${vehicle.make} ${vehicle.model} rental in Israel` : hebrewName ? `${hebrewName} (${vehicle.make} ${vehicle.model})` : `${vehicle.make} ${vehicle.model}`}
           </h1>
           {Number.isFinite(advertisedPrice) && advertisedPrice > 0 && (
             <p className="text-sm font-medium text-[#2D5F5F] mb-3">
@@ -218,6 +219,14 @@ export default async function RentalDetailPage({
           </div>
         </div>
       </div>
+      {locale === 'en' && (
+        <nav aria-label="Rental pickup and travel information" className="mt-8 flex flex-wrap gap-x-6 border-t border-gray-200 pt-4 text-sm font-semibold text-[#245A55]">
+          <Link href="/en/branches/airport" className="inline-flex min-h-11 items-center underline">Ben Gurion Airport pickup</Link>
+          <Link href="/en/services/delivery" className="inline-flex min-h-11 items-center underline">Hotel delivery fees</Link>
+          <Link href="/en/terms" className="inline-flex min-h-11 items-center underline">Foreign licence and deposit requirements</Link>
+          {vehicle.seats >= 7 && <Link href={vehicle.seats === 7 ? '/en/services/7-seater' : '/en/services/8-seater'} className="inline-flex min-h-11 items-center underline">Compare family cars and luggage space</Link>}
+        </nav>
+      )}
     </div>
   );
 }

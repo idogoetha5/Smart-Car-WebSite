@@ -83,7 +83,7 @@ export default async function GuidePage({ params }: { params: Promise<{ locale: 
       bodyEn: (
         <>
           <p>
-            Our Ben Gurion Airport delivery service is available by prior arrangement 24/7 — our representative coordinates a meeting point at the terminal, so there&apos;s no need to wait for a shuttle to an off-site branch. You can also pick up a vehicle anywhere in Israel and return it at the airport at the end of your trip, or the other way around.
+            Send your flight number and arrival time before you travel. We arrange pickup and return at Ben Gurion Airport (TLV) 24/7 for ₪150 each way. Our representative confirms a meeting point with you in advance. If your flight changes, contact us to update the handover time.
           </p>
           <p>
             <Link href={`/${locale}/branches/airport`} className="text-[#2D5F5F] font-semibold hover:underline">

@@ -32,6 +32,9 @@ const NATIONWIDE_RENTAL_LAST_MODIFIED = new Date('2026-11-11T00:00:00Z');
 const PRICE_GUIDE_RELEASE_LAST_MODIFIED = new Date('2026-12-10T00:00:00Z');
 const LOCATION_DELIVERY_LAST_MODIFIED = new Date('2026-12-15T00:00:00Z');
 
+// Bilingual home content, English search and model navigation changes, independent of fleet updates.
+const VISITOR_UPDATE = new Date('2026-12-18T22:00:00Z');
+
 function addLanguageAlternates(routes: MetadataRoute.Sitemap): MetadataRoute.Sitemap {
   return routes.map(route => {
     const suffix = new URL(route.url).pathname.replace(/^\/(he|en)(?=\/|$)/, '');
@@ -45,23 +48,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: `${baseUrl}/he`,
-      lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED,
+      lastModified: VISITOR_UPDATE,
       changeFrequency: 'daily',
       priority: 1.0,
     },
-    { url: `${baseUrl}/en`, lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'daily', priority: 1.0 },
+    { url: `${baseUrl}/en`, lastModified: VISITOR_UPDATE, changeFrequency: 'daily', priority: 1.0 },
     { url: `${baseUrl}/he/catalog`, lastModified: CATALOG_COPY_LAST_MODIFIED, changeFrequency: 'daily', priority: 0.9 },
     { url: `${baseUrl}/en/catalog`, lastModified: CATALOG_COPY_LAST_MODIFIED, changeFrequency: 'daily', priority: 0.9 },
     { url: `${baseUrl}/he/rental`, lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${baseUrl}/en/rental`, lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${baseUrl}/en/rental`, lastModified: VISITOR_UPDATE, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/he/leasing`, lastModified: RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/en/leasing`, lastModified: RENTAL_GUIDANCE_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
     { url: `${baseUrl}/he/contact`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.6 },
-    { url: `${baseUrl}/en/contact`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.6 },
+    { url: `${baseUrl}/en/contact`, lastModified: VISITOR_UPDATE, changeFrequency: 'monthly', priority: 0.6 },
     { url: `${baseUrl}/he/cars-for-sale`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'daily', priority: 0.8 },
     { url: `${baseUrl}/en/cars-for-sale`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'daily', priority: 0.8 },
     { url: `${baseUrl}/he/branches`, lastModified: NATIONWIDE_RENTAL_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
-    { url: `${baseUrl}/en/branches`, lastModified: NATIONWIDE_RENTAL_LAST_MODIFIED, changeFrequency: 'weekly', priority: 0.8 },
+    { url: `${baseUrl}/en/branches`, lastModified: VISITOR_UPDATE, changeFrequency: 'weekly', priority: 0.8 },
     // Dedicated per-branch landing pages, added 2026-08-04 for city-specific
     // organic search ("השכרת רכב <city>") — higher priority than the /branches
     // index since these are the pages meant to actually rank.
@@ -74,13 +77,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       },
       {
         url: `${baseUrl}/en/branches/${b.id}`,
-        lastModified: LOCATION_DELIVERY_LAST_MODIFIED,
+        lastModified: VISITOR_UPDATE,
         changeFrequency: b.id === 'telaviv' ? 'weekly' as const : 'monthly' as const,
         priority: b.id === 'telaviv' ? 0.85 : 0.7,
       },
     ]),
     { url: `${baseUrl}/he/about`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${baseUrl}/en/about`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/en/about`, lastModified: VISITOR_UPDATE, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${baseUrl}/he/privacy`, lastModified: STATIC_CONTENT_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${baseUrl}/en/privacy`, lastModified: STATIC_CONTENT_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${baseUrl}/he/terms`, lastModified: STATIC_CONTENT_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
@@ -88,9 +91,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${baseUrl}/he/accessibility`, lastModified: STATIC_CONTENT_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${baseUrl}/en/accessibility`, lastModified: STATIC_CONTENT_LAST_MODIFIED, changeFrequency: 'yearly', priority: 0.3 },
     { url: `${baseUrl}/he/insurance`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.5 },
-    { url: `${baseUrl}/en/insurance`, lastModified: SEARCH_COPY_LAST_MODIFIED, changeFrequency: 'monthly', priority: 0.5 },
+    { url: `${baseUrl}/en/insurance`, lastModified: VISITOR_UPDATE, changeFrequency: 'monthly', priority: 0.5 },
     { url: `${baseUrl}/he/guide`, lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'daily', priority: 0.6 },
-    { url: `${baseUrl}/en/guide`, lastModified: PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'daily', priority: 0.6 },
+    { url: `${baseUrl}/en/guide`, lastModified: VISITOR_UPDATE, changeFrequency: 'daily', priority: 0.6 },
     // Delivery-only city pages — no branch at these addresses, only the
     // existing door-to-door delivery service. Indexed via this sitemap;
     // linked on-site only as the small "also deliver to" line on /branches.
@@ -105,7 +108,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       'leasing', 'monthly', 'new-driver', 'sale', 'weekly', '7-seater', '8-seater', 'delivery',
     ].flatMap((type) => [
       { url: `${baseUrl}/he/services/${type}`, lastModified: type === 'delivery' ? LOCATION_DELIVERY_LAST_MODIFIED : PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
-      { url: `${baseUrl}/en/services/${type}`, lastModified: type === 'delivery' ? LOCATION_DELIVERY_LAST_MODIFIED : PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
+      { url: `${baseUrl}/en/services/${type}`, lastModified: ['daily', 'monthly'].includes(type) ? VISITOR_UPDATE : type === 'delivery' ? LOCATION_DELIVERY_LAST_MODIFIED : PRICE_GUIDE_RELEASE_LAST_MODIFIED, changeFrequency: 'monthly' as const, priority: 0.6 },
     ]),
   ];
 
@@ -123,7 +126,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       },
       {
         url: `${baseUrl}/en/rental/${pathFor(v.id)}`,
-        lastModified: new Date(v.updatedAt),
+        lastModified: new Date(Math.max(VISITOR_UPDATE.getTime(), new Date(v.updatedAt).getTime())),
         changeFrequency: 'daily' as const,
         priority: 0.7,
       },

@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { Phone, MapPin, Clock } from 'lucide-react';
-import { BRANCHES, mapsUrl, wazeUrl, type BranchId } from '@/lib/branches';
+import { rentalPhone, BRANCHES, mapsUrl, wazeUrl, type BranchId } from '@/lib/branches';
 
 // Opening hours are the only branch detail not held in @/lib/branches —
 // they are operational copy rather than identity, so they stay here.
@@ -42,7 +42,7 @@ export default function BranchesSection({ locale }: { locale: string }) {
           <p className="text-gray-600 mt-2 max-w-xl">
             {isHe
               ? 'מגיעים אליכם בכל רחבי הארץ – 4 סניפים לשירותכם'
-              : 'We come to you across the country – 4 branches at your service'}
+              : 'Visit our three branches or arrange pickup and return at Ben Gurion Airport.'}
           </p>
         </div>
 
@@ -81,11 +81,11 @@ export default function BranchesSection({ locale }: { locale: string }) {
                 {/* Row 2 – 24px: phone (before address so nothing variable sits above it) */}
                 {branch.phone ? (
                   <a
-                    href={`tel:${branch.phone}`}
+                    href={`tel:${rentalPhone(branch.phone, locale)}`}
                     style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', color: '#B64916', fontWeight: 600, textDecoration: 'none' }}
                   >
                     <Phone className="w-4 h-4" style={{ flexShrink: 0 }} />
-                    {branch.phone}
+                    {rentalPhone(branch.phone, locale)}
                   </a>
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '14px', color: '#B64916', fontWeight: 600 }}>

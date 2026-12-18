@@ -363,7 +363,7 @@ export default async function InsurancePage({ params }: { params: Promise<{ loca
               { icon: '🪪', title: 'ID / Passport', detail: 'Israeli residents: ID card. Tourists: valid passport.' },
               { icon: '🚗', title: 'Original valid driving licence', detail: 'Must remain valid throughout the rental, for every driver registered in the agreement.' },
               { icon: '💳', title: 'Credit card in your name', detail: 'Required for the deposit hold. Debit cards are not accepted. Visa and Mastercard are accepted.' },
-              { icon: '🌍', title: 'International Driving Permit (tourists only)', detail: 'Required in addition to your national licence for non-Israeli licence holders. Obtainable from your home country.' },
+              { icon: '🌍', title: 'Driving with a foreign licence', detail: 'Bring your original licence. Before you travel, confirm whether your issuing country is recognised or whether you also need an International Driving Permit.' },
             ]).map((item, i) => (
               <div key={i} className="flex items-start gap-4 bg-[#eef6f6] rounded-2xl p-5">
                 <span className="text-3xl shrink-0">{item.icon}</span>
@@ -391,7 +391,7 @@ export default async function InsurancePage({ params }: { params: Promise<{ loca
             </div>
             <div className={`flex gap-3 shrink-0 flex-wrap ${isHe ? 'flex-row-reverse' : ''}`}>
               <a
-                href="tel:09-9509757"
+                href={isHe ? 'tel:09-9509757' : 'tel:+97299509757'}
                 className="bg-[#C24E17] hover:bg-[#d4632a] text-white px-5 py-2.5 rounded-xl font-bold text-sm transition-colors whitespace-nowrap"
               >
                 {isHe ? '📞 התקשר עכשיו' : '📞 Call Us Now'}
@@ -410,7 +410,7 @@ export default async function InsurancePage({ params }: { params: Promise<{ loca
         <section>
           <ul className="list-none space-y-1 text-sm text-gray-600">
             <li>📧 <a href="mailto:office@smartcar.co.il" className="text-[#2D5F5F] underline">office@smartcar.co.il</a></li>
-            <li>📞 <a href="tel:09-9509757" className="text-[#2D5F5F] underline">09-9509757</a></li>
+            <li>📞 <a href={isHe ? 'tel:09-9509757' : 'tel:+97299509757'} className="text-[#2D5F5F] underline">{isHe ? '09-9509757' : '+972 9 950 9757'}</a></li>
             <li>📍 {isHe ? 'רמת ים 122, הרצליה 46851' : 'Ramat Yam 122, Herzliya 46851, Israel'}</li>
           </ul>
         </section>

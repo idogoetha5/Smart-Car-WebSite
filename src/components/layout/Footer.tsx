@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
 import { Phone, Mail, MapPin } from 'lucide-react';
-import { branchAddress, getBranch, wazeUrl } from '@/lib/branches';
+import { rentalPhone, branchAddress, getBranch, wazeUrl } from '@/lib/branches';
 import { openCookiePreferences } from '@/lib/cookie-consent';
 import { hidesPublicFooter } from '@/lib/site-chrome';
 import { FACEBOOK_PAGE_URL } from '@/lib/constants';
@@ -106,7 +106,7 @@ export default function Footer() {
                 { href: `/${locale}/branches/telaviv`,   label: locale === 'he' ? 'השכרת רכב בתל אביב' : 'Car rental in Tel Aviv' },
                 { href: `/${locale}/branches/herzliya`,  label: locale === 'he' ? 'השכרת רכב בהרצליה' : 'Car rental in Herzliya' },
                 { href: `/${locale}/branches/jerusalem`, label: locale === 'he' ? 'השכרת רכב בירושלים' : 'Car rental in Jerusalem' },
-                { href: `/${locale}/branches/airport`,   label: locale === 'he' ? 'השכרת רכב בנתב״ג' : 'Airport car rental' },
+                { href: `/${locale}/branches/airport`,   label: locale === 'he' ? 'השכרת רכב בנתב״ג' : 'Ben Gurion Airport car rental' },
               ].map((link) => (
                 <li key={link.href}>
                   <Link href={link.href} className="inline-flex min-h-10 md:min-h-8 items-center hover:text-[#B64916] transition-colors">
@@ -124,8 +124,8 @@ export default function Footer() {
             </h3>
             <ul className="text-sm">
               {[
-                { href: `/${locale}/rental`,           labelHe: 'השכרת רכב יומית',  labelEn: 'Daily Car Rental' },
-                { href: `/${locale}/services/monthly`, labelHe: 'השכרת רכב לחודש', labelEn: 'Monthly Car Rental' },
+                { href: `/${locale}/rental`,           labelHe: 'השכרת רכב יומית',  labelEn: 'Compare Rental Cars' },
+                { href: `/${locale}/services/monthly`, labelHe: 'השכרת רכב לחודש', labelEn: 'Monthly & Long-Term Rental' },
                 { href: `/${locale}/services/delivery`, labelHe: 'השכרת רכב עד הבית', labelEn: 'Car Rental Delivery' },
                 { href: `/${locale}/services/hourly`, labelHe: 'השכרת רכב לפי שעה', labelEn: 'Hourly Car Rental' },
                 { href: `/${locale}/services/commercial`, labelHe: 'השכרת רכב מסחרי', labelEn: 'Commercial Vehicle Rental' },
@@ -158,11 +158,11 @@ export default function Footer() {
             <ul className="space-y-2 text-sm">
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#B64916] shrink-0" />
-                <a href={`tel:${HERZLIYA.phone}`} className="hover:text-[#F5F0E8] transition-colors">{HERZLIYA.phone}</a>
+                <a href={`tel:${rentalPhone(HERZLIYA.phone, locale)}`} className="hover:text-[#F5F0E8] transition-colors">{rentalPhone(HERZLIYA.phone, locale)}</a>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#B64916] shrink-0" />
-                <a href={`tel:${TELAVIV.phone}`} className="hover:text-[#F5F0E8] transition-colors">{TELAVIV.phone}</a>
+                <a href={`tel:${rentalPhone(TELAVIV.phone, locale)}`} className="hover:text-[#F5F0E8] transition-colors">{rentalPhone(TELAVIV.phone, locale)}</a>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-[#B64916] shrink-0" />

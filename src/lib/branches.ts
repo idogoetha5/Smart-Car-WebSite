@@ -128,3 +128,9 @@ export function getBranch(id: BranchId): Branch {
   if (!branch) throw new Error(`Unknown branch id: ${id}`);
   return branch;
 }
+
+/** English-page visitors often call before arriving in Israel. */
+export function rentalPhone(phone: string, locale: string) {
+  const digits = phone.replace(/\D/g, '');
+  return locale === 'en' && /^0\d{8,9}$/.test(digits) ? '+972' + digits.slice(1) : phone;
+}
