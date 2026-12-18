@@ -1,0 +1,85 @@
+name: Public rental SEO verification
+on:
+  push:
+    branches: ['qa/english-public-3981758']
+permissions:
+  contents: read
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3981758f7d5e49a17ec35a4542f9455e336fc854
+          persist-credentials: false
+          sparse-checkout: scripts/seo
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the public sitemap and both language editions
+        run: node scripts/seo/audit.mjs --out=$RUNNER_TEMP/public-audit.json
+      - name: Read public bilingual pages and check entity links
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          const site = 'https://www.smartcar.co.il'
+          async function read(path) {
+            const result = await fetch(site + path, {redirect:'error', signal:AbortSignal.timeout(20000)})
+            assert.equal(result.status, 200)
+            return result.text()
+          }
+          const xml=await read('/sitemap.xml')
+          assert.ok(xml.includes('2026-12-18T22:00:00'))
+          console.log('PUBLIC sitemap contains the visitor update date')
+          const policy = await read('/robots.txt')
+          assert.match(policy, /User-agent: \*/i)
+          assert.match(policy, /Allow: \/\s/i)
+          assert.match(policy, /Disallow: \/api\//i)
+          console.log('Public crawl policy and API exclusion verified')
+          for(const locale of ['he','en']){
+            const html=await read('/'+locale)
+            const graph=[...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m=>JSON.parse(m[1]))
+            const org=graph.find(n=>n.hasOfferCatalog)
+            assert.equal(org.subOrganization.length,3)
+            const services=org.hasOfferCatalog.itemListElement
+            const questions=graph.find(n=>n['@type']==='FAQPage').mainEntity
+            assert.ok(questions.length>=11)
+            assert.ok(questions.every(q=>html.includes(q.name.slice(0,6))))
+            assert.ok(services.some(x=>x.itemOffered['@id']===site+'/#airport-delivery'))
+            assert.ok(services.every(x=>x.url.startsWith(site+'/'+locale+'/')))
+            console.log('PUBLIC',locale,org.subOrganization.length,'branches',services.length,'services',questions.length,'questions')
+          }
+          JS
+      - name: Check visible mobile rental pricing, images and visitor links
+        run: |
+          cd "$RUNNER_TEMP"
+          npm install --no-save --ignore-scripts playwright@1.59.1
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright'
+          import assert from 'node:assert/strict'
+          const browser=await chromium.launch({executablePath:process.env.CHROME_BIN||'/usr/bin/google-chrome'})
+          try{
+            const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+            const visit=async path=>{
+              const res=await page.goto('https://www.smartcar.co.il'+path,{waitUntil:'domcontentloaded',timeout:40000})
+              assert.equal(res.status(),200)
+              await page.locator('h1').first().waitFor()
+              console.log('PUBLIC page',path,await page.locator('h1').first().innerText())
+            }
+            await visit('/en')
+            await page.locator('#visitor-pickup').waitFor()
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false)
+            assert.ok(await page.locator('a[href^="tel:+972"]').count()>0)
+            await visit('/en/services/monthly')
+            await page.locator('#long-term-rental').waitFor()
+            await visit('/en/branches/telaviv')
+            assert.match(await page.locator('h1').first().innerText(), /HaYarkon/i)
+            await visit('/en/rental/bmw-x2')
+            await page.getByText('Panoramic roof',{exact:true}).first().waitFor()
+            await visit('/he/rental/bmw-x2?pickup=2027-01-11&return=2027-01-14')
+            await page.waitForFunction(()=>document.body.innerText.includes('3,300')&&[...document.images].some(i=>i.alt.includes('X2')&&i.naturalWidth>0))
+            assert.ok((await page.locator('body').innerText()).includes('980'))
+            console.log('PUBLIC X2 980 / 3300 and image verified')
+          }finally{await browser.close()}
+          JS
