@@ -1,5 +1,6 @@
 'use client';
 
+import { leasingPaths } from '@/lib/rental-paths';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useState, useRef, Suspense } from 'react';
 import Image from 'next/image';
@@ -26,8 +27,9 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
   // truth, so mirroring it meant the first paint showed no vehicle and the
   // effect immediately re-rendered with one.
   const vehicleFromUrl = useMemo(() => {
-    const vehicleId = searchParams.get('vehicle');
-    if (!vehicleId || vehicles.length === 0) return null;
+    const segment = searchParams.get('vehicle');
+    if (!segment || vehicles.length === 0) return null;
+    const vehicleId = leasingPaths(vehicles).idFor(segment);
     const byId = vehicles.find(v => v.id === vehicleId);
     if (byId) return byId;
     // ID from catalog may differ from deduplicated leasing list — fall back to make/model
@@ -43,9 +45,9 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
   // URL-pinned vehicle via "Change", and whatever they pick afterwards.
   // Everything else follows from those plus the query string.
   const fieldId = useId();
-  const [unlocked, setUnlocked] = useState(false);
+  const [unlockedId, setUnlockedId] = useState<string | null>(null);
   const [pickedVehicle, setPickedVehicle] = useState<Vehicle | null>(null);
-  const vehicleLockedFromUrl = vehicleFromUrl !== null && !unlocked;
+  const vehicleLockedFromUrl = vehicleFromUrl !== null && vehicleFromUrl.id !== unlockedId;
   const selectedVehicle = vehicleLockedFromUrl ? vehicleFromUrl : pickedVehicle;
   const [duration, setDuration] = useState(36);
   const [mileage, setMileage] = useState('15000');
@@ -65,7 +67,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
   // rather than React state. Deliberately not conditioned on the vehicle
   // resolving — arriving with a `vehicle` in the URL means the customer came
   // from a car, so the section is scrolled to either way, as before.
-  const arrivedWithVehicle = searchParams.get('vehicle') !== null && vehicles.length > 0;
+  const arrivedWithVehicle = vehicles.length ? searchParams.get('vehicle') : null;
   useEffect(() => {
     if (!arrivedWithVehicle) return;
     const timer = setTimeout(() => {
@@ -82,9 +84,12 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
     if (!selectedVehicle) return;
     const phone = '97299509757';
     const mileageLabel = mileage === 'unlimited'
-      ? 'ללא הגבלה'
-      : `${Number(mileage).toLocaleString()} ק״מ לשנה`;
-    const msg = `היי! אני מעוניין בליסינג על ${selectedVehicle.make} ${selectedVehicle.model}\n\nפרטי הבקשה:\n🚗 רכב: ${selectedVehicle.make} ${selectedVehicle.model}\n📅 משך חוזה: ${duration} חודשים\n📍 קילומטרז׳: ${mileageLabel}\n💰 מחיר חודשי משוער: ₪${monthlyPrice.toLocaleString()}\n\nאשמח לקבל פרטים נוספים, תודה!`;
+      ? (isHe ? 'ללא הגבלה' : 'Unlimited')
+      : `${Number(mileage).toLocaleString(isHe ? 'he-IL' : 'en-US')} ${isHe ? 'ק״מ לשנה' : 'km/year'}`;
+    const model = `${selectedVehicle.make} ${selectedVehicle.model}`;
+    const msg = isHe
+      ? `שלום, אשמח לפרטים על ליסינג ל־${model}.\nתקופה: ${duration} חודשים\nקילומטראז׳: ${mileageLabel}\nמחיר חודשי משוער: ₪${monthlyPrice.toLocaleString('he-IL')}`
+      : `Hi, I'd like more details about leasing the ${model}.\nTerm: ${duration} months\nMileage: ${mileageLabel}\nEstimated monthly price: ₪${monthlyPrice.toLocaleString('en-US')}`;
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank');
   };
 
@@ -154,7 +159,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
                     // Seeds the picker with the vehicle that was pinned, so
                     // releasing the lock reveals a select already showing it
                     // rather than an empty one.
-                    onClick={() => { setPickedVehicle(vehicleFromUrl); setUnlocked(true); }}
+                    onClick={() => { setPickedVehicle(vehicleFromUrl); setUnlockedId(vehicleFromUrl.id); }}
                     className="text-xs text-gray-600 hover:text-gray-600 underline ms-2 shrink-0"
                   >
                     {isHe ? 'שנה' : 'Change'}
