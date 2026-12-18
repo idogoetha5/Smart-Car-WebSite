@@ -1,5 +1,6 @@
 'use client';
 
+import { vehicleLabel, customerFormError } from '@/lib/customer-labels';
 import { leasingPaths } from '@/lib/rental-paths';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useId, useMemo, useState, useRef, Suspense } from 'react';
@@ -116,7 +117,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        setFormError(data.error || (isHe ? 'שגיאה, נסה שנית' : 'Error, please try again'));
+        setFormError(customerFormError(res.status, data.error, isHe));
       } else {
         setFormSent(true);
         setFormName(''); setFormPhone(''); setFormEmail(''); setFormMessage(''); setTurnstileToken(null);
@@ -207,7 +208,7 @@ function InquiryContent({ vehicles, locale }: { vehicles: Vehicle[]; locale: str
                   <div className="flex gap-3 mt-1 text-xs text-gray-600">
                     <span className="flex items-center gap-1"><Users className="w-3 h-3" />{selectedVehicle.seats}</span>
                     <span className="flex items-center gap-1"><Settings className="w-3 h-3" />{selectedVehicle.transmission === 'AUTOMATIC' ? (isHe ? 'אוטומטי' : 'Auto') : (isHe ? 'ידני' : 'Manual')}</span>
-                    <span className="flex items-center gap-1"><Fuel className="w-3 h-3" />{selectedVehicle.fuelType}</span>
+                    <span className="flex items-center gap-1"><Fuel className="w-3 h-3" />{vehicleLabel(selectedVehicle.fuelType, locale)}</span>
                   </div>
                 </div>
               </div>

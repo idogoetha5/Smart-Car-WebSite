@@ -27,7 +27,7 @@ export default function DriverInspectionSignPage() {
     setLinkState('sending');
     setLinkError('');
     try {
-      const res = await fetch(`/api/driver/inspections/${encodeURIComponent(id)}/send-link`, { method: 'POST' });
+      const res = await fetch(`/api/driver/inspections/${encodeURIComponent(id)}/send-link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ locale }) });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json?.signLinkSent === false) {
         setLinkError(json?.error || 'שליחת המייל נכשלה');
@@ -43,14 +43,17 @@ export default function DriverInspectionSignPage() {
 
   const dataUrl = id ? `/api/driver/inspections/${encodeURIComponent(id)}/sign` : null;
   // Separate cache key from the sign screen's own fetch (different response shape).
-  const { data: view } = useSWR<{ data: { customerName: string; customerPhone?: string; signedPdfUrl?: string; type: 'pickup' | 'return' } }>(
+  const { data: view, isLoading } = useSWR<{ data: { customerLocale?: 'he' | 'en'; customerName: string; customerPhone?: string; signedPdfUrl?: string; type: 'pickup' | 'return' } }>(
     dataUrl ? `${dataUrl}?for=share` : null,
     fetcher
   );
   const v = view?.data;
+  const [chosen, setChosen] = useState<'he' | 'en'>();
+  const locale = chosen ?? v?.customerLocale ?? 'he';
+  const isHe = locale === 'he';
   const whatsappCopy =
     v?.customerPhone && v.signedPdfUrl
-      ? onTheWayLink(v.customerPhone, signedCopyMessage({ customerName: v.customerName, type: v.type, pdfUrl: v.signedPdfUrl }))
+      ? onTheWayLink(v.customerPhone, signedCopyMessage({ locale, customerName: v.customerName, type: v.type, pdfUrl: v.signedPdfUrl }))
       : null;
 
   const backHome = (
@@ -58,9 +61,11 @@ export default function DriverInspectionSignPage() {
       href="/driver"
       className="mt-6 inline-flex min-h-12 items-center justify-center rounded-xl bg-[#2D5F5F] px-6 font-black text-white"
     >
-      חזרה ל״היום שלי״
+      {isHe ? 'חזרה ל״היום שלי״' : 'Return to driver tasks'}
     </Link>
   );
+
+  if (isLoading) return <div className="p-8 text-center" role="status">…</div>;
 
   if (linkState === 'sent') {
     return (
@@ -77,16 +82,20 @@ export default function DriverInspectionSignPage() {
       {!signed && (<div className="max-w-2xl mx-auto px-4 pt-6">
         <div className="flex items-center gap-3 rounded-2xl bg-[#eef6f6] p-4 text-[#2D5F5F]">
           <Smartphone className="h-6 w-6 shrink-0" aria-hidden="true" />
-          <p className="text-sm font-black">העבר את הטלפון ללקוח: הוא עובר על הבדיקה, מאשר את ההצהרה וחותם.</p>
+          <p className="text-sm font-black" dir={isHe ? 'rtl' : 'ltr'}>
+            {isHe ? 'העבר את הטלפון ללקוח: הוא עובר על הבדיקה, מאשר את ההצהרה וחותם.' : 'Hand the phone to the customer to review the inspection and sign.'}
+          </p>
         </div>
       </div>)}
 
       <InspectionSignScreen
+        key={locale}
         dataUrl={dataUrl}
         submitUrl={`/api/driver/inspections/${encodeURIComponent(id)}/sign`}
         requireTurnstile={false}
-        isHe
-        doneText="תודה! הטופס החתום נשלח למייל של הלקוח ולמשרד."
+        isHe={isHe}
+        onLanguageChange={setChosen}
+        doneText={isHe ? 'תודה! הטופס החתום נשלח למייל של הלקוח ולמשרד.' : 'Thank you! A signed copy will be emailed to you and the office.'}
         afterDone={
           <div className="mt-6 flex flex-col items-center gap-3">
             {whatsappCopy && (
@@ -94,7 +103,7 @@ export default function DriverInspectionSignPage() {
                 href={whatsappCopy}
                 onClick={event => {
                   if (v?.customerPhone && v.signedPdfUrl) shareSignedCopy(event, v.customerPhone, {
-                    customerName: v.customerName, type: v.type, pdfUrl: v.signedPdfUrl,
+                    locale, customerName: v.customerName, type: v.type, pdfUrl: v.signedPdfUrl,
                   });
                 }}
                 target="_blank"
@@ -102,7 +111,7 @@ export default function DriverInspectionSignPage() {
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-6 font-black text-white"
               >
                 <MessageCircle className="h-5 w-5" aria-hidden="true" />
-                שלח ללקוח את הטופס החתום בוואטסאפ
+                {isHe ? 'שלח ללקוח את הטופס החתום בוואטסאפ' : 'Share signed form on WhatsApp'}
               </a>
             )}
             {backHome}
@@ -118,9 +127,9 @@ export default function DriverInspectionSignPage() {
           disabled={linkState === 'sending'}
           className="min-h-12 w-full rounded-2xl border-2 border-gray-200 px-4 text-base font-bold text-gray-600 disabled:opacity-50"
         >
-          {linkState === 'sending' ? 'שולח…' : 'הלקוח לא נמצא? שלח לו קישור לחתימה במייל'}
+          {linkState === 'sending' ? (isHe ? 'שולח…' : 'Sending…') : (isHe ? 'הלקוח לא נמצא? שלח לו קישור לחתימה במייל' : 'Customer away? Email a signing link')}
         </button>
-        {linkState === 'error' && <p className="mt-2 text-sm text-red-600">{linkError}</p>}
+        {linkState === 'error' && <p className="mt-2 text-sm text-red-600">{isHe ? linkError : 'Unable to send email. Please try again.'}</p>}
       </div>)}
     </div>
   );

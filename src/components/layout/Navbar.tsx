@@ -96,7 +96,7 @@ export default function Navbar() {
             <button
               onClick={toggleLanguage}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-gray-200 text-sm font-semibold hover:bg-gray-50 transition-colors"
-              aria-label="Toggle language"
+              aria-label={locale === 'he' ? 'מעבר לאנגלית' : 'Switch to Hebrew'}
             >
               <span>{locale === 'he' ? '🇮🇱 עב' : '🇺🇸 EN'}</span>
               <span className="text-gray-600">→</span>

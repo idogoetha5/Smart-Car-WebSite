@@ -25,6 +25,7 @@ interface TaskRow {
   assigned_driver_id?: string | null;
   booking: {
     id: string;
+    consent_locale?: string | null;
     customer_name: string;
     customer_phone: string | null;
     pickup_date: string;
@@ -92,6 +93,7 @@ function shapeTask(task: TaskRow, inspections: Map<string, InspectionSlot>, awai
     type: task.type,
     bookingId: booking?.id ?? '',
     bookingNumber: booking ? numericOrderReference(booking.id) : '',
+    customerLocale: booking?.consent_locale === 'en' ? 'en' : 'he',
     customerName: booking?.customer_name ?? '',
     vehicleName: bookingVehicleName(booking),
     licensePlate: bookingLicensePlate(booking),
@@ -158,7 +160,7 @@ function shapeService(t: ServiceRow, claimable = false) {
 }
 
 const TASK_SELECT_INNER =
-  'id, type, status, urgent, updated_at, assigned_driver_id, booking:bookings!inner(id, customer_name, customer_phone, pickup_date, dropoff_date, pickup_time, return_time, pickup_location, dropoff_location, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))';
+  'id, type, status, urgent, updated_at, assigned_driver_id, booking:bookings!inner(id, consent_locale, customer_name, customer_phone, pickup_date, dropoff_date, pickup_time, return_time, pickup_location, dropoff_location, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))';
 
 /**
  * "היום שלי" — only tasks assigned to the logged-in driver (an admin
@@ -261,6 +263,7 @@ export async function GET(request: NextRequest) {
         type: 'pickup' as const,
         bookingId: h.bookingId,
         bookingNumber: numericOrderReference(h.bookingId),
+        customerLocale: h.customerLocale ?? 'he',
         customerName: h.customerName,
         vehicleName: h.vehicleName,
         licensePlate: h.licensePlate,

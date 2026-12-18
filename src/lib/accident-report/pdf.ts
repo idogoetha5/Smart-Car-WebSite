@@ -1,4 +1,5 @@
 import { heebo400, heebo700, heebo800, logo_png } from '@/lib/quote-assets';
+import { T } from '@/components/accident-report/strings';
 import { REPORT_BRANCHES, branchByKey } from './branches';
 import {
   DAMAGE_ZONES,
@@ -42,39 +43,42 @@ export interface PdfImages {
 }
 
 export function generateAccidentReportHTML(id: string, r: StoredReport, img: PdfImages): string {
+  const en = r.locale === 'en';
+  const lang = en ? 'en' : 'he';
+  const label = (he: string, english: string) => en ? english : he;
   const branch = branchByKey(r.branch);
   const sent = new Date(r.submittedAt);
   const sentStr =
-    sent.toLocaleDateString('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.') +
+    sent.toLocaleDateString(en ? 'en-GB' : 'he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '.') +
     ', ' +
-    sent.toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
+    sent.toLocaleTimeString(en ? 'en-GB' : 'he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
   const box = (on: boolean) => `<span class="box${on ? ' on' : ''}"></span>`;
   const exp = r.driver.licenseExpiry;
   const zone = (z: (typeof DAMAGE_ZONES)[number], span = false) =>
-    `<div class="z${r.damage.zones.includes(z) ? ' on' : ''}${span ? ' s' : ''}">${ZONE_LABELS[z].he}</div>`;
-  const zonesText = r.damage.zones.map((z) => ZONE_LABELS[z].he).join(', ');
+    `<div class="z${r.damage.zones.includes(z) ? ' on' : ''}${span ? ' s' : ''}">${ZONE_LABELS[z][lang]}</div>`;
+  const zonesText = r.damage.zones.map((z) => ZONE_LABELS[z][lang]).join(', ');
   const o = r.other;
 
   const branchLines = REPORT_BRANCHES.map(
-    (b) => `<div>${esc(b.addressHe)} · טלפון ${ltr(b.phone)}</div>`,
+    (b) => `<div>${esc(en ? b.addressEn : b.addressHe)} · ${label("טלפון", 'Phone')} ${ltr(b.phone)}</div>`,
   ).join('');
 
   const attachments = [
-    r.photos.length ? `${ltr(r.photos.length)} תמונות מהתאונה` : 'לא צורפו תמונות',
-    img.licensePhoto ? 'רישיון נהיגה' : '',
-    img.docsPhoto ? 'מסמכי צד ג\'' : '',
+    r.photos.length ? `${ltr(r.photos.length)} ${label("תמונות מהתאונה", 'Accident photos')}` : label("לא צורפו תמונות", 'No photos attached'),
+    img.licensePhoto ? label("רישיון נהיגה", 'Driving licence') : '',
+    img.docsPhoto ? label("מסמכי צד ג'", 'Third-party documents') : '',
   ].filter(Boolean).join(' · ');
 
   const photoTiles = img.photos
-    .map((u, i) => `<figure><img src="${esc(u)}" alt=""><figcaption>תמונה ${ltr(i + 1)}</figcaption></figure>`)
+    .map((u, i) => `<figure><img src="${esc(u)}" alt=""><figcaption>${label("תמונה", 'Photo')} ${ltr(i + 1)}</figcaption></figure>`)
     .join('');
   const docTiles = [
-    img.licensePhoto ? `<figure><img src="${esc(img.licensePhoto)}" alt=""><figcaption>רישיון נהיגה – ${esc(r.driver.name)}</figcaption></figure>` : '',
-    img.docsPhoto ? `<figure><img src="${esc(img.docsPhoto)}" alt=""><figcaption>מסמכי צד ג'</figcaption></figure>` : '',
+    img.licensePhoto ? `<figure><img src="${esc(img.licensePhoto)}" alt=""><figcaption>${label("רישיון נהיגה", 'Driving licence')} – ${esc(r.driver.name)}</figcaption></figure>` : '',
+    img.docsPhoto ? `<figure><img src="${esc(img.docsPhoto)}" alt=""><figcaption>${label("מסמכי צד ג'", 'Third-party documents')}</figcaption></figure>` : '',
   ].join('');
 
   return `<!doctype html>
-<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<html lang="${lang}" dir="${en ? 'ltr' : 'rtl'}"><head><meta charset="utf-8">
 <style>
 @font-face{font-family:'Heebo';font-weight:400;src:url(data:font/ttf;base64,${heebo400}) format('truetype');}
 @font-face{font-family:'Heebo';font-weight:700;src:url(data:font/ttf;base64,${heebo700}) format('truetype');}
@@ -120,64 +124,64 @@ figcaption{font-size:8.5pt;color:#5B7072;margin-top:3px}
 .foot{margin-top:10px;font-size:8pt;color:#7A9294;border-top:1px solid #E1E8E8;padding-top:5px}
 </style></head><body>
 <div class="hdr">
-<div class="co"><b>סמארטקאר השכרת רכב</b>${branchLines}</div>
+<div class="co"><b>${label("סמארטקאר השכרת רכב", 'SmartCar Rental')}</b>${branchLines}</div>
 <img src="data:image/png;base64,${logo_png}" alt="SmartCar">
 </div>
 
-<div class="title"><h1>דו"ח תאונה</h1>
-<div class="meta">מספר דו"ח <b>${ltr(id)}</b><br>נשלח <b>${ltr(sentStr)}</b>${branch ? ` · סניף <b>${esc(branch.nameHe)}</b>` : ''} · שפת מילוי <b>${r.locale === 'en' ? 'אנגלית' : 'עברית'}</b></div></div>
+<div class="title"><h1>${label("דו\"ח תאונה", 'Accident report')}</h1>
+<div class="meta">${label("מספר דו\"ח", 'Report no.')} <b>${ltr(id)}</b><br>${label("נשלח", 'Submitted')} <b>${ltr(sentStr)}</b>${branch ? ` · ${label("סניף", 'Branch')} <b>${esc(en ? branch.nameEn : branch.nameHe)}</b>` : ''} · ${label("שפת מילוי", 'Form language')} <b>${en ? 'English' : 'עברית'}</b></div></div>
 
-<div class="sec"><h2>רכב סמארט קאר</h2><div class="grid g3">
-${cell('מספר רכב', ltr(formatPlate(r.car.plate)))}${cell('דגם', esc(r.car.model), 2)}
+<div class="sec"><h2>${label("רכב סמארט קאר", 'SmartCar vehicle')}</h2><div class="grid g3">
+${cell(label("מספר רכב", 'Registration number'), ltr(formatPlate(r.car.plate)))}${cell(label("דגם", 'Model'), esc(r.car.model), 2)}
 </div></div>
 
-<div class="sec"><h2>פרטי הנהג</h2><div class="grid">
-${cell('שם הנהג', esc(r.driver.name))}${cell(r.driver.idType === 'passport' ? 'דרכון' : 'ת.ז.', ltr(r.driver.idNumber))}${cell('טלפון', ltr(r.driver.phone))}${cell('מספר רישיון', ltr(r.driver.licenseNumber))}
-${cell('תוקף רישיון', ltr(`${exp.d.padStart(2, '0')}.${exp.m.padStart(2, '0')}.${exp.y}`))}${cell('מייל', ltrOrDash(r.driver.email))}${cell('כתובת מגורים', esc(r.driver.address), 2)}
+<div class="sec"><h2>${label("פרטי הנהג", 'Driver details')}</h2><div class="grid">
+${cell(label("שם הנהג", 'Driver name'), esc(r.driver.name))}${cell(r.driver.idType === 'passport' ? label("דרכון", 'Passport') : label("ת.ז.", 'ID number'), ltr(r.driver.idNumber))}${cell(label("טלפון", 'Phone'), ltr(r.driver.phone))}${cell(label("מספר רישיון", 'Licence number'), ltr(r.driver.licenseNumber))}
+${cell(label("תוקף רישיון", 'Licence expiry'), ltr(`${exp.d.padStart(2, '0')}.${exp.m.padStart(2, '0')}.${exp.y}`))}${cell(label("מייל", 'Email'), ltrOrDash(r.driver.email))}${cell(label("כתובת מגורים", 'Home address'), esc(r.driver.address), 2)}
 </div></div>
 
-<div class="sec"><h2>פרטי התאונה</h2><div class="grid g3">
-${cell('תאריך התאונה', ltr(heDate(r.accident.date)))}${cell('שעת התאונה', ltr(r.accident.time))}${cell('מקום התאונה', esc(r.accident.location))}
+<div class="sec"><h2>${label("פרטי התאונה", 'Accident details')}</h2><div class="grid g3">
+${cell(label("תאריך התאונה", 'Date'), ltr(heDate(r.accident.date)))}${cell(label("שעת התאונה", 'Time'), ltr(r.accident.time))}${cell(label("מקום התאונה", 'Location'), esc(r.accident.location))}
 </div>
 <div class="roads">${ROAD_TYPES.map(
-    (t) => `<div class="road${r.accident.roadType === t ? ' on' : ''}"><svg width="26" height="18" viewBox="0 0 56 48" fill="none" stroke="currentColor" stroke-width="3">${ROAD_ICONS[t]}</svg>${ROAD_LABELS[t].he}</div>`,
+    (t) => `<div class="road${r.accident.roadType === t ? ' on' : ''}"><svg width="26" height="18" viewBox="0 0 56 48" fill="none" stroke="currentColor" stroke-width="3">${ROAD_ICONS[t]}</svg>${ROAD_LABELS[t][lang]}</div>`,
   ).join('')}</div>
-${cell('כיצד אירעה התאונה', esc(r.accident.description))}
+${cell(label("כיצד אירעה התאונה", 'What happened'), esc(r.accident.description))}
 <div class="grid">
-${cell('האם היו נפגעים', `${box(r.accident.injured)}כן &nbsp; ${box(!r.accident.injured)}לא`)}
-${cell('טופל ע"י משטרה', `${box(r.accident.police)}כן &nbsp; ${box(!r.accident.police)}לא`)}
-${cell('תחנה', r.accident.police ? orDash(r.accident.policeStation) : '—')}
-${cell('מס\' יומן', r.accident.police ? ltrOrDash(r.accident.policeReport) : '—')}
+${cell(label("האם היו נפגעים", 'Any injuries?'), `${box(r.accident.injured)}${label("כן", 'Yes')} &nbsp; ${box(!r.accident.injured)}${label("לא", 'No')}`)}
+${cell(label("טופל ע\"י משטרה", 'Police involved?'), `${box(r.accident.police)}${label("כן", 'Yes')} &nbsp; ${box(!r.accident.police)}${label("לא", 'No')}`)}
+${cell(label("תחנה", 'Police station'), r.accident.police ? orDash(r.accident.policeStation) : '—')}
+${cell(label("מס' יומן", 'Incident number'), r.accident.police ? ltrOrDash(r.accident.policeReport) : '—')}
 </div></div>
 
-<div class="sec"><h2>פרטי צד ג'</h2>${
+<div class="sec"><h2>${label("פרטי צד ג'", 'Third party')}</h2>${
     o.involved
       ? `<div class="grid">
-${cell('מספר רכב', ltr(formatPlate(o.plate)))}${cell('סוג ודגם הרכב', esc(o.model))}${cell('חברת ביטוח', esc(insurerName(o)))}${cell('מספר פוליסה', ltr(o.policy))}
-${cell('שם בעל הרכב', esc(o.ownerName))}${cell(o.ownerIdType === 'passport' ? 'דרכון בעל הרכב' : 'ת.ז. בעל הרכב', ltr(o.ownerId))}${cell('טלפון', o.ownerPhone ? ltr(o.ownerPhone) : '—')}${cell('שם סוכן', orDash(o.agent))}
-${cell('כתובת', esc(o.ownerAddress), 4)}
+${cell(label("מספר רכב", 'Registration number'), ltr(formatPlate(o.plate)))}${cell(label("סוג ודגם הרכב", 'Make and model'), esc(o.model))}${cell(label("חברת ביטוח", 'Insurer'), esc(insurerName(o, lang)))}${cell(label("מספר פוליסה", 'Policy number'), ltr(o.policy))}
+${cell(label("שם בעל הרכב", 'Owner name'), esc(o.ownerName))}${cell(o.ownerIdType === 'passport' ? label("דרכון בעל הרכב", 'Owner passport') : label("ת.ז. בעל הרכב", 'Owner ID'), ltr(o.ownerId))}${cell(label("טלפון", 'Phone'), o.ownerPhone ? ltr(o.ownerPhone) : '—')}${cell(label("שם סוכן", 'Insurance agent'), orDash(o.agent))}
+${cell(label("כתובת", 'Address'), esc(o.ownerAddress), 4)}
 </div>`
-      : `<div class="c"><span class="v">לא היה רכב נוסף מעורב בתאונה.</span></div>`
+      : `<div class="c"><span class="v">${label("לא היה רכב נוסף מעורב בתאונה.", 'No other vehicle was involved.')}</span></div>`
   }</div>
 
-<div class="sec"><h2>נזקים</h2><div class="dmg">
+<div class="sec"><h2>${label("נזקים", 'Damage')}</h2><div class="dmg">
 <div class="car">${zone('front', true)}${zone('front_right')}${zone('hood')}${zone('front_left')}${zone('rear_right')}${zone('roof')}${zone('rear_left')}${zone('trunk', true)}${zone('rear', true)}</div>
 <div style="flex:1;display:flex;flex-direction:column;gap:6px">
-<div><span class="l">נזק לרכב סמארט קאר</span><span class="v">${zonesText ? esc(zonesText) + ' · ' : ''}${esc(r.damage.ours)}</span></div>
-<div><span class="l">נזק לצד ג'</span><span class="v">${o.involved ? orDash(r.damage.theirs) : '—'}</span></div>
-<div><span class="l">קבצים מצורפים (בעמוד הבא)</span><span class="v">${attachments}</span></div>
+<div><span class="l">${label("נזק לרכב סמארט קאר", 'Damage to SmartCar vehicle')}</span><span class="v">${zonesText ? esc(zonesText) + ' · ' : ''}${esc(r.damage.ours)}</span></div>
+<div><span class="l">${label("נזק לצד ג'", 'Third-party damage')}</span><span class="v">${o.involved ? orDash(r.damage.theirs) : '—'}</span></div>
+<div><span class="l">${label("קבצים מצורפים (בעמוד הבא)", 'Attachments (next page)')}</span><span class="v">${attachments}</span></div>
 </div></div></div>
 
-<div class="sec"><h2>הצהרה וחתימה</h2><div class="sig">
-<div>${box(true)} אני מצהיר/ה בזאת שכל הפרטים שמסרתי נכונים.<br><span class="l">נחתם דיגיטלית · ${ltr(sentStr)}</span></div>
-<div style="text-align:center"><div class="sigbox"><img src="${esc(img.signature)}" alt=""></div><span class="l">חתימת הנהג · ${esc(r.driver.name)}</span></div>
+<div class="sec"><h2>${label("הצהרה וחתימה", 'Declaration and signature')}</h2><div class="sig">
+<div>${box(true)} ${esc(T[lang].declaration)}<br><span class="l">${label("נחתם דיגיטלית", 'Digitally signed')} · ${ltr(sentStr)}</span></div>
+<div style="text-align:center"><div class="sigbox"><img src="${esc(img.signature)}" alt=""></div><span class="l">${label("חתימת הנהג", 'Driver signature')} · ${esc(r.driver.name)}</span></div>
 </div></div>
 
 ${photoTiles || docTiles ? `<div class="pb"></div>
-<div class="title" style="margin-top:0"><h1 style="font-size:16pt">תמונות ומסמכים מצורפים</h1><div class="meta">דו"ח <b>${ltr(id)}</b></div></div>
-${photoTiles ? `<div class="sec"><h2>תמונות מהתאונה</h2><div class="ph">${photoTiles}</div></div>` : ''}
-${docTiles ? `<div class="sec"><h2>מסמכים</h2><div class="ph">${docTiles}</div></div>` : ''}` : ''}
-<div class="foot">הדו"ח הופק אוטומטית מהטופס הדיגיטלי של סמארט קאר · ${ltr('smartcar.co.il')} · ${ltr('office@smartcar.co.il')}</div>
+<div class="title" style="margin-top:0"><h1 style="font-size:16pt">${label("תמונות ומסמכים מצורפים", 'Attached photos and documents')}</h1><div class="meta">${label("דו\"ח", 'Report')} <b>${ltr(id)}</b></div></div>
+${photoTiles ? `<div class="sec"><h2>${label("תמונות מהתאונה", 'Accident photos')}</h2><div class="ph">${photoTiles}</div></div>` : ''}
+${docTiles ? `<div class="sec"><h2>${label("מסמכים", 'Documents')}</h2><div class="ph">${docTiles}</div></div>` : ''}` : ''}
+<div class="foot">${label("הדו\"ח הופק אוטומטית מהטופס הדיגיטלי של סמארט קאר", 'Generated from the SmartCar online form')} · ${ltr('smartcar.co.il')} · ${ltr('office@smartcar.co.il')}</div>
 </body></html>`;
 }
 

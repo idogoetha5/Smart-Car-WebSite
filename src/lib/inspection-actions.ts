@@ -4,6 +4,7 @@ import { createInspectionToken } from '@/lib/inspection-link';
 import { sendTemplateEmail } from '@/lib/email-delivery';
 import { INSPECTION_BUCKET, inspectionVideoPath } from '@/lib/inspection-storage';
 import { bookingVehicleName } from '@/lib/booking-vehicle';
+import { inspectionLocale, inspectionTypeLabel } from '@/lib/inspection-locale';
 import { sendInspectionCustomerEmail } from '@/lib/inspection-customer-email';
 import {
   evidenceError,
@@ -242,7 +243,7 @@ export async function completeInspectionUpload(inspectionId: string): Promise<Ac
   const { data: inspection, error } = await supabase
     .from('vehicle_inspections')
     .select(
-      'id, type, video_path, video_sha256, damage_marks, side_photos, media_completed_at, booking:bookings(id, customer_name, customer_email, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))'
+      'id, type, video_path, video_sha256, damage_marks, side_photos, media_completed_at, booking:bookings(id, consent_locale, customer_name, customer_email, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))'
     )
     .eq('id', inspectionId)
     .maybeSingle();
@@ -321,7 +322,8 @@ export async function completeInspectionUpload(inspectionId: string): Promise<Ac
   // (sendInspectionSignLink) when the customer isn't there.
   const token = createInspectionToken(inspectionId);
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.smartcar.co.il';
-  const signLink = `${baseUrl}/he/inspection-sign?token=${encodeURIComponent(token)}`;
+  const locale = inspectionLocale(inspection.booking);
+  const signLink = `${baseUrl}/${locale}/inspection-sign?token=${encodeURIComponent(token)}`;
   return { ok: true, data: { signLinkSent: false, signLink } };
 }
 
@@ -329,12 +331,12 @@ export async function completeInspectionUpload(inspectionId: string): Promise<Ac
  * Remote-signing fallback: emails the customer a link to review and sign
  * (for when they're not with the driver, e.g. a key-drop return).
  */
-export async function sendInspectionSignLink(inspectionId: string): Promise<ActionResult<CompleteInspectionResult>> {
+export async function sendInspectionSignLink(inspectionId: string, selectedLocale?: 'en' | 'he'): Promise<ActionResult<CompleteInspectionResult>> {
   const supabase = createAdminClient();
   const { data: inspection, error } = await supabase
     .from('vehicle_inspections')
     .select(
-      'id, type, status, video_path, damage_marks, media_completed_at, video_sha256, booking:bookings(id, customer_name, customer_email, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))'
+      'id, type, status, video_path, damage_marks, media_completed_at, video_sha256, booking:bookings(id, consent_locale, customer_name, customer_email, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))'
     )
     .eq('id', inspectionId)
     .maybeSingle();
@@ -351,7 +353,8 @@ export async function sendInspectionSignLink(inspectionId: string): Promise<Acti
   const key = `vehicle_inspection_sign:${inspectionId}`;
   const token = createInspectionToken(inspectionId);
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.smartcar.co.il';
-  const signLink = `${baseUrl}/he/inspection-sign?token=${encodeURIComponent(token)}`;
+  const locale = selectedLocale ?? inspectionLocale(inspection.booking);
+  const signLink = `${baseUrl}/${locale}/inspection-sign?token=${encodeURIComponent(token)}`;
 
   const booking = inspection.booking as unknown as {
     customer_name: string;
@@ -362,7 +365,7 @@ export async function sendInspectionSignLink(inspectionId: string): Promise<Acti
   } | null;
 
   const videoLink = `${baseUrl}/insp-video/${encodeURIComponent(token)}`;
-  const typeLabel = inspection.type === 'pickup' ? 'מסירת הרכב' : 'החזרת הרכב';
+  const typeLabel = inspectionTypeLabel(inspection.type, locale);
   const vehicleName = booking ? bookingVehicleName(booking) : '';
 
   let signLinkSent = false;
@@ -374,6 +377,7 @@ export async function sendInspectionSignLink(inspectionId: string): Promise<Acti
       toEmail: booking.customer_email,
       customerName: booking.customer_name,
       vehicleName,
+      locale,
       typeLabel,
       signLink,
       videoLink: inspection.video_path ? videoLink : null,
@@ -391,6 +395,7 @@ export async function sendInspectionSignLink(inspectionId: string): Promise<Acti
           to_email: booking.customer_email,
           to_name: booking.customer_name,
           vehicle_name: vehicleName,
+          locale,
           inspection_type: typeLabel,
           sign_link: signLink,
           video_link: inspection.video_path ? videoLink : '',

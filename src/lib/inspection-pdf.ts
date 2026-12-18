@@ -5,6 +5,7 @@ import { checklistLabel } from './inspection-checklist';
 import { DECLARATION_HEADINGS } from './inspection-declaration';
 
 export interface InspectionPdfData {
+  locale?: 'he' | 'en';
   inspectionId: string;
   bookingId: string;
   bookingNumber: string;
@@ -41,27 +42,29 @@ function escapeHtml(str: string): string {
 
 /** Return: handover vs return side by side, so the customer signs on the difference. */
 function returnSummarySection(data: InspectionPdfData): string {
+  const en = data.locale === 'en';
   if (data.type !== 'return') return '';
   const hasBase = data.handoverOdometerKm != null;
-  const km = (n: number) => `${n.toLocaleString('he-IL')} ק"מ`;
+  const km = (n: number) => `${n.toLocaleString(en ? 'en-GB' : 'he-IL')} ${en ? 'km' : "ק\"מ"}`;
   const driven = hasBase ? data.odometerKm - (data.handoverOdometerKm as number) : null;
   const newCount = (data.damageMarks ?? []).length;
   const oldCount = (data.handoverMarks ?? []).length;
-  const handoverDate = data.handoverSignedAt ? new Date(data.handoverSignedAt).toLocaleDateString('he-IL') : '—';
+  const handoverDate = data.handoverSignedAt ? new Date(data.handoverSignedAt).toLocaleDateString(en ? 'en-GB' : 'he-IL', { timeZone: 'Asia/Jerusalem' }) : '—';
   return `<div class="damage">
-    <h2>סיכום החזרה — השוואה למסירה</h2>
+    <h2>${en ? 'Return summary — comparison with handover' : "סיכום החזרה — השוואה למסירה"}</h2>
     <table class="damage-table">
-      <thead><tr><th></th><th>במסירה (${escapeHtml(handoverDate)})</th><th>בהחזרה</th></tr></thead>
+      <thead><tr><th></th><th>${en ? 'At handover' : "במסירה"} (${escapeHtml(handoverDate)})</th><th>${en ? 'At return' : "בהחזרה"}</th></tr></thead>
       <tbody>
-        <tr><th>קילומטראז'</th><td>${hasBase ? km(data.handoverOdometerKm as number) : '—'}</td><td>${km(data.odometerKm)}${driven != null && driven >= 0 ? ` (נסעו ${km(driven)})` : ''}</td></tr>
-        <tr><th>רמת דלק</th><td>${data.handoverFuelEighths != null ? fuelEighthsToLabel(data.handoverFuelEighths) : '—'}</td><td>${fuelEighthsToLabel(data.fuelEighths)}</td></tr>
-        <tr><th>נזקים</th><td>${oldCount} נזקים קיימים (אפור)</td><td>${newCount ? `<strong style="color:#dc2626;">${newCount} נזקים חדשים</strong>` : 'אין נזקים חדשים'}</td></tr>
+        <tr><th>${en ? 'Odometer' : "קילומטראז'"}</th><td>${hasBase ? km(data.handoverOdometerKm as number) : '—'}</td><td>${km(data.odometerKm)}${driven != null && driven >= 0 ? ` (${en ? 'Distance driven:' : "נסעו"} ${km(driven)})` : ''}</td></tr>
+        <tr><th>${en ? 'Fuel level' : "רמת דלק"}</th><td>${data.handoverFuelEighths != null ? fuelEighthsToLabel(data.handoverFuelEighths) : '—'}</td><td>${fuelEighthsToLabel(data.fuelEighths)}</td></tr>
+        <tr><th>${en ? 'Damage' : "נזקים"}</th><td>${oldCount} ${en ? 'existing (grey)' : "נזקים קיימים (אפור)"}</td><td>${newCount ? `<strong style="color:#dc2626;">${newCount} ${en ? 'new' : "נזקים חדשים"}</strong>` : (en ? 'No new damage' : 'אין נזקים חדשים')}</td></tr>
       </tbody>
     </table>
   </div>`;
 }
 
 function damageSection(data: InspectionPdfData): string {
+  const en = data.locale === 'en';
   const marks = data.damageMarks ?? [];
   const ghosts = data.handoverMarks ?? [];
   const isReturn = data.type === 'return';
@@ -69,24 +72,24 @@ function damageSection(data: InspectionPdfData): string {
   if (!marks.length && !ghosts.length && !data.noDamage && !sides.length) return '';
 
   const ghostList = ghosts.length
-    ? `<p style="font-size:11px;color:#475569;margin:4px 0 10px;">נקודות אפורות — נזקים שתועדו כבר במסירה: ${ghosts
-        .map((g) => `${g.n}. ${escapeHtml(VIEW_LABELS[g.view]?.he ?? g.view)} — ${escapeHtml(damageKindLabel(g.kind))}${g.note ? ` (${escapeHtml(g.note)})` : ''}`)
+    ? `<p style="font-size:11px;color:#475569;margin:4px 0 10px;">${en ? 'Grey dots — damage recorded at handover' : "נקודות אפורות — נזקים שתועדו כבר במסירה"}: ${ghosts
+        .map((g) => `${g.n}. ${escapeHtml(VIEW_LABELS[g.view]?.[en ? 'en' : 'he'] ?? g.view)} — ${escapeHtml(damageKindLabel(g.kind, !en))}${g.note ? ` (${escapeHtml(g.note)})` : ''}`)
         .join(' · ')}</p>`
     : '';
   const title = marks.length
     ? isReturn
-      ? `נזקים חדשים שסומנו בהחזרה (${marks.length})`
-      : `נזקים קיימים שסומנו (${marks.length})`
+      ? `${en ? 'New damage marked at return' : "נזקים חדשים שסומנו בהחזרה"} (${marks.length})`
+      : `${en ? 'Existing damage marked' : "נזקים קיימים שסומנו"} (${marks.length})`
     : isReturn
-      ? 'לא סומנו נזקים חדשים בהחזרה'
-      : 'מצב הרכב: לא נמצאו נזקים';
+      ? (en ? 'No new damage marked at return' : 'לא סומנו נזקים חדשים בהחזרה')
+      : (en ? 'Vehicle condition: no damage found' : 'מצב הרכב: לא נמצאו נזקים');
 
   const rows = marks
     .map(
       (m) => `<tr>
         <td style="width:36px;text-align:center;font-weight:700;color:#dc2626;">${m.n}</td>
-        <td>${escapeHtml(VIEW_LABELS[m.view]?.he ?? m.view)}</td>
-        <td>${escapeHtml(damageKindLabel(m.kind))}</td>
+        <td>${escapeHtml(VIEW_LABELS[m.view]?.[en ? 'en' : 'he'] ?? m.view)}</td>
+        <td>${escapeHtml(damageKindLabel(m.kind, !en))}</td>
         <td>${escapeHtml(m.note || '—')}</td>
         <td>${m.photoUrl ? `<img class="photo" src="${escapeHtml(m.photoUrl)}" alt="" />` : '—'}</td>
       </tr>`
@@ -96,29 +99,30 @@ function damageSection(data: InspectionPdfData): string {
   const sideFigures = sides
     .map(
       (s) =>
-        `<figure><img src="${escapeHtml(s.photoUrl as string)}" alt="" />${escapeHtml(VIEW_LABELS[s.view as DamageView]?.he ?? s.view)}</figure>`
+        `<figure><img src="${escapeHtml(s.photoUrl as string)}" alt="" />${escapeHtml(VIEW_LABELS[s.view as DamageView]?.[en ? 'en' : 'he'] ?? s.view)}</figure>`
     )
     .join('');
 
   return `<div class="damage">
     <h2>${title}</h2>
-    ${marks.length || ghosts.length ? renderCarDiagramHtml(marks, ghosts) : ''}
+    ${marks.length || ghosts.length ? renderCarDiagramHtml(marks, ghosts, data.locale) : ''}
     ${ghostList}
-    ${marks.length ? `<table class="damage-table"><thead><tr><th style="width:36px;">#</th><th>מיקום</th><th>סוג</th><th>הערה</th><th>תמונה</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
+    ${marks.length ? `<table class="damage-table"><thead><tr><th style="width:36px;">#</th><th>${en ? 'Location' : "מיקום"}</th><th>${en ? 'Type' : "סוג"}</th><th>${en ? 'Note' : "הערה"}</th><th>${en ? 'Photo' : "תמונה"}</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     ${sideFigures ? `<div class="sides">${sideFigures}</div>` : ''}
   </div>`;
 }
 
 function checklistSection(data: InspectionPdfData): string {
+  const en = data.locale === 'en';
   const items = data.checklist ?? [];
   if (!items.length) return '';
   const rows = items
     .map(
       (i) =>
-        `<tr><td>${escapeHtml(checklistLabel(i.id))}</td><td style="width:90px;font-weight:700;color:${i.value === 'ok' ? '#15803d' : '#dc2626'};">${i.value === 'ok' ? '✓ תקין' : '✗ לא תקין'}</td></tr>`
+        `<tr><td>${escapeHtml(checklistLabel(i.id, !en))}</td><td style="width:90px;font-weight:700;color:${i.value === 'ok' ? '#15803d' : '#dc2626'};">${i.value === 'ok' ? (en ? '✓ OK' : '✓ תקין') : (en ? '✗ Not OK' : '✗ לא תקין')}</td></tr>`
     )
     .join('');
-  return `<div class="damage"><h2>צ'קליסט</h2><table>${rows}</table></div>`;
+  return `<div class="damage"><h2>${en ? 'Checklist' : "צ'קליסט"}</h2><table>${rows}</table></div>`;
 }
 
 /**
@@ -128,25 +132,27 @@ function checklistSection(data: InspectionPdfData): string {
  * never be able to drift apart.
  */
 export function generateInspectionPdfHTML(data: InspectionPdfData): string {
-  const typeLabel = data.type === 'pickup' ? 'מסירת הרכב' : 'החזרת הרכב';
+  const en = data.locale === 'en';
+  const typeLabel = data.type === 'pickup' ? (en ? 'Handover' : 'מסירת הרכב') : (en ? 'Return' : 'החזרת הרכב');
   const fuelLabel = fuelEighthsToLabel(data.fuelEighths);
-  const signedAtIL = new Date(data.signedAt).toLocaleString('he-IL', {
+  const signedAtIL = new Date(data.signedAt).toLocaleString(en ? 'en-GB' : 'he-IL', {
+    timeZone: 'Asia/Jerusalem',
     dateStyle: 'medium',
     timeStyle: 'medium',
   });
 
   return `<!DOCTYPE html>
-<html lang="he" dir="rtl">
+<html lang="${en ? 'en' : 'he'}" dir="${en ? 'ltr' : 'rtl'}">
 <head>
 <meta charset="utf-8" />
 <style>
   @page { size: A4; margin: 18mm 16mm; }
   * { box-sizing: border-box; }
-  body { font-family: Arial, Tahoma, sans-serif; color: #0D2B2B; direction: rtl; margin: 0; }
+  body { font-family: Arial, Tahoma, sans-serif; color: #0D2B2B; direction: ${en ? 'ltr' : 'rtl'}; margin: 0; }
   h1 { font-size: 20px; margin: 0 0 4px; }
   .sub { color: #666; font-size: 12px; margin: 0 0 20px; }
   table { width: 100%; border-collapse: collapse; margin-bottom: 18px; }
-  td, th { padding: 8px 10px; border: 1px solid #d9ecec; font-size: 13px; text-align: right; }
+  td, th { padding: 8px 10px; border: 1px solid #d9ecec; font-size: 13px; text-align: ${en ? 'left' : 'right'}; }
   th { background: #eef6f6; width: 30%; font-weight: 700; }
   .declaration { background: #eef6f6; border: 1px solid #B8D8D8; border-radius: 8px; padding: 14px; font-size: 12px; line-height: 1.6; white-space: pre-wrap; margin-bottom: 18px; }
   tr, .sides figure { break-inside: avoid; page-break-inside: avoid; }
@@ -169,17 +175,17 @@ export function generateInspectionPdfHTML(data: InspectionPdfData): string {
 </style>
 </head>
 <body>
-  <h1>דוח בדיקת רכב חתום — ${typeLabel}</h1>
-  <p class="sub">SmartCar — נוצר אוטומטית בעת החתימה</p>
+  <h1>${en ? 'Signed vehicle inspection report' : "דוח בדיקת רכב חתום"} — ${typeLabel}</h1>
+  <p class="sub">SmartCar — ${en ? 'Generated at signing' : "נוצר אוטומטית בעת החתימה"}</p>
 
   <table>
-    <tr><th>מספר הזמנה</th><td dir="ltr">${escapeHtml(data.bookingNumber)}</td></tr>
-    <tr><th>שם הלקוח</th><td>${escapeHtml(data.customerName)}</td></tr>
-    <tr><th>רכב</th><td>${escapeHtml(data.vehicleName)} — <span dir="ltr">${escapeHtml(data.licensePlate)}</span></td></tr>
-    <tr><th>סוג בדיקה</th><td>${typeLabel}</td></tr>
-    ${data.type === 'return' ? '' : `<tr><th>קילומטראז'</th><td dir="ltr">${data.odometerKm.toLocaleString('he-IL')} ק"מ</td></tr>
-    <tr><th>רמת דלק</th><td>${fuelLabel}</td></tr>`}
-    <tr><th>נהג מבצע הבדיקה</th><td>${escapeHtml(data.driverName || '—')}</td></tr>
+    <tr><th>${en ? 'Booking reference' : "מספר הזמנה"}</th><td dir="ltr">${escapeHtml(data.bookingNumber)}</td></tr>
+    <tr><th>${en ? 'Customer name' : "שם הלקוח"}</th><td>${escapeHtml(data.customerName)}</td></tr>
+    <tr><th>${en ? 'Vehicle' : 'רכב'}</th><td>${escapeHtml(data.vehicleName)} — <span dir="ltr">${escapeHtml(data.licensePlate)}</span></td></tr>
+    <tr><th>${en ? 'Inspection type' : "סוג בדיקה"}</th><td>${typeLabel}</td></tr>
+    ${data.type === 'return' ? '' : `<tr><th>${en ? 'Odometer' : "קילומטראז'"}</th><td dir="ltr">${data.odometerKm.toLocaleString(en ? 'en-GB' : 'he-IL')} ${en ? 'km' : "ק\"מ"}</td></tr>
+    <tr><th>${en ? 'Fuel level' : "רמת דלק"}</th><td>${fuelLabel}</td></tr>`}
+    <tr><th>${en ? 'Inspecting driver' : "נהג מבצע הבדיקה"}</th><td>${escapeHtml(data.driverName || '—')}</td></tr>
   </table>
 
   ${returnSummarySection(data)}
@@ -191,12 +197,12 @@ export function generateInspectionPdfHTML(data: InspectionPdfData): string {
 
   <div class="signature-block">
     <div>
-      <div style="font-size:11px;color:#666;margin-bottom:4px;">חתימת הלקוח</div>
-      <img src="${data.signatureDataUrl}" alt="חתימה" />
+      <div style="font-size:11px;color:#666;margin-bottom:4px;">${en ? 'Customer signature' : "חתימת הלקוח"}</div>
+      <img src="${data.signatureDataUrl}" alt="${en ? 'Signature' : "חתימה"}" />
     </div>
     <div style="font-size:11px;color:#666;text-align:left;">
-      נחתם בתאריך: ${signedAtIL}<br />
-      כתובת IP: <span dir="ltr">${escapeHtml(data.signerIp)}</span>
+      ${en ? 'Signed on' : "נחתם בתאריך"}: ${signedAtIL}<br />
+      ${en ? 'IP address' : "כתובת IP"}: <span dir="ltr">${escapeHtml(data.signerIp)}</span>
     </div>
   </div>
   </div>

@@ -53,6 +53,7 @@ export async function POST(request: NextRequest) {
   }
 
   const result = await signInspection({
+    locale: body?.locale === 'en' || body?.locale === 'he' ? body.locale : undefined,
     inspectionId: link.inspectionId!,
     signatureDataUrl: body?.signatureDataUrl,
     declarationAccepted: Boolean(body?.declarationAccepted),

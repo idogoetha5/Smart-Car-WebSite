@@ -133,7 +133,7 @@ export default async function InsurancePage({ params }: { params: Promise<{ loca
           <div className="flex items-center gap-3 mb-5">
             <span className="text-3xl">💳</span>
             <h2 className="text-2xl font-bold text-[#0D2B2B]">
-              {isHe ? '2. השתתפות עצמית (Deductible)' : '2. Deductible (השתתפות עצמית)'}
+              {isHe ? '2. השתתפות עצמית' : '2. Deductible'}
             </h2>
           </div>
           <p className="mb-4">

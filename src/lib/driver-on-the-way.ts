@@ -15,12 +15,31 @@ export function toWhatsAppNumber(phone: string | null | undefined): string {
   return digits.length >= 8 ? digits : '';
 }
 
+const EN_SIGN_OFF = ['SmartCar — Car rental delivered to your door', 'www.smartcar.co.il/en'];
+
+function englishGreeting(name: string, driver?: string | null) {
+  const first = name.trim().split(/\s+/)[0];
+  return [first ? `Hi ${first},` : 'Hi,', driver?.trim() ? `This is ${driver.trim()} from SmartCar.` : 'This is SmartCar.'];
+}
+
 export function onTheWayMessage(params: {
+  locale?: 'he' | 'en';
   customerName: string;
   driverName?: string | null;
   vehicleName?: string | null;
   type: 'pickup' | 'return';
 }): string {
+  if (params.locale === 'en') {
+    const pickup = params.type === 'pickup';
+    const vehicle = params.vehicleName && params.vehicleName !== '—' ? params.vehicleName : 'car';
+    return [
+      ...englishGreeting(params.customerName, params.driverName), '',
+      `I'm on my way to ${pickup ? 'deliver' : 'collect'} your ${vehicle}. 🚗`,
+      "I'll arrive within 60 minutes.", '',
+      pickup ? 'Please have your valid driving licence and ID ready.' : 'Please have the car ready and check for personal belongings.',
+      'Reply here with any questions.', '', ...EN_SIGN_OFF,
+    ].join('\n');
+  }
   const first = params.customerName.trim().split(/\s+/)[0] || '';
   const hello = first ? `שלום ${first},` : 'שלום,';
   const me = params.driverName?.trim() ? `כאן ${params.driverName.trim()}, נציג SmartCar.` : 'כאן נציג SmartCar.';
@@ -45,8 +64,8 @@ export function onTheWayMessage(params: {
 
   const closing =
     params.type === 'pickup'
-      ? ['', 'נתראה בקרוב!', 'SmartCar — השכרת רכב עד הבית', 'www.smartcar.co.il']
-      : ['', 'תודה שבחרת ב־SmartCar, נשמח לראותך שוב!', 'SmartCar — השכרת רכב עד הבית', 'www.smartcar.co.il'];
+      ? ['', 'נתראה בקרוב!', 'SmartCar — השכרת רכב עד הבית', 'www.smartcar.co.il/he']
+      : ['', 'תודה שבחרת ב־SmartCar, נשמח לראותך שוב!', 'SmartCar — השכרת רכב עד הבית', 'www.smartcar.co.il/he'];
 
   return [hello, me, '', ...body, ...closing].join('\n');
 }
@@ -57,7 +76,7 @@ export function onTheWayLink(phone: string | null | undefined, message: string):
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
-const SIGN_OFF = ['SmartCar — השכרת רכב עד הבית', 'www.smartcar.co.il'];
+const SIGN_OFF = ['SmartCar — השכרת רכב עד הבית', 'www.smartcar.co.il/he'];
 
 function greeting(customerName: string): string {
   const first = customerName.trim().split(/\s+/)[0] || '';
@@ -65,7 +84,13 @@ function greeting(customerName: string): string {
 }
 
 /** "I've arrived" — sent when the representative is at the address. */
-export function arrivedMessage(params: { customerName: string; driverName?: string | null; type: 'pickup' | 'return' }): string {
+export function arrivedMessage(params: { locale?: 'he' | 'en'; customerName: string; driverName?: string | null; type: 'pickup' | 'return' }): string {
+  if (params.locale === 'en') {
+    return [...englishGreeting(params.customerName, params.driverName), '',
+      params.type === 'pickup' ? "I've arrived with your car. Please bring your driving licence and ID. 🚗"
+        : "I've arrived to collect the car. Please meet me with the keys. 🚗",
+      '', 'Thank you!', ...EN_SIGN_OFF].join('\n');
+  }
   const me = params.driverName?.trim() ? `כאן ${params.driverName.trim()}, נציג SmartCar.` : 'כאן נציג SmartCar.';
   const body =
     params.type === 'pickup'
@@ -75,7 +100,15 @@ export function arrivedMessage(params: { customerName: string; driverName?: stri
 }
 
 /** After signing: thank-you with the link to the signed form. */
-export function signedCopyMessage(params: { customerName: string; type: 'pickup' | 'return'; pdfUrl: string }): string {
+export function signedCopyMessage(params: { locale?: 'he' | 'en'; customerName: string; type: 'pickup' | 'return'; pdfUrl: string }): string {
+  if (params.locale === 'en') {
+    const pickup = params.type === 'pickup';
+    return [...englishGreeting(params.customerName), '',
+      `*Signed vehicle ${pickup ? 'handover' : 'return'} form*`,
+      'View or download your PDF', params.pdfUrl, '',
+      pickup ? 'Have a safe trip! Reply here if you need any help.' : 'Thank you for choosing SmartCar!',
+    ].join('\n');
+  }
   const what = params.type === 'pickup' ? 'מסירת הרכב' : 'החזרת הרכב';
   const extra =
     params.type === 'pickup'
@@ -120,11 +153,20 @@ export async function shareSignedCopy(event: { preventDefault(): void }, phone: 
 
 /** Day-before reminder for a return pickup. */
 export function returnReminderMessage(params: {
+  locale?: 'he' | 'en';
   customerName: string;
   dateLabel: string;
   time?: string | null;
   address?: string | null;
 }): string {
+  if (params.locale === 'en') {
+    const when = [params.dateLabel, params.time].filter(Boolean).join(' at ');
+    return [...englishGreeting(params.customerName), '',
+      `A reminder that we'll collect your car tomorrow${when ? ', ' + when : ''}${params.address ? ' from ' + params.address : ''}. 🚗`,
+      'Please have the car ready with the same fuel level as at handover and remove your belongings.',
+      'Reply here if you need to reschedule.', '', 'Thank you!', ...EN_SIGN_OFF,
+    ].join('\n');
+  }
   const when = `${params.dateLabel}${params.time ? ` בשעה ${params.time}` : ''}`;
   const where = params.address ? ` מ${params.address}` : '';
   return [

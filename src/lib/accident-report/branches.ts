@@ -6,6 +6,7 @@ export const REPORT_BRANCHES = BRANCHES.map((b) => ({
   key: b.id as string,
   nameHe: b.nameHe.replace(/^סניף\s+/, ''),
   nameEn: b.nameEn,
+  addressEn: `${b.streetEn}, ${b.cityEn}`,
   addressHe: `${b.streetHe}, ${b.cityHe}`,
   phone: b.phone,
 }));

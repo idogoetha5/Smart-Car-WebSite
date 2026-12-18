@@ -1,5 +1,6 @@
 'use client';
 
+import { customerFormError } from '@/lib/customer-labels';
 import { useState, useEffect, useId } from 'react';
 import TurnstileWidget from '@/components/ui/Turnstile';
 
@@ -114,7 +115,7 @@ export default function ReviewsSection({ locale }: { locale: string }) {
       });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
-        setFormError(j.error || (isHe ? 'שגיאה, נסה שנית' : 'Error, please try again'));
+        setFormError(customerFormError(res.status, j.error, isHe));
       } else {
         setSubmitted(true);
         setShowForm(false);

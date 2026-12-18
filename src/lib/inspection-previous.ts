@@ -15,6 +15,7 @@ export interface HandoverDamage {
   odometerKm: number;
   fuelEighths: number;
   checklist: Checklist | null;
+  customerLocale?: 'he' | 'en';
   customerName: string;
   vehicleName: string;
   licensePlate: string;
@@ -22,7 +23,7 @@ export interface HandoverDamage {
 }
 
 const SELECT =
-  'id, booking_id, status, type, damage_marks, odometer_km, fuel_eighths, checklist, signed_at, created_at, booking:bookings(customer_name, customer_phone, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))';
+  'id, booking_id, status, type, damage_marks, odometer_km, fuel_eighths, checklist, signed_at, created_at, booking:bookings(consent_locale, customer_name, customer_phone, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))';
 
 type Row = {
   id: string;
@@ -35,6 +36,7 @@ type Row = {
   checklist: Checklist | null;
   signed_at: string | null;
   booking: {
+    consent_locale?: string | null;
     customer_name: string;
     customer_phone?: string | null;
     custom_vehicle_name: string | null;
@@ -53,6 +55,7 @@ function shape(row: Row): HandoverDamage {
     odometerKm: row.odometer_km,
     fuelEighths: row.fuel_eighths,
     checklist: row.checklist ?? null,
+    customerLocale: row.booking?.consent_locale === 'en' ? 'en' : 'he',
     customerName: row.booking?.customer_name ?? '',
     vehicleName: bookingVehicleName(row.booking),
     licensePlate: bookingLicensePlate(row.booking),

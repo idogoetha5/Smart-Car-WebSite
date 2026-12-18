@@ -17,6 +17,7 @@ export async function sendQuoteEmail(
   }
 
   const content = buildQuoteEmailContent({
+    language: data.language,
     customerName: data.customerName,
     quoteNumber: data.quoteNumber,
     validUntil: quoteValidUntil(data),
