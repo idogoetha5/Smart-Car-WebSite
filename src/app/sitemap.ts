@@ -1,3 +1,4 @@
+import { rentalPaths } from '@/lib/rental-paths';
 import { siteUrl } from '@/lib/seo';
 import { MetadataRoute } from 'next';
 import { getRentalPageVehicles } from '@/lib/rental-page-data';
@@ -109,17 +110,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   try {
-    const vehicles = canonicalVehicles(await getRentalPageVehicles());
+    const fleet = await getRentalPageVehicles();
+    const { pathFor } = rentalPaths(fleet);
+    const vehicles = canonicalVehicles(fleet);
 
     const vehicleRoutes: MetadataRoute.Sitemap = (vehicles ?? []).flatMap((v) => [
       {
-        url: `${baseUrl}/he/rental/${v.id}`,
+        url: `${baseUrl}/he/rental/${pathFor(v.id)}`,
         lastModified: new Date(v.updatedAt),
         changeFrequency: 'daily' as const,
         priority: 0.7,
       },
       {
-        url: `${baseUrl}/en/rental/${v.id}`,
+        url: `${baseUrl}/en/rental/${pathFor(v.id)}`,
         lastModified: new Date(v.updatedAt),
         changeFrequency: 'daily' as const,
         priority: 0.7,

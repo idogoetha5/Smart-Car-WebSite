@@ -22,7 +22,7 @@ const car = (id: string, model: string, category: Vehicle['category']): Vehicle 
   pricePerMonth: 4000, depositAmount: 1000, imageUrls: [], features: [],
   isAvailable: true, isFeatured: false, totalUnits: 1, createdAt: '', updatedAt: '',
 });
-const fleet = [car('corolla-white', 'Corolla', 'SEDAN'), car('corolla-gray', 'Corolla', 'SEDAN'), car('van', 'Proace', 'VAN')];
+const fleet = [car('corolla-white', 'Corolla Touring', 'SEDAN'), car('corolla-gray', 'Corolla Touring', 'SEDAN'), car('van', 'Proace', 'VAN')];
 
 beforeEach(() => {
   state.locale = 'he';
@@ -38,8 +38,8 @@ describe('server-seeded rental discovery without changing dated pricing', () => 
     expect(html).toContain('group relative isolate');
     expect(html.match(/<a /g)).toHaveLength(1);
     const link = html.match(/<a [^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
-    expect(link).toContain(`href="/${locale}/rental/corolla-white"`);
-    expect(link).toContain('aria-label="book_now – Toyota Corolla"');
+    expect(link).toContain(`href="/${locale}/rental/toyota-corolla-touring"`);
+    expect(link).toContain('aria-label="book_now – Toyota Corolla Touring"');
     expect(link).toContain('absolute inset-0 z-[1]');
     expect(link).not.toContain('<button');
     expect(html.match(/<button /g)).toHaveLength(4);
@@ -55,8 +55,8 @@ describe('server-seeded rental discovery without changing dated pricing', () => 
     const catalog = createElement(CatalogResults, { initialVehicles: listings });
     for (const page of [rental, catalog]) {
       const html = renderToStaticMarkup(page);
-      expect(html).toContain(`href="/${locale}/rental/older"`);
-      expect(html).not.toContain(`href="/${locale}/rental/newer"`);
+      expect(html).toContain(`href="/${locale}/rental/toyota-corolla-touring"`);
+      expect(html).not.toContain(`href="/${locale}/rental/toyota-corolla-touring-2"`);
     }
   });
   it('aligns undated discovery with the canonical but keeps dated booking IDs and both locations', () => {
@@ -64,21 +64,21 @@ describe('server-seeded rental discovery without changing dated pricing', () => 
     const older = { ...fleet[0], id: 'older', createdAt: '2026-01-01' };
     const props = { vehicle: newer, variants: [newer, older] };
     const discovery = renderToStaticMarkup(createElement(VehicleCard, props));
-    expect(discovery).toContain('/he/rental/older');
+    expect(discovery).toContain('/he/rental/toyota-corolla-touring');
     const dated = renderToStaticMarkup(createElement(VehicleCard, {
       ...props, pickupDate: '2026-12-20', returnDate: '2026-12-23',
       pickupLocation: 'airport', returnLocation: 'telaviv',
     }));
-    expect(dated).toContain('/he/rental/newer?pickup=2026-12-20');
+    expect(dated).toContain('/he/rental/toyota-corolla-touring-2?pickup=2026-12-20');
     expect(dated).toContain('return=2026-12-23');
     expect(dated).toContain('pickupLocation=airport');
     expect(dated).toContain('returnLocation=telaviv');
   });
   it('renders model links in initial undated HTML, deduplicated as before', async () => {
     const html = renderToStaticMarkup(await RentalPage({ params: Promise.resolve({ locale: 'he' }), searchParams: Promise.resolve({}) }));
-    expect(html).toContain('/he/rental/corolla-white');
-    expect(html).toContain('/he/rental/van');
-    expect(html).not.toContain('/he/rental/corolla-gray');
+    expect(html).toContain('/he/rental/toyota-corolla-touring');
+    expect(html).toContain('/he/rental/toyota-proace');
+    expect(html).not.toContain('/he/rental/toyota-corolla-touring-2');
     expect(html).toContain('2');
     expect(state.fetchFleet).toHaveBeenCalledOnce();
     expect(html.match(/<h1\b/g)).toHaveLength(1);
@@ -88,28 +88,28 @@ describe('server-seeded rental discovery without changing dated pricing', () => 
   it('honours a seats deep link without choosing a different capacity', async () => {
     state.fetchFleet.mockResolvedValue([{...fleet[0],seats:5},{...fleet[2],seats:8}]);
     const html = renderToStaticMarkup(await RentalPage({ params: Promise.resolve({ locale: 'he' }), searchParams: Promise.resolve({ seats: '8' }) }));
-    expect(html).toContain('/he/rental/van');
-    expect(html).not.toContain('/he/rental/corolla-white');
+    expect(html).toContain('/he/rental/toyota-proace');
+    expect(html).not.toContain('/he/rental/toyota-corolla-touring');
     expect(rentalSearchCriteria({ seats:'999' }).seats).toBe('');
   });
   it('honours the existing commercial category link in server-rendered cards', async () => {
     const html = renderToStaticMarkup(await RentalPage({ params: Promise.resolve({ locale: 'he' }), searchParams: Promise.resolve({ category: 'VAN' }) }));
-    expect(html).toContain('/he/rental/van');
-    expect(html).not.toContain('/he/rental/corolla-white');
+    expect(html).toContain('/he/rental/toyota-proace');
+    expect(html).not.toContain('/he/rental/toyota-corolla-touring');
     expect(html).toContain('min-h-12');
     expect(html).toContain('aria-pressed="true"');
   });
   it('leaves dated results on the existing client fetch path, not an assumed seasonal quote', async () => {
     const html = renderToStaticMarkup(await RentalPage({ params: Promise.resolve({ locale: 'he' }), searchParams: Promise.resolve({ pickup: '2026-12-20', return: '2026-12-23', pickupLocation: 'airport', returnLocation: 'telaviv' }) }));
     expect(state.fetchFleet).not.toHaveBeenCalled();
-    expect(html).not.toContain('/he/rental/corolla-white');
-    expect(html).not.toContain('/he/rental/van');
+    expect(html).not.toContain('/he/rental/toyota-corolla-touring');
+    expect(html).not.toContain('/he/rental/toyota-proace');
   });
   it('keeps browser recovery available if the server fleet read fails', async () => {
     state.fetchFleet.mockRejectedValue(new Error('fixture failure'));
     const html = renderToStaticMarkup(await RentalPage({ params: Promise.resolve({ locale: 'he' }) }));
     expect(html).toContain('<h1');
-    expect(html).not.toContain('/he/rental/corolla-white');
+    expect(html).not.toContain('/he/rental/toyota-corolla-touring');
     expect(state.swr).toHaveBeenCalledWith('/api/vehicles?available=true', expect.any(Function), undefined);
   });
   it('does not show a loading skeleton over valid seed data, while SWR still revalidates', () => {

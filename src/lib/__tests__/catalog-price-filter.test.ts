@@ -70,7 +70,7 @@ describe('catalogue daily price filter uses the advertised price', () => {
 
   it('keeps initial model links and visual order from cheapest to most expensive', () => {
     const html = renderToStaticMarkup(createElement(CatalogResults, { initialVehicles: fleet }));
-    const indexes = ['picanto', 'aygo', 'premium', 'sienna', 'luxury'].map(id => html.indexOf(`href="/he/rental/${id}"`));
+    const indexes = ['kia-picanto-2', 'toyota-aygo-x-2', 'bmw-x2-2', 'toyota-sienna-2', 'mercedes-c180-2'].map(id => html.indexOf(`href="/he/rental/${id}"`));
     expect(indexes.every(i => i >= 0)).toBe(true);
     expect(indexes).toEqual([...indexes].sort((a, b) => a - b));
     expect(html).toContain('max="1100"');

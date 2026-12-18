@@ -66,7 +66,7 @@ describe('conservative public model canonical URLs', () => {
     expect(duplicate.minimumDailyPrice).toBe(950);
   });
   it('lists both languages of preferred pages only, retaining distinct offers', async () => {
-    const different = { ...duplicate, id: 'different-price', pricePerDay: 2000 };
+    const different = { ...duplicate, id: 'different-price', pricePerDay: 2000, createdAt: '2026-03-01' };
     state.fleet.mockResolvedValue([duplicate, original, different]);
     const routes = await sitemap();
     const rental = routes.filter(route => /\/rental\//.test(route.url));
@@ -79,8 +79,8 @@ describe('conservative public model canonical URLs', () => {
       for (const href of Object.values(languages)) expect(submitted.has(String(href))).toBe(true);
       expect([languages.he, languages.en]).toContain(route.url);
     }
-    expect(rental.some(route => route.url.endsWith('/duplicate'))).toBe(false);
-    expect(rental.filter(route => route.url.endsWith('/original'))).toHaveLength(2);
-    expect(rental.filter(route => route.url.endsWith('/different-price'))).toHaveLength(2);
+    expect(rental.some(route => route.url.endsWith('/bmw-x2-3'))).toBe(false);
+    expect(rental.filter(route => route.url.endsWith('/bmw-x2-2'))).toHaveLength(2);
+    expect(rental.filter(route => route.url.endsWith('/bmw-x2-4'))).toHaveLength(2);
   });
 });

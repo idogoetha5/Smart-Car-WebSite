@@ -1,6 +1,7 @@
 'use client';
 
 import { useTranslations, useLocale } from 'next-intl';
+import { rentalPaths } from '@/lib/rental-paths';
 import { preferredVehicleId } from '@/lib/vehicle-canonical';
 import { getSeasonalPrice } from '@/lib/seasonal';
 import { usePricingConfig } from '@/hooks/usePricingConfig';
@@ -86,6 +87,7 @@ export default function VehicleGrid({ vehicles, fleet, isLoading, pickupDate, re
     );
   }
 
+  const { pathFor } = rentalPaths(fleet);
   const grouped = vehicles.reduce((acc, v) => {
     const key = `${v.make}__${v.model}__${v.year}`;
     if (!acc[key]) acc[key] = [];
@@ -108,7 +110,7 @@ export default function VehicleGrid({ vehicles, fleet, isLoading, pickupDate, re
           key={group[0].id}
           vehicle={group[0]}
           variants={group}
-          discoveryId={pickupDate || returnDate ? undefined : preferredVehicleId(group[0], fleet)}
+          rentalPath={pathFor(pickupDate || returnDate ? group[0].id : preferredVehicleId(group[0], fleet))}
           pickupDate={pickupDate}
           returnDate={returnDate}
           location={location}

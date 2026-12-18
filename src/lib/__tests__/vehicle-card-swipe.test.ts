@@ -42,6 +42,7 @@ const image = () => host.querySelector('img')?.getAttribute('src');
 it.each(['he', 'en'])('swipes both ways, wraps, and keeps the next tap navigable in %s', language => {
   locale = language;
   const photo = render()!;
+  expect(host.querySelector('a')?.getAttribute('draggable')).toBe('false');
   expect(photo.getAttribute('style')).toContain('pan-y pinch-zoom');
   for (const dx of [100, -100]) {
     pointer(photo, 'pointerdown', 150);

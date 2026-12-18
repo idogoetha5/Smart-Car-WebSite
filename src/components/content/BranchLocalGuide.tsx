@@ -6,7 +6,7 @@ import { vehicleType } from '@/lib/vehicle-search-metadata';
 import { deliveryRateNotice } from '@/lib/delivery-pricing';
 
 /** Fleet examples, directions, driving distances and local tips on a branch page. */
-export default function BranchLocalGuide({ local, city, locale, branchId, vehicles }: { local: BranchLocal; city: string; locale: string; branchId: BranchId; vehicles: readonly Vehicle[] }) {
+export default function BranchLocalGuide({ pathFor = id => id, local, city, locale, branchId, vehicles }: { pathFor?: (id: string) => string; local: BranchLocal; city: string; locale: string; branchId: BranchId; vehicles: readonly Vehicle[] }) {
   const isHe = locale === 'he';
   const lang = isHe ? 'he' : 'en';
   const isAirport = branchId === 'airport';
@@ -31,7 +31,7 @@ export default function BranchLocalGuide({ local, city, locale, branchId, vehicl
               return (
                 <li key={vehicle.id}>
                   <Link
-                    href={`/${locale}/rental/${vehicle.id}`}
+                    href={`/${locale}/rental/${pathFor(vehicle.id)}`}
                     className="flex h-full min-h-14 flex-col justify-center rounded-2xl bg-white px-4 py-3 shadow-sm text-start hover:ring-2 hover:ring-[#2D5F5F] transition"
                   >
                     <span className="font-bold text-[#0D2B2B]">{isHe ? `${name} להשכרה` : `${name} rental`}</span>
