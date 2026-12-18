@@ -1,0 +1,100 @@
+name: Check public SmartCar links
+on:
+  push:
+    branches: ['qa/public-link-check-365108f']
+permissions: {}
+jobs:
+  public-links:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Read public Hebrew and English pages only
+        shell: python
+        run: |
+          from html.parser import HTMLParser
+          from urllib.parse import urlsplit, urljoin, parse_qs, unquote
+          from urllib.request import build_opener, HTTPRedirectHandler, Request
+          from concurrent.futures import ThreadPoolExecutor
+          from collections import Counter
+          import re, time, json, xml.etree.ElementTree as ET
+
+          site = 'https://www.smartcar.co.il'
+          class Direct(HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+
+          def read(path):
+              assert re.fullmatch(r'/(sitemap\.xml|(?:he|en)(?:/[a-z0-9-]+)*)', path)
+              for i in range(2):
+                  try:
+                      with build_opener(Direct).open(Request(site+path,headers={'User-Agent':'SmartCar internal link QA'}),timeout=18) as response:
+                          return response.read().decode()
+                  except Exception as e:
+                      if i: raise
+                      time.sleep(1)
+
+          class Links(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.links, self.ids, self.alt, self.canon, self.lang = [], set(), {}, [], ''
+              def handle_starttag(self, tag, pairs):
+                  a = dict(pairs)
+                  if tag == 'html': self.lang=a.get('lang')
+                  if 'id' in a: self.ids.add(a['id'])
+                  if tag=='a' and 'href' in a: self.links.append(a['href'] or '')
+                  if tag=='link' and a.get('rel')=='canonical': self.canon.append(a.get('href'))
+                  if tag=='link' and 'hreflang' in a: self.alt[a['hreflang']]=a.get('href')
+
+          paths = [x.text[len(site):] for x in ET.fromstring(read('/sitemap.xml')).findall('.//{*}loc') if x.text.startswith(site+'/')]
+          assert 1 < len(paths) <= 250 and len(set(paths)) == len(paths)
+          assert all(re.fullmatch(r'/(?:he|en)(?:/[a-z0-9-]+)*', p) and not re.search(r'/(?:api|admin|driver|unsubscribe|booking-confirmation)(?:/|$)',p) for p in paths)
+          listed = set(paths)
+          for lang in ('he','en'):
+              for name in ('my-bookings','unsubscribe','accident-report','customer-details','customer-verification'):
+                  if '/'+lang+'/'+name not in listed: paths.append('/'+lang+'/'+name)
+          errors = []
+          def check(p):
+              time.sleep(.18)
+              page = Links()
+              try: page.feed(read(p))
+              except Exception as ex: errors.append((p,getattr(ex,'code',type(ex).__name__)))
+              return p,page
+          with ThreadPoolExecutor(max_workers=3) as pool: pages=dict(pool.map(check,paths))
+          issues=Counter()
+          external=Counter()
+          queries=Counter()
+          targets=set()
+          total=0
+          for path,page in pages.items():
+              lang=path[1:3]
+              if path in listed:
+                  if page.canon!=[site+path]: issues[('canonical',path)]+=1
+                  if page.lang!=lang: issues[('lang',path)]+=1
+                  for l in ['he','en','x-default']:
+                      target='/'+('he' if l=='x-default' else l)+path[3:]
+                      if target not in listed or page.alt.get(l)!=site+target: issues[('alternate',path)]+=1
+              for raw in page.links:
+                  total+=1
+                  if not raw or raw=='#' or re.search(r'undefined|null|NaN|\[object |^\s*javascript:|\$\{|%7B|%5Bobject',raw,re.I):
+                      issues[('placeholder',path)]+=1
+                  u=urlsplit(urljoin(site+path,raw))
+                  if u.scheme in ('tel','mailto'):
+                      if not re.fullmatch(r'\+?[\d \-()]{7,22}' if u.scheme=='tel' else r'[\w.+-]+@[\w.-]+\.[a-z]+',unquote(u.path),re.I): issues[('contact',path)]+=1
+                      continue
+                  if u.netloc!='www.smartcar.co.il':
+                      external[u.hostname or 'no-host']+=1
+                      if u.scheme!='https' or u.hostname=='smartcar.co.il': issues[('external',path)]+=1
+                      continue
+                  target=u.path
+                  targets.add(target)
+                  if target not in pages: issues[('outside sitemap',target[:90] if re.fullmatch(r'/[a-z0-9/-]{1,90}',target) else path)]+=1
+                  elif u.fragment and unquote(u.fragment) not in pages[target].ids: issues[('fragment',path,unquote(u.fragment)[:36])]+=1
+                  if target[:4] in ('/en/','/he/') and target[1:3]!=lang and target[3:]!=path[3:]: issues[('locale',path,target)]+=1
+                  if re.search('[a-z0-9]{24,}',u.path+u.query): issues[('opaque',path)]+=1
+                  if u.query: queries[(target.split('/')[2] if target.count('/')>1 else 'root',','.join(sorted(parse_qs(u.query))))]+=1
+          print('CHECKED',len(listed),len(pages),total,len(targets))
+          print('ERRORS',errors[:35])
+          print('EXTERNAL',external.most_common(20))
+          print('QUERIES',queries.most_common(20))
+          print('ISSUES',len(issues))
+          for item,count in issues.most_common(70): print('FINDING',json.dumps(item),count)
