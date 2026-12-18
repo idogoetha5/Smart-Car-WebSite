@@ -699,3 +699,28 @@ describe('processing incident precision', () => {
     expect(mocks.send).not.toHaveBeenCalled();
   });
 });
+
+it.each([
+  ['במידה ואין תאונה, האם מקבלים החזר?', false],
+  ['Please include the excess in the event of an accident in my quote.', false],
+  ['עברתי תאונה, מה ההשתתפות העצמית?', true],
+  ['What if I have an accident? I just crashed.', true],
+] as const)('respects human takeover except for real incidents: %s', async (body, emergency) => {
+  const actual = await vi.importActual<typeof import('@/lib/whatsapp-rebuild')>('@/lib/whatsapp-rebuild');
+  mocks.classify.mockImplementation(actual.isRebuiltSafetyMessage);
+  mocks.silenced.mockResolvedValue(true);
+  process.env.WHATSAPP_TRANSPORT = 'ycloud';
+  process.env.WHATSAPP_YCLOUD_WEBHOOK_SECRET = 'local-ycloud-secret';
+  const event = JSON.stringify({
+    id: 'evt-safety', type: 'whatsapp.inbound_message.received',
+    whatsappInboundMessage: {
+      id: 'safety-fixture', wamid: 'wamid.safety-fixture', type: 'text',
+      from: '+972501234567', to: '+97299509757', text: { body },
+    },
+  });
+  expect((await POST(ycloudRequest(event))).status).toBe(200);
+  expect(mocks.classify).toHaveBeenCalledWith(body);
+  expect(mocks.flow).toHaveBeenCalledTimes(emergency ? 1 : 0);
+  expect(mocks.send).toHaveBeenCalledTimes(emergency ? 1 : 0);
+  if (!emergency) expect(mocks.enqueueHandoff).not.toHaveBeenCalled();
+});
