@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@/lib/customer-labels';
 import { rentalPaths } from '@/lib/rental-paths';
 import { siteUrl } from '@/lib/seo';
 import { vehicleSearchMetadata, vehicleHebrewName } from '@/lib/vehicle-search-metadata';
@@ -169,7 +170,7 @@ export default async function RentalDetailPage({
                     key={f}
                     className="px-3 py-1 bg-gray-100 text-gray-700 rounded-full text-sm"
                   >
-                    {f}
+                    {vehicleLabel(f, locale)}
                   </span>
                 ))}
               </div>

@@ -23,6 +23,7 @@ interface TaskRow {
   service?: { kind: string | null; kindLabel: string; reason: string; details: string | null };
   bookingId: string;
   bookingNumber: string;
+  customerLocale?: 'he' | 'en';
   customerName: string;
   vehicleName: string;
   licensePlate: string;
@@ -201,7 +202,7 @@ function TaskCard({ row, onChanged, driverName, isTomorrow = false }: { row: Tas
   if (row.customerPhone && row.type !== 'service') {
     const phone = row.customerPhone;
     if (signed && row.inspection?.pdfUrl) {
-      const copy = { customerName: row.customerName, type: msgType, pdfUrl: row.inspection.pdfUrl } as const;
+      const copy = { locale: row.customerLocale, customerName: row.customerName, type: msgType, pdfUrl: row.inspection.pdfUrl } as const;
       const href = onTheWayLink(phone, signedCopyMessage(copy));
       if (href) items.push({ key: 'copy', label: 'וואטסאפ: שלח את הטופס החתום', icon: wa, href, onLinkClick: event => shareSignedCopy(event, phone, copy), tone: 'whatsapp' });
     }
@@ -209,8 +210,8 @@ function TaskCard({ row, onChanged, driverName, isTomorrow = false }: { row: Tas
       const href = onTheWayLink(
         phone,
         returnReminderMessage({
-          customerName: row.customerName,
-          dateLabel: row.date ? new Date(row.date).toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric' }) : '',
+          locale: row.customerLocale, customerName: row.customerName,
+          dateLabel: row.date ? new Date(row.date).toLocaleDateString(row.customerLocale === 'en' ? 'en-GB' : 'he-IL', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'numeric' }) : '',
           time,
           address: hasAddress ? row.location : null,
         })
@@ -218,8 +219,8 @@ function TaskCard({ row, onChanged, driverName, isTomorrow = false }: { row: Tas
       if (href) items.push({ key: 'remind', label: 'וואטסאפ: תזכורת לאיסוף מחר', icon: wa, href, tone: 'whatsapp' });
     }
     if (!isDone && !signed && !isTomorrow) {
-      const onTheWay = onTheWayLink(phone, onTheWayMessage({ customerName: row.customerName, driverName, vehicleName: row.vehicleName, type: msgType }));
-      const arrived = onTheWayLink(phone, arrivedMessage({ customerName: row.customerName, driverName, type: msgType }));
+      const onTheWay = onTheWayLink(phone, onTheWayMessage({ locale: row.customerLocale, customerName: row.customerName, driverName, vehicleName: row.vehicleName, type: msgType }));
+      const arrived = onTheWayLink(phone, arrivedMessage({ locale: row.customerLocale, customerName: row.customerName, driverName, type: msgType }));
       if (onTheWay) items.push({ key: 'otw', label: 'וואטסאפ: אני בדרך', icon: wa, href: onTheWay, tone: 'whatsapp' });
       if (arrived) items.push({ key: 'arr', label: 'וואטסאפ: הגעתי', icon: wa, href: arrived, tone: 'whatsapp' });
     }

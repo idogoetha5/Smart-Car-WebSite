@@ -1518,3 +1518,24 @@ describe('weekday intake survives provider outage without repeating supplied dat
     expect(result.state.booking.returnDate).toBe('2026-11-21');
   });
 });
+
+describe('customer language continuity', () => {
+  it.each([
+    ['שלום', 'באנגלית בבקשה', 'en'],
+    ['Hello', 'בעברית בבקשה', 'he'],
+    ['Hello', 'Please in Hebrew', 'he'],
+    ['שלום', 'in English please', 'en'],
+    ['שלום', "Don't reply in Hebrew", 'en'],
+    ['Hello', 'Do not answer in English', 'he'],
+    ['שלום', 'Audi Q5', 'he'],
+    ['שלום', 'Mazda 3', 'he'],
+    ['שלום', 'alex@example.com', 'he'],
+    ['Hello', '0500000000', 'en'],
+    ['שלום', 'Can I rent a car? My number is 0500000000', 'en'],
+  ])('after %s interprets %s as %s', async (first, next, locale) => {
+    const bot = memory(() => null);
+    await bot.send(first);
+    await bot.send(next);
+    expect(bot.state()?.locale).toBe(locale);
+  });
+});

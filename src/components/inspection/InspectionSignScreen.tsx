@@ -55,6 +55,7 @@ export interface InspectionSignScreenProps {
   /** Cloudflare Turnstile — on for the public link page, off on the driver's own logged-in phone. */
   requireTurnstile: boolean;
   isHe: boolean;
+  onLanguageChange?: (locale: 'he' | 'en') => void;
   /** Text shown after signing. */
   doneText?: string;
   /** Extra content under the success message (e.g. "back to my day"). */
@@ -75,6 +76,7 @@ export default function InspectionSignScreen({
   submitExtra,
   requireTurnstile,
   isHe,
+  onLanguageChange,
   doneText,
   afterDone,
   onSigned,
@@ -104,7 +106,7 @@ export default function InspectionSignScreen({
       const res = await fetch(submitUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...submitExtra, signatureDataUrl, declarationAccepted, turnstileToken }),
+        body: JSON.stringify({ ...submitExtra, locale: isHe ? 'he' : 'en', signatureDataUrl, declarationAccepted, turnstileToken }),
       });
       const json = await res.json().catch(() => ({}));
       // 409 = this inspection was already signed (double tap, retry after a
@@ -114,7 +116,9 @@ export default function InspectionSignScreen({
         return;
       }
       if (!res.ok) {
-        setSubmitError(json?.error || (isHe ? 'החתימה נכשלה. נסה שוב.' : 'Signing failed. Try again.'));
+        setSubmitError(res.status === 403
+          ? (isHe ? 'יש להשלים את האימות ולנסות שוב.' : 'Please complete verification and try again.')
+          : (isHe ? 'החתימה נכשלה. נסה שוב.' : 'Signing failed. Try again.'));
         return;
       }
       setDone(true);
@@ -168,6 +172,16 @@ export default function InspectionSignScreen({
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-10" dir={isHe ? 'rtl' : 'ltr'}>
+      {onLanguageChange && (
+        <button
+          type="button" disabled={submitting || declarationAccepted || Boolean(signatureDataUrl)}
+          onClick={() => onLanguageChange(isHe ? 'en' : 'he')}
+          className="mb-3 min-h-12 rounded-xl border px-5 font-bold text-[#2D5F5F] disabled:opacity-50"
+          lang={isHe ? 'en' : 'he'}
+        >
+          {isHe ? 'English' : 'עברית'}
+        </button>
+      )}
       <div className="mb-6">
         <h1 className="text-3xl font-black text-gray-900 mb-1">{typeLabel}</h1>
         <p className="text-gray-600 text-sm">{isHe ? 'עברו על מצב הרכב והפרטים, ואשרו בחתימה' : 'Review the car’s condition and details, then sign to confirm'}</p>
@@ -178,7 +192,7 @@ export default function InspectionSignScreen({
         <div className="flex justify-between"><span className="text-gray-400">{isHe ? 'רכב' : 'Vehicle'}</span><span className="font-bold">{data.vehicleName} <span dir="ltr">{data.licensePlate}</span></span></div>
         {data.type !== 'return' && (
           <>
-            <div className="flex justify-between"><span className="text-gray-400">{isHe ? "קילומטראז'" : 'Odometer'}</span><span className="font-bold" dir="ltr">{data.odometerKm.toLocaleString('he-IL')} km</span></div>
+            <div className="flex justify-between"><span className="text-gray-400">{isHe ? "קילומטראז'" : 'Odometer'}</span><span className="font-bold" dir="ltr">{data.odometerKm.toLocaleString(isHe ? 'he-IL' : 'en-GB')} {isHe ? 'ק״מ' : 'km'}</span></div>
             <div className="flex justify-between"><span className="text-gray-400">{isHe ? 'דלק' : 'Fuel'}</span><span className="font-bold">{data.fuelLabel}</span></div>
           </>
         )}

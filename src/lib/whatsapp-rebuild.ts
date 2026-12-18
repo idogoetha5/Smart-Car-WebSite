@@ -91,14 +91,18 @@ function language(input: string, previous: Locale, established = false, lastBot 
   // language name, overrides the conversation. "I don't speak Hebrew" is English.
   if (/\b(?:don['’]?t|do not|can['’]?t|cannot) (?:speak|read|understand) Hebrew\b|(?:לא|איני) (?:מדבר(?:ת)?|מבין(?:ה)?) עברית/iu.test(value)) return 'en';
   if (/\b(?:don['’]?t|do not|can['’]?t|cannot) (?:speak|read|understand) English\b|(?:לא|איני) (?:מדבר(?:ת)?|מבין(?:ה)?) אנגלית/iu.test(value)) return 'he';
-  if (/^(?:english|אנגלית)(?: please| בבקשה)?[.!?\s]*$|(?:אפשר|תענה|תעני|לדבר|בבקשה).{0,18}(?:באנגלית|english)|\b(?:speak|reply|write|answer|prefer|switch to) (?:in )?English\b/iu.test(value)) return 'en';
-  if (/^(?:hebrew|עברית)(?: please| בבקשה)?[.!?\s]*$|(?:אפשר|תענה|תעני|לדבר|בבקשה).{0,18}(?:בעברית|hebrew)|\b(?:speak|reply|write|answer|prefer|switch to) (?:in )?Hebrew\b/iu.test(value)) return 'he';
-  if (EMAIL.test(value) || /(?<![\d-])(?:\+972|0[2-9])[\d\s()-]{7,}/.test(value)) return previous;
-  const hasHebrew = /[א-ת]/u.test(value);
-  const hasEnglish = /[a-z]{2,}/iu.test(value);
+  if (/\b(?:don['’]?t|do not) (?:reply|answer|write|speak)(?: to me)? (?:in )?English\b|^לא (?:לענות |לכתוב )?באנגלית/iu.test(value)) return 'he';
+  if (/\b(?:don['’]?t|do not) (?:reply|answer|write|speak)(?: to me)? (?:in )?Hebrew\b|^לא (?:לענות |לכתוב )?בעברית/iu.test(value)) return 'en';
+  if (/^(?:please[ ,]+)?(?:(?:in )?english|ב?אנגלית)(?:,? please|,? בבקשה)?[.!?\s]*$|(?:אפשר|תענה|תעני|לדבר|בבקשה).{0,18}(?:באנגלית|english)|\b(?:speak|reply|write|answer|prefer|switch to) (?:in )?English\b/iu.test(value)) return 'en';
+  if (/^(?:please[ ,]+)?(?:(?:in )?hebrew|ב?עברית)(?:,? please|,? בבקשה)?[.!?\s]*$|(?:אפשר|תענה|תעני|לדבר|בבקשה).{0,18}(?:בעברית|hebrew)|\b(?:speak|reply|write|answer|prefer|switch to) (?:in )?Hebrew\b/iu.test(value)) return 'he';
+  // A number or email by itself is neutral. Keep the surrounding sentence.
+  const words = value.replace(/[^\s@]+@[^\s@]+\.[^\s@]+/gu, '').replace(/https?:\/\/\S+/giu, '').trim();
+  const hasHebrew = /[א-ת]/u.test(words);
+  const hasEnglish = /[a-z]{2,}/iu.test(words);
+  if (!hasHebrew && !hasEnglish) return previous;
   if (!established) return hasHebrew ? 'he' : hasEnglish ? 'en' : previous;
   if (/^(?:hi|hey|hello|yes|no|ok(?:ay)?|sure|thanks?|תודה|כן|לא|סבבה|אוקיי|מעולה|בסדר)[!?.\s]*$/iu.test(value)) return previous;
-  if (/^(?:BMW|Kia|Hyundai|Toyota|Jaecoo|Chery|Fiat|Citroen|Mercedes|Skoda|Nissan|SUV|EV|compact|electric)\b[^?!.]{0,45}$/iu.test(value) && !/\b(?:I|we|want|need|have|please|is|are)\b/iu.test(value)) return previous;
+  if (/^(?:BMW|Audi|Mazda|Volkswagen|VW|Seat|Ford|Renault|Peugeot|Mitsubishi|Suzuki|BYD|Tesla|Volvo|MG|Lexus|Kia|Hyundai|Toyota|Jaecoo|Chery|Fiat|Citroen|Mercedes|Skoda|Nissan|SUV|EV|compact|electric)\b[^?!.]{0,45}$/iu.test(value) && !/\b(?:I|we|want|need|have|please|is|are)\b/iu.test(value)) return previous;
   if (/^(?:[\p{L}'׳’-]+\s+){0,5}[\p{L}'׳’-]+[.!]?$/u.test(value)
     && /(?:שמך|שם מלא|באיזה שם|על איזה שם|your (?:full )?name|what name|where|מאיפה|איפה|סניף)/iu.test(lastBot)
     && !/\b(?:I|we|you|please|want|need|can|could|would|how|what|where|when|the|is|are)\b|(?:אני|אנחנו|רוצה|צריך|אפשר|מה|איך|מתי|איפה)/iu.test(value)) return previous;

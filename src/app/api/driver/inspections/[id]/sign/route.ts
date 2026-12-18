@@ -28,6 +28,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { id } = await params;
   const body = await request.json().catch(() => null);
   const result = await signInspection({
+    locale: body?.locale === 'en' || body?.locale === 'he' ? body.locale : undefined,
     inspectionId: id,
     signatureDataUrl: body?.signatureDataUrl,
     declarationAccepted: Boolean(body?.declarationAccepted),

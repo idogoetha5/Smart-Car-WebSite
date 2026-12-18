@@ -1,4 +1,5 @@
 interface QuoteEmailContentInput {
+  language?: 'he' | 'en';
   customerName: string;
   quoteNumber: string;
   validUntil: string;
@@ -25,23 +26,32 @@ export function buildQuoteEmailContent(input: QuoteEmailContentInput) {
   const validUntil = input.validUntil.trim();
   const officePhone = input.officePhone.trim();
   const officeEmail = input.officeEmail.trim();
-  const subject = `SmartCar | הצעת מחיר מס׳ ${quoteNumber}`;
+  const en = input.language === 'en';
+  const title = en ? 'Quote no.' : 'הצעת מחיר מס׳';
+  const hello = en ? 'Hello' : 'שלום';
+  const thanks = en ? 'Thank you for contacting SmartCar.' : 'תודה שפנית ל־SmartCar.';
+  const intro = en ? 'Your personalised quote is attached. It includes the vehicle details, payments and applicable terms.' : 'מצורפת הצעת המחיר שהכנו עבורך בהתאם לפרטים שסוכמו. בקובץ המצורף מופיעים פרטי הרכב, התשלומים והתנאים הרלוונטיים.';
+  const valid = en ? 'This quote is valid until' : 'ההצעה בתוקף עד';
+  const help = en ? 'Please reply if you have any questions or would like to proceed.' : 'נשמח לעמוד לרשותך בכל שאלה ולסייע בהמשך התהליך.';
+  const regards = en ? 'Kind regards,' : 'בברכה,';
+  const team = en ? 'The SmartCar team' : 'צוות SmartCar';
+  const subject = `SmartCar | ${title} ${quoteNumber}`;
 
   const text = [
-    `שלום ${customerName},`,
+    `${hello} ${customerName},`,
     '',
-    'תודה שפנית ל־SmartCar.',
+    thanks,
     '',
-    'מצורפת הצעת המחיר שהכנו עבורך בהתאם לפרטים שסוכמו. בקובץ המצורף מופיעים פרטי הרכב, התשלומים והתנאים הרלוונטיים.',
-    `ההצעה בתוקף עד ${validUntil}.`,
+    intro,
+    `${valid} ${validUntil}.`,
     '',
-    'נשמח לעמוד לרשותך בכל שאלה ולסייע בהמשך התהליך.',
+    help,
     '',
-    'בברכה,',
-    'צוות SmartCar',
+    regards,
+    team,
     officePhone,
     officeEmail,
-    'www.smartcar.co.il',
+    en ? 'www.smartcar.co.il/en' : 'www.smartcar.co.il/he',
   ].join('\n');
 
   const safeCustomerName = escapeHtml(customerName);
@@ -52,7 +62,7 @@ export function buildQuoteEmailContent(input: QuoteEmailContentInput) {
 
   const html = `
 <!doctype html>
-<html lang="he" dir="rtl">
+<html lang="${en ? 'en' : 'he'}" dir="${en ? 'ltr' : 'rtl'}">
   <body style="margin:0;background:#f4f7f6;font-family:Arial,'Helvetica Neue',sans-serif;color:#17312d;">
     <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#f4f7f6;padding:28px 12px;">
       <tr>
@@ -61,17 +71,17 @@ export function buildQuoteEmailContent(input: QuoteEmailContentInput) {
             <tr>
               <td style="background:#2d5f5f;padding:24px 30px;color:#ffffff;">
                 <img src="cid:smartcar-logo" alt="SmartCar" width="132" style="display:block;width:132px;height:auto;border:0;">
-                <div style="margin-top:7px;font-size:14px;color:#dcebea;">הצעת מחיר מס׳ ${safeQuoteNumber}</div>
+                <div style="margin-top:7px;font-size:14px;color:#dcebea;">${title} ${safeQuoteNumber}</div>
               </td>
             </tr>
             <tr>
               <td style="padding:30px;font-size:16px;line-height:1.75;">
-                <p style="margin:0 0 18px;">שלום ${safeCustomerName},</p>
-                <p style="margin:0 0 18px;">תודה שפנית ל־SmartCar.</p>
-                <p style="margin:0 0 18px;">מצורפת הצעת המחיר שהכנו עבורך בהתאם לפרטים שסוכמו. בקובץ המצורף מופיעים פרטי הרכב, התשלומים והתנאים הרלוונטיים.</p>
-                <p style="margin:0 0 18px;"><strong>ההצעה בתוקף עד ${safeValidUntil}.</strong></p>
-                <p style="margin:0 0 24px;">נשמח לעמוד לרשותך בכל שאלה ולסייע בהמשך התהליך.</p>
-                <p style="margin:0;">בברכה,<br><strong>צוות SmartCar</strong></p>
+                <p style="margin:0 0 18px;">${hello} ${safeCustomerName},</p>
+                <p style="margin:0 0 18px;">${thanks}</p>
+                <p style="margin:0 0 18px;">${intro}</p>
+                <p style="margin:0 0 18px;"><strong>${valid} ${safeValidUntil}.</strong></p>
+                <p style="margin:0 0 24px;">${help}</p>
+                <p style="margin:0;">${regards}<br><strong>${team}</strong></p>
               </td>
             </tr>
             <tr>
@@ -80,7 +90,7 @@ export function buildQuoteEmailContent(input: QuoteEmailContentInput) {
                 &nbsp;|&nbsp;
                 <a href="mailto:${safeOfficeEmail}" style="color:#2d5f5f;text-decoration:none;">${safeOfficeEmail}</a>
                 &nbsp;|&nbsp;
-                <a href="https://www.smartcar.co.il" style="color:#2d5f5f;text-decoration:none;">smartcar.co.il</a>
+                <a href="https://www.smartcar.co.il/${en ? 'en' : 'he'}" style="color:#2d5f5f;text-decoration:none;">smartcar.co.il</a>
               </td>
             </tr>
           </table>

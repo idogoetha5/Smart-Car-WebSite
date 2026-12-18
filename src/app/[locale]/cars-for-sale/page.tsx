@@ -1,3 +1,4 @@
+import { vehicleLabel } from '@/lib/customer-labels';
 import JsonLd from '@/components/seo/JsonLd';
 import { localeAlternates, breadcrumbJsonLd } from '@/lib/seo';
 export const revalidate = 3600;
@@ -176,7 +177,7 @@ export default async function CarsForSalePage({
                   )}
                   {car.color && (
                     <span className="flex items-center gap-1">
-                      🎨 {car.color}
+                      🎨 {vehicleLabel(car.color, locale)}
                     </span>
                   )}
                 </div>

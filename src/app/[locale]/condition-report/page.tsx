@@ -1,5 +1,6 @@
 'use client';
 
+import { customerFormError } from '@/lib/customer-labels';
 import { useState, Suspense } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
 import TurnstileWidget from '@/components/ui/Turnstile';
@@ -62,7 +63,7 @@ function ConditionReportForm() {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(json.error || (isHe ? 'שמירת הדוח נכשלה. נסה שוב.' : 'Failed to save the report. Please try again.'));
+        setError(customerFormError(res.status, json.error, isHe));
         return;
       }
       setReportId(json.data?.id ?? '');

@@ -139,10 +139,10 @@ export function renderCarViewSvg(view: DamageView, marks: DamageMark[], widthPx 
 }
 
 /** All five views in a grid, captioned (for the signed PDF). */
-export function renderCarDiagramHtml(marks: DamageMark[], ghostMarks: DamageMark[] = []): string {
+export function renderCarDiagramHtml(marks: DamageMark[], ghostMarks: DamageMark[] = [], locale: 'he' | 'en' = 'he'): string {
   const cells = DIAGRAM_ORDER.map(
     (view) =>
-      `<div style="display:inline-block;vertical-align:top;margin:4px 6px;text-align:center;"><div style="font-size:11px;color:#666;margin-bottom:2px;">${escapeXml(VIEW_LABELS[view].he)}</div>${renderCarViewSvg(view, marks, CAR_VIEW_SHAPES[view].width > 300 ? 300 : 170, ghostMarks)}</div>`
+      `<div style="display:inline-block;vertical-align:top;margin:4px 6px;text-align:center;"><div style="font-size:11px;color:#666;margin-bottom:2px;">${escapeXml(VIEW_LABELS[view][locale])}</div>${renderCarViewSvg(view, marks, CAR_VIEW_SHAPES[view].width > 300 ? 300 : 170, ghostMarks)}</div>`
   ).join('');
   return `<div style="text-align:center;">${cells}</div>`;
 }

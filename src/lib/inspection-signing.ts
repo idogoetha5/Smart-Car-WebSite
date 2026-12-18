@@ -4,6 +4,7 @@ import { createInspectionToken } from '@/lib/inspection-link';
 import { loadHandover } from '@/lib/inspection-previous';
 import { sendTemplateEmail } from '@/lib/email-delivery';
 import { renderInspectionPdf } from '@/lib/inspection-pdf-server';
+import { inspectionLocale, inspectionTypeLabel, type InspectionLocale } from '@/lib/inspection-locale';
 import { INSPECTION_DECLARATION } from '@/lib/inspection-declaration';
 import {
   INSPECTION_BUCKET,
@@ -58,7 +59,7 @@ type InspectionRow = {
 };
 
 const VIEW_SELECT =
-  'id, type, odometer_km, fuel_eighths, status, signed_at, video_sha256, video_path, damage_marks, no_damage, side_photos, media_completed_at, checklist, handover_inspection_id, booking:bookings(id, customer_name, customer_email, customer_phone, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))';
+  'id, type, odometer_km, fuel_eighths, status, signed_at, video_sha256, video_path, damage_marks, no_damage, side_photos, media_completed_at, checklist, handover_inspection_id, booking:bookings(id, consent_locale, customer_name, customer_email, customer_phone, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate))';
 
 export type SignResult = { ok: true } | { ok: false; status: number; error: string };
 
@@ -104,6 +105,7 @@ export async function loadSignView(
       customerName: data.booking?.customer_name ?? '',
       vehicleName: bookingVehicleName(data.booking),
       licensePlate: bookingLicensePlate(data.booking),
+      customerLocale: inspectionLocale(data.booking),
       declaration: INSPECTION_DECLARATION[data.type],
       videoReady: Boolean(data.video_sha256),
       hasVideo: Boolean(data.video_path),
@@ -132,6 +134,7 @@ export async function loadSignView(
 type SupabaseAdmin = ReturnType<typeof createAdminClient>;
 
 async function finalizeSignedInspection(args: {
+  locale: InspectionLocale;
   supabase: SupabaseAdmin;
   inspection: InspectionRow & { signed_at: string };
   inspectionId: string;
@@ -141,6 +144,7 @@ async function finalizeSignedInspection(args: {
   token: string;
 }): Promise<void> {
   const { supabase, inspection, inspectionId, signatureDataUrl, signatureBase64, signerIp, token } = args;
+  const { locale } = args;
   const booking = inspection.booking;
 
   // Flips the matching driver task (if any) to 'done'.
@@ -198,6 +202,7 @@ async function finalizeSignedInspection(args: {
         ? await loadHandover({ bookingId: booking?.id, handoverInspectionId: inspection.handover_inspection_id })
         : null;
     pdfBuffer = await renderInspectionPdf({
+      locale,
       inspectionId,
       bookingId: booking?.id ?? '',
       bookingNumber,
@@ -207,7 +212,7 @@ async function finalizeSignedInspection(args: {
       type: inspection.type,
       odometerKm: inspection.odometer_km,
       fuelEighths: inspection.fuel_eighths,
-      declarationText: INSPECTION_DECLARATION[inspection.type].he,
+      declarationText: INSPECTION_DECLARATION[inspection.type][locale],
       videoSha256: inspection.video_sha256 ?? '',
       signedAt: inspection.signed_at,
       signerIp,
@@ -238,7 +243,7 @@ async function finalizeSignedInspection(args: {
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.smartcar.co.il';
-  const typeLabel = inspection.type === 'pickup' ? 'מסירת הרכב' : 'החזרת הרכב';
+  const typeLabel = inspectionTypeLabel(inspection.type, locale);
 
   // Customer copy: Resend with the signed PDF attached; EmailJS template
   // is only the fallback if Resend fails.
@@ -253,6 +258,7 @@ async function finalizeSignedInspection(args: {
         toEmail: booking.customer_email,
         customerName: booking.customer_name,
         vehicleName: bookingVehicleName(booking),
+        locale,
         typeLabel,
         pdfBuffer,
         pdfLink,
@@ -268,6 +274,7 @@ async function finalizeSignedInspection(args: {
             to_email: booking.customer_email,
             to_name: booking.customer_name,
             vehicle_name: bookingVehicleName(booking),
+            locale,
             inspection_type: typeLabel,
             pdf_link: pdfLink,
             logo_url: LOGO_URL,
@@ -312,6 +319,7 @@ async function finalizeSignedInspection(args: {
  * the outbox if it fails).
  */
 export async function signInspection(params: {
+  locale?: InspectionLocale;
   inspectionId: string;
   signatureDataUrl: string;
   declarationAccepted: boolean;
@@ -331,7 +339,7 @@ export async function signInspection(params: {
     .eq('id', inspectionId)
     .eq('status', 'awaiting_signature')
     .select(
-      'id, type, odometer_km, fuel_eighths, video_sha256, video_path, damage_marks, no_damage, side_photos, checklist, handover_inspection_id, signed_at, booking:bookings(id, customer_name, customer_email, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate)), driver:drivers(name)'
+      'id, type, odometer_km, fuel_eighths, video_sha256, video_path, damage_marks, no_damage, side_photos, checklist, handover_inspection_id, signed_at, booking:bookings(id, consent_locale, customer_name, customer_email, custom_vehicle_name, custom_license_plate, vehicle:vehicles(make, model, license_plate)), driver:drivers(name)'
     )
     .returns<InspectionRow[]>();
 
@@ -357,6 +365,7 @@ export async function signInspection(params: {
   const inspection = signedRows[0] as unknown as InspectionRow & { signed_at: string };
   try {
     await finalizeSignedInspection({
+      locale: params.locale ?? inspectionLocale(inspection.booking),
       supabase,
       inspection,
       inspectionId,
