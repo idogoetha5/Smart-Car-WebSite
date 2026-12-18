@@ -31,6 +31,20 @@ beforeEach(() => {
 });
 
 describe('server-seeded rental discovery without changing dated pricing', () => {
+  it.each(['he', 'en'])('keeps a single full-card rental link separate from gallery controls in %s', locale => {
+    state.locale = locale;
+    const vehicle = { ...fleet[0], imageUrls: ['/a.jpg', '/b.jpg'] };
+    const html = renderToStaticMarkup(createElement(VehicleCard, { vehicle }));
+    expect(html).toContain('group relative isolate');
+    expect(html.match(/<a /g)).toHaveLength(1);
+    const link = html.match(/<a [^>]*>[\s\S]*?<\/a>/)?.[0] ?? '';
+    expect(link).toContain(`href="/${locale}/rental/corolla-white"`);
+    expect(link).toContain('aria-label="book_now – Toyota Corolla"');
+    expect(link).toContain('absolute inset-0 z-[1]');
+    expect(link).not.toContain('<button');
+    expect(html.match(/<button /g)).toHaveLength(4);
+    expect(html.match(/pointer-events-auto w-6/g)).toHaveLength(2);
+  });
   it.each(['he', 'en'])('keeps canonical model links after card grouping in %s', async locale => {
     state.locale = locale;
     const newest = { ...fleet[0], id: 'newer', createdAt: '2026-10-24' };

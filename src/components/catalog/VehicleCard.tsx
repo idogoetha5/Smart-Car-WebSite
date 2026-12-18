@@ -100,7 +100,7 @@ export default function VehicleCard({ vehicle: initialVehicle, variants = [], di
   };
 
   return (
-    <div className="group bg-white rounded-2xl shadow-sm hover:shadow-xl transition-shadow duration-300 overflow-hidden border border-gray-100 flex flex-col">
+    <div className="group relative isolate bg-white rounded-2xl shadow-sm hover:shadow-xl transition-shadow duration-300 overflow-hidden border border-gray-100 flex flex-col">
 
       {/* Image carousel */}
       <div className="relative overflow-hidden bg-gradient-to-b from-white to-gray-100" style={{ height: '200px' }}>
@@ -169,7 +169,7 @@ export default function VehicleCard({ vehicle: initialVehicle, variants = [], di
             </button>
 
             {/* Counter + Dots */}
-            <div className="absolute bottom-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 z-10">
+            <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1 z-10">
               <span className="text-[10px] text-white/80 bg-black/30 rounded-full px-2 py-0.5 tabular-nums">{imgIdx + 1} / {images.length}</span>
               <div className="flex gap-1">
                 {images.map((_, i) => (
@@ -180,7 +180,7 @@ export default function VehicleCard({ vehicle: initialVehicle, variants = [], di
                     // The dot itself stays 6px; the button around it is 24px,
                     // which is the smallest target WCAG accepts. It used to be
                     // the dot — a 6px tap target.
-                    className="w-6 h-6 flex items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5F5F]"
+                    className="pointer-events-auto w-6 h-6 flex items-center justify-center rounded-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5F5F]"
                     aria-label={isHe ? `תמונה ${i + 1} מתוך ${images.length}` : `Image ${i + 1} of ${images.length}`}
                     aria-current={i === imgIdx ? 'true' : undefined}
                   >
@@ -282,6 +282,7 @@ export default function VehicleCard({ vehicle: initialVehicle, variants = [], di
             The request path is never blocked — the online catalogue holds
             only part of the fleet. */}
         <Link
+          aria-label={`${t('book_now')} – ${vehicle.make} ${vehicle.model}`}
           href={(() => {
             const p = new URLSearchParams();
             if (pickupDate) p.set('pickup', pickupDate);
@@ -298,6 +299,9 @@ export default function VehicleCard({ vehicle: initialVehicle, variants = [], di
           })()}
           className="block w-full py-2.5 px-4 bg-[#2D5F5F] text-white text-sm font-bold rounded-xl hover:bg-[#1A3A3A] transition-colors text-center focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2D5F5F] focus-visible:ring-offset-2"
         >
+          {/* Stretch this one native link across the card, below the gallery
+              controls. The browser handles scrolling, long presses and taps. */}
+          <span aria-hidden="true" className="absolute inset-0 z-[1]" />
           {t('book_now')}
         </Link>
       </div>
