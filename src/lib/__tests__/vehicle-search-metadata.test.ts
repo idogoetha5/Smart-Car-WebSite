@@ -116,3 +116,18 @@ describe('verified Hebrew aliases retain established titles and official names',
     expect(vehicleHebrewName({ id: 'invalid' } as Vehicle)).toBeUndefined();
   });
 });
+
+describe('two separately bookable Mazda 2 pages', () => {
+  it.each(['he', 'en'])('keeps each %s link and describes the city guide only where it appears', locale => {
+    const model = { ...vehicle, make: 'Mazda', model: '2' };
+    const main = vehicleSearchMetadata(model, locale, 'mazda-2');
+    const city = vehicleSearchMetadata(model, locale, 'mazda-2-alt');
+    expect(city.alternates?.canonical).toBe(`/${locale}/rental/mazda-2-alt`);
+    expect(city.title).not.toEqual(main.title);
+    expect(city.description).not.toBe(main.description);
+    expect(city.description).toContain(locale === 'he' ? 'מזוודות' : 'luggage');
+    expect(city.openGraph?.title).toEqual((city.title as { absolute: string }).absolute);
+    expect(city.twitter?.description).toBe(city.description);
+    expect(vehicleSearchMetadata(vehicle, locale, 'mazda-2-alt').title).toEqual(vehicleSearchMetadata(vehicle, locale).title);
+  });
+});

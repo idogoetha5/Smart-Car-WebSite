@@ -116,6 +116,12 @@ export function vehicleHebrewName(vehicle: Vehicle): string | undefined {
   return Object.prototype.hasOwnProperty.call(HEBREW_MODEL_ALIASES, key) ? HEBREW_MODEL_ALIASES[key] : undefined;
 }
 
+// The two Mazda records are independently bookable. Tie the city guide to
+// the stable public path and the current model, never to a price or year.
+export function showCityRentalGuide(vehicle: Vehicle, path?: string) {
+  return path === 'mazda-2-alt' && modelKey(vehicle) === 'mazda 2';
+}
+
 export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonicalId = vehicle.id, _fleet: readonly Vehicle[] = []): Metadata {
   if (!vehicle.make?.trim() || !vehicle.model?.trim()) return {};
   const isHe = locale === 'he';
@@ -125,7 +131,7 @@ export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonica
   const titleName = localizedName;
   const type = vehicleType(vehicle, isHe);
   const englishTitle = `${titleName} Rental in Israel${type ? ` – ${type}` : ''} | SmartCar`;
-  const title = isHe
+  const standardTitle = isHe
     ? `${titleName} להשכרה${type ? ` – ${type}` : ''} | SmartCar`
     : englishTitle.length <= 62 ? englishTitle : `${titleName} Rental in Israel | SmartCar`;
   const gearbox = vehicle.transmission === 'AUTOMATIC' ? (isHe ? 'גיר אוטומטי' : 'automatic transmission') : vehicle.transmission === 'MANUAL' ? (isHe ? 'גיר ידני' : 'manual transmission') : '';
@@ -134,9 +140,18 @@ export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonica
   const intro = isHe
     ? `השכרת ${translated ? `${translated} (${name})` : name} ב-SmartCar${specifications ? `: ${specifications}` : ''}.`
     : `${name} rental with SmartCar${specifications ? `: ${specifications}` : ''}.`;
-  const description = isHe
+  const standardDescription = isHe
     ? `${intro} ראו תמונות ומפרט, בחרו תאריכים ושלחו בקשה – איסוף מסניף או מסירה עד הבית בכל הארץ.`
     : `${intro} Compare dates for pickup in Israel or have the car delivered to your hotel or Ben Gurion Airport.`;
+  const city = showCityRentalGuide(vehicle, canonicalId);
+  const title = city
+    ? (isHe ? 'מאזדה 2 להשכרה לנסיעות בעיר | SmartCar' : 'Mazda 2 Car Hire in Israel for City Trips | SmartCar')
+    : standardTitle;
+  const description = city
+    ? (isHe
+        ? 'מתכננים נסיעות בעיר עם מאזדה 2? בדקו התאמה לנוסעים ולמזוודות, השוו איסוף בסניף בתל אביב למסירה במלון ובחרו תאריכים לקבלת אומדן מחיר.'
+        : 'Planning a city trip in a Mazda 2? Check luggage space, compare Tel Aviv branch pickup with hotel delivery and select dates for a rental estimate.')
+    : standardDescription;
   const image = vehicle.imageUrls?.[0];
   return {
     title: { absolute: title },
