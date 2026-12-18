@@ -1,0 +1,33 @@
+name: Check the two public model listings
+on:
+  push:
+    branches: ['qa/model-comparison-3981758']
+permissions: {}
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - shell: python
+        run: |
+          from html.parser import HTMLParser
+          import urllib.request as url
+          class ReadPage(HTMLParser):
+            def __init__(self):
+              super().__init__()
+              self.skip=0
+              self.strings=[]
+              self.images=[]
+            def handle_starttag(self,tag,items):
+              if tag in ['script','style','svg']: self.skip+=1
+              attrs=dict(items)
+              if tag=='img' and 'Mazda' in attrs.get('alt',''): self.images.append(attrs['src'].split('?')[0])
+            def handle_endtag(self,tag):
+              if tag in ['script','style','svg']: self.skip-=1
+            def handle_data(self,text):
+              if not self.skip and text.strip(): self.strings.append(' '.join(text.split()))
+          for slug in ['mazda-2','mazda-2-alt']:
+            doc=ReadPage()
+            with url.urlopen('https://www.smartcar.co.il/en/rental/'+slug,timeout=25) as r: doc.feed(r.read().decode())
+            n=next(i for i,s in enumerate(doc.strings) if 'Mazda 2 rental in Israel' in s)
+            print('MODEL',slug,doc.strings[n:n+17],doc.images[:1])
