@@ -1,0 +1,23 @@
+name: Public rental SEO verification
+on:
+  push:
+    branches: ['qa/english-meta-3981758']
+permissions:
+  contents: read
+jobs:
+  seo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 3981758f7d5e49a17ec35a4542f9455e336fc854
+          persist-credentials: false
+          sparse-checkout: scripts/seo
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the public sitemap and both language editions
+        run: |
+          node scripts/seo/audit.mjs --out="$RUNNER_TEMP/metadata.json"
+          node -e "const s=require(process.env.RUNNER_TEMP+'/metadata.json').summary;for(const g of s.duplicateTitles)console.log('SAME',g.value,g.urls.join(' '));for(const g of s.duplicateDescriptions)console.log('DESC',g.urls.join(' '))"
