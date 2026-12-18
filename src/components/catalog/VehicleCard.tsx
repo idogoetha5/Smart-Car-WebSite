@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
@@ -89,6 +89,22 @@ export default function VehicleCard({ vehicle: initialVehicle, variants = [], di
   const images = (vehicle.imageUrls ?? []).filter(Boolean);
   const [imgIdx, setImgIdx] = useState(0);
   const currentImg = images[imgIdx] ?? null;
+
+  // The stretched link sits above the image. Restrict gesture tracking to its
+  // photo region so that page scrolling and the other controls stay native.
+  const gesture = useRef<{ id: number; x: number; y: number } | null>(null);
+  const dragged = useRef(false);
+  const finishGesture = (event: React.PointerEvent<HTMLSpanElement>) => {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    gesture.current = null;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) > 10) dragged.current = true;
+    if (Math.abs(dx) < 36 || Math.abs(dx) <= Math.abs(dy) * 1.3) return;
+    const delta = (isHe ? dx > 0 : dx < 0) ? 1 : -1;
+    setImgIdx(i => (i + delta + images.length) % images.length);
+  };
 
   const prevImg = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -301,7 +317,39 @@ export default function VehicleCard({ vehicle: initialVehicle, variants = [], di
         >
           {/* Stretch this one native link across the card, below the gallery
               controls. The browser handles scrolling, long presses and taps. */}
-          <span aria-hidden="true" className="absolute inset-0 z-[1]" />
+          <span aria-hidden="true" className="absolute inset-0 z-[1]">
+            {images.length > 1 && (
+              <span
+                className="absolute inset-x-0 top-0 h-[200px]"
+                style={{ touchAction: 'pan-y pinch-zoom' }}
+                onDragStart={event => event.preventDefault()}
+                onPointerDown={event => {
+                  if (!event.isPrimary || event.button !== 0) {
+                    gesture.current = null;
+                    dragged.current = true;
+                    return;
+                  }
+                  dragged.current = false;
+                  gesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+                  event.currentTarget.setPointerCapture?.(event.pointerId);
+                }}
+                onPointerMove={event => {
+                  const start = gesture.current;
+                  if (start && Math.max(Math.abs(event.clientX - start.x), Math.abs(event.clientY - start.y)) > 10) {
+                    dragged.current = true;
+                  }
+                }}
+                onPointerCancel={() => {
+                  gesture.current = null;
+                  dragged.current = true;
+                }}
+                onPointerUp={finishGesture}
+                onClick={event => {
+                  if (dragged.current) event.preventDefault();
+                }}
+              />
+            )}
+          </span>
           {t('book_now')}
         </Link>
       </div>

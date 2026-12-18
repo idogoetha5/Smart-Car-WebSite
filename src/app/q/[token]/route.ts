@@ -1,3 +1,4 @@
+import { GET as getInspectionPdf } from '@/app/insp-pdf/[token]/route';
 import { NextResponse } from 'next/server';
 import { checkRateLimit } from '@/lib/ratelimit';
 import {
@@ -49,7 +50,11 @@ export async function GET(
     );
   }
 
-  const { token } = await context.params;
+  const { token: raw } = await context.params;
+  // Keep old aliases and signed URLs working. The label is decorative and
+  // never grants access: verify the original token for the requested mode.
+  const pretty = /^(Booking|Quote|Leasing|Report)-([A-Za-z0-9_-]{16})\.pdf$/.exec(raw);
+  const token = pretty?.[2] ?? raw;
   let signedToken: string | null = token;
   if (isQuoteShortToken(token)) {
     try {
@@ -58,6 +63,9 @@ export async function GET(
       return message('לא ניתן לפתוח את המסמך כרגע. נסו שוב בעוד רגע.',
         'The document could not be opened right now. Please try again shortly.', 503);
     }
+  }
+  if (pretty?.[1] === 'Report' && signedToken) {
+    return getInspectionPdf(request, { params: Promise.resolve({ token: signedToken }) });
   }
   const link = verifyRentalQuoteLinkToken(signedToken);
 
@@ -76,6 +84,8 @@ export async function GET(
     );
   }
 
+  const label = link.mode === 'confirmation' ? 'Booking' : link.mode === 'leasing' ? 'Leasing' : 'Quote';
+  if (pretty && pretty[1] !== label) return message('קישור לא תקין.', 'Invalid document link.', 404);
   const isConfirmation = link.mode === 'confirmation';
   const isLeasing = link.mode === 'leasing';
   const asciiName = `${isConfirmation ? 'SmartCar_Booking_Confirmation' : isLeasing ? 'SmartCar_Leasing_Quote' : 'SmartCar_Rental_Quote'}_${link.quoteNumber}.pdf`;

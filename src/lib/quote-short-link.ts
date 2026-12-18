@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { createAdminClient } from '@/lib/supabase/server';
+import { verifyInspectionToken } from '@/lib/inspection-link';
 import { verifyRentalQuoteLinkToken } from '@/lib/quote-link';
 
 /** 96 random bits: short enough for WhatsApp, not a guessable quote number. */
@@ -16,6 +17,21 @@ export async function shortenQuoteToken(signedToken: string): Promise<string> {
   if (!verifyRentalQuoteLinkToken(signedToken).valid) {
     throw new Error('Cannot shorten an invalid document link');
   }
+  return saveAlias(signedToken);
+}
+
+export async function shortenInspectionPdfToken(signedToken: string): Promise<string> {
+  if (!verifyInspectionToken(signedToken).valid) throw new Error('Invalid inspection PDF link');
+  return saveAlias(signedToken);
+}
+
+export function documentLink(origin: string, kind: 'quote' | 'confirmation' | 'leasing' | 'report', alias: string) {
+  const label = { quote: 'Quote', confirmation: 'Booking', leasing: 'Leasing', report: 'Report' }[kind];
+  if (!isQuoteShortToken(alias)) throw new Error('Invalid document alias');
+  return `${origin.replace(/\/+$/, '')}/q/${label}-${alias}.pdf`;
+}
+
+async function saveAlias(signedToken: string) {
   const supabase = createAdminClient();
   for (let attempt = 0; attempt < 3; attempt++) {
     const token = createQuoteShortToken();

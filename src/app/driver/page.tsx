@@ -9,7 +9,7 @@ import PendingInspections from '@/components/inspection/PendingInspections';
 import { BrandBar, BrandHero, brandIconButton } from '@/components/app/Brand';
 import PushBell from '@/components/app/PushBell';
 import { greeting, israelDate, longDate } from '@/lib/task-schedule';
-import { arrivedMessage, onTheWayLink, onTheWayMessage, returnReminderMessage, signedCopyMessage } from '@/lib/driver-on-the-way';
+import { arrivedMessage, onTheWayLink, onTheWayMessage, returnReminderMessage, shareSignedCopy, signedCopyMessage } from '@/lib/driver-on-the-way';
 
 interface TaskRow {
   taskId: string;
@@ -78,6 +78,7 @@ interface SheetItem {
   label: string;
   icon: ReactNode;
   href?: string;
+  onLinkClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
   onClick?: () => void;
   tone?: 'whatsapp' | 'default' | 'done';
 }
@@ -99,7 +100,7 @@ function ActionSheet({ title, items, onClose, children }: { title: string; items
           {items.map((it) => {
             const cls = `flex min-h-14 w-full items-center gap-4 px-2 text-start text-base font-bold ${tones[it.tone ?? 'default']}`;
             return it.href ? (
-              <a key={it.key} href={it.href} target={it.href.startsWith('tel:') ? undefined : '_blank'} rel="noopener noreferrer" onClick={onClose} className={cls}>
+              <a key={it.key} href={it.href} target={it.href.startsWith('tel:') ? undefined : '_blank'} rel="noopener noreferrer" onClick={event => { it.onLinkClick?.(event); onClose(); }} className={cls}>
                 {it.icon}
                 {it.label}
               </a>
@@ -200,8 +201,9 @@ function TaskCard({ row, onChanged, driverName, isTomorrow = false }: { row: Tas
   if (row.customerPhone && row.type !== 'service') {
     const phone = row.customerPhone;
     if (signed && row.inspection?.pdfUrl) {
-      const href = onTheWayLink(phone, signedCopyMessage({ customerName: row.customerName, type: msgType, pdfUrl: row.inspection.pdfUrl }));
-      if (href) items.push({ key: 'copy', label: 'וואטסאפ: שלח את הטופס החתום', icon: wa, href, tone: 'whatsapp' });
+      const copy = { customerName: row.customerName, type: msgType, pdfUrl: row.inspection.pdfUrl } as const;
+      const href = onTheWayLink(phone, signedCopyMessage(copy));
+      if (href) items.push({ key: 'copy', label: 'וואטסאפ: שלח את הטופס החתום', icon: wa, href, onLinkClick: event => shareSignedCopy(event, phone, copy), tone: 'whatsapp' });
     }
     if (isTomorrow && row.type === 'return' && !isDone && !signed) {
       const href = onTheWayLink(

@@ -13,5 +13,11 @@ beforeEach(() => { vi.clearAllMocks(); vi.stubEnv('RESEND_API_KEY','mock'); mock
 describe('rental document email', () => {
   it('rejects unauthorized and invalid recipient without rendering or sending', async () => { mocks.verify.mockResolvedValueOnce(false); expect((await POST(request(valid()))).status).toBe(401); expect((await POST(request({...valid(), customerEmail:'invalid'}))).status).toBe(400); expect(mocks.render).not.toHaveBeenCalled(); expect(mocks.send).not.toHaveBeenCalled(); });
   it('sends rendered confirmation to selected recipient with PDF and deterministic idempotency key', async () => { const data = valid(); expect((await POST(request(data))).status).toBe(200); expect(mocks.send.mock.calls[0][0]).toMatchObject({ to:'synthetic@example.test', attachments: expect.arrayContaining([expect.objectContaining({ filename: 'SmartCar_Booking_Confirmation.pdf', contentType:'application/pdf' })]) }); const key = mocks.send.mock.calls[0][1].idempotencyKey; await POST(request(data)); expect(mocks.send.mock.calls[1][1].idempotencyKey).toBe(key); });
+  it('allows a confirmed attachment after the link expires while rejecting expired quotations', async () => {
+    const data = { ...valid(), validUntil: '2020-01-01' };
+    expect((await POST(request({ ...data, documentMode: 'quote' }))).status).toBe(400);
+    expect((await POST(request({ ...data, documentMode: 'confirmation' }))).status).toBe(200);
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+  });
   it('reports provider failure', async () => { mocks.send.mockResolvedValueOnce({error: {message:'mock'}, data:null}); expect((await POST(request(valid()))).status).toBe(502); });
 });

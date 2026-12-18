@@ -138,14 +138,31 @@ function question(key: BookingKey, locale: Locale): string {
   return (locale === 'he' ? he : en)[key];
 }
 
+// Match the requested field even when two turns use different wording.
+function intakeQuestion(text: string): BookingKey | undefined {
+  const ask = text.match(/[^.!?؟\n]*[?؟]/u)?.[0] ?? '';
+  if (/בן כמה|בת כמה|גיל הנהג|קבוצת (?:ה)?גיל|21[–-]23|how old|your age|age group|driver['’s ]+age|are you aged/iu.test(ask)) return 'driverAgeRange';
+  if (/איזה שם|מה שמ|השם שלך|שם מלא|your (?:full )?name|what name/iu.test(ask)) return 'customerName';
+  if (/מאיפה|מהיכן|מיקום האיסוף|where.*(?:pick|collect)|pickup location/iu.test(ask)) return 'pickupLocation';
+  if (/איפה.*להחזיר|מיקום ההחזרה|where.*(?:return|drop)|return location/iu.test(ask)) return 'returnLocation';
+  if (/סוג (?:ה)?רכב|קבוצת רכב|(?:kind|type) of car|vehicle (?:category|group)/iu.test(ask)) return 'vehicleNeed';
+  if (asksRentalDates(ask)) return /תחזירו|תאריך ההחזרה|will you return|return date/iu.test(ask) ? 'returnDate' : 'pickupDate';
+}
+
+function repeatOffer(locale: Locale) {
+  return locale === 'he'
+    ? 'סליחה על החזרה. תרצו שאעביר לנציג את מה שכבר כתבתם?'
+    : 'Sorry for repeating myself. Would you like me to pass what you already shared to a representative?';
+}
+
 function rentalExtrasQuestion(state: RebuildState): string {
   const child = Boolean(state.booking.childSeats) || state.history.some(item => item.from === 'customer' && /ילד|תינוק|child|baby|infant/iu.test(item.text));
   const examples = state.locale === 'he'
     ? [child && state.booking.childSeats === undefined && 'כיסא בטיחות', !state.booking.additionalDriver && 'נהג נוסף'].filter(Boolean).join(', ')
     : [child && state.booking.childSeats === undefined && 'a child seat', !state.booking.additionalDriver && 'an additional driver'].filter(Boolean).join(', ');
   return state.locale === 'he'
-    ? `לפני שאעביר את הפרטים לנציג, תרצו להוסיף משהו?${examples ? ` למשל ${examples}.` : ''} אם לא, אפשר פשוט לכתוב "לא".`
-    : `Before I pass the details to a representative, would you like to add anything?${examples ? ` For example ${examples}.` : ''} If not, just say "No".`;
+    ? `תרצו להוסיף משהו לבקשה?${examples ? ` למשל ${examples}.` : ''} אם לא, אפשר פשוט לכתוב "לא".`
+    : `Would you like to add anything to the request?${examples ? ` For example ${examples}.` : ''} If not, just say "No".`;
 }
 
 function rentalHandoffSummary(state: RebuildState): string {
@@ -850,6 +867,16 @@ function acceptsHumanOffer(input: string): boolean {
   return affirms(input) || /^(?:כן|בטח|סבבה|יאללה|yes|yeah|sure|ok(?:ay)?)(?=[\s,.!]|$)/iu.test(input.trim());
 }
 
+function directAgentRequest(input: string): boolean {
+  const text = input.trim()
+    .replace(/^(?:די עם השאלות|מספיק עם השאלות|בלי עוד שאלות|כבר עניתי|stop asking questions|no more questions)[,!.\s]+/iu, '')
+    .replace(/^(?:רק|בבקשה|just|please)\s+/iu, '')
+    .replace(/(?:[,\s]+(?:עכשיו|בבקשה|כבר|דחוף|תודה|please|now|thanks|asap))*[.!?🙏\s]*$/iu, '');
+  return /^(?:(?:אפשר|צריך|צריכה|(?:אני )?רוצה|תן לי|תני לי|תנו לי)\s+)?(?:(?:לדבר|לשוחח) עם |(?:תעבירו?|תחברו?|תקשרו?) (?:אותי )?ל)?(?:נציג(?:ה)?(?: אנושי(?:ת)?| שירות)?|בן אדם(?: אמיתי)?|מישהו (?:אמיתי|אנושי|מהצוות))$/u.test(text)
+    || /^(?:תן לי|תני לי|תנו לי|אפשר|אני רוצה) לדבר עם מישהו$/u.test(text)
+    || /^(?:(?:can|could|may) I (?:please )?|I (?:want|need|would like) to )?(?:(?:speak|talk) (?:to|with) |(?:transfer|connect|put) me (?:through )?(?:to|with) )?(?:an? |the )?(?:live |real |human )?(?:agent|person|human|representative)$/iu.test(text);
+}
+
 function declinesHumanHandoff(input: string): boolean {
   return /אל תתקשרו|אל תתקשר|אל תחזרו אלי|לא לחזור אלי|(?:לא רוצה|לא רוצים|לא צריך|לא צריכים|עדיין לא).{0,45}(?:שיחזרו|תחזרו|שיתקשרו|תתקשרו)|אל תעביר|לא להעביר|אל תשלח|לא לשלוח|(?:do not|don['’]?t)\s+(?:pass|send|contact|call)\b|(?:לא רוצה|לא רוצים|לא מוכן|לא מוכנה|לא מוכנים|לא עכשיו|עדיין לא|בלי|לא צריך|לא צריכה|לא צריכים|אין צורך|אין לי צורך).{0,45}(?:נציג|בן אדם|לדבר)|(?:not ready|do not want|don['’]?t want|do not need|don['’]?t need|not yet|no need).{0,60}(?:representative|human|person|call)|\bno\s+(?:representative|human|person|callback|call)\b|(?:representative|human|person).{0,25}(?:not yet|later)|נציג.{0,15}לא עכשיו/i.test(input);
 }
@@ -1180,15 +1207,47 @@ function customerVehicleChoice(input: string, state: RebuildState): string | nul
     ? explicitVehicleNeed(input, state.locale) : null;
 }
 
-function driverAgeRange(input: string, state: RebuildState): '21-23' | '24-plus' | null {
-  const lastQuestion = [...state.history].reverse().find(entry => entry.from === 'bot')?.text ?? '';
-  const promptedAge = state.phase === 'booking' && state.step === 'rental_age' || /(?:גיל.{0,25}(?:נהג|שלך)|בן כמה|בת כמה|how old|driver.{0,15}age|age.{0,20}driver|your age)/iu.test(lastQuestion);
-  if (promptedAge && /^\d{2}[.!]?$/u.test(input.trim())) {
-    const age = parseInt(input.trim(), 10);
-    return age >= 24 && age <= 99 ? '24-plus' : age >= 21 && age <= 23 ? '21-23' : null;
-  }
-  if (/(?:^|\D)21\s*[-–]\s*23(?:\D|$)/u.test(input)) return '21-23';
-  if (/(?:^|\D)24\s*(?:\+|ומעלה|או\s+מעלה|and\s+over|or\s+over|plus)(?:\D|$)/iu.test(input)) return '24-plus';
+function writtenAge(text: string): string {
+  const tens: Record<string, number> = {
+    עשרים: 20, שלושים: 30, ארבעים: 40, חמישים: 50, שישים: 60, שבעים: 70, שמונים: 80, תשעים: 90,
+    twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+  };
+  const parts = text.toLowerCase().split(/[\s-]+/u);
+  const base = tens[parts[0]];
+  if (typeof base !== 'number' || parts.length > 2) return text;
+  if (parts.length === 1) return String(base);
+  const units = statedCount(parts[1].replace(/^ו/u, ''));
+  return units && units < 10 ? String(base + units) : text;
+}
+
+// A range is sufficient. Never turn a lower bound into an exact age or
+// interpret the words before a number ("over", "בן") as a customer name.
+function shortAgeAnswer(input: string, state: RebuildState) {
+  const last = [...state.history].reverse().find(entry => entry.from === 'bot')?.text ?? '';
+  const prompted = state.phase === 'booking' && state.step === 'rental_age'
+    || /(?:בן כמה|בת כמה|גיל הנהג|קבוצת גיל|how old|driver.{0,15}age|your age|are you aged)[^?؟]*[?؟]/iu.test(last);
+  const text = input.trim().replace(/[.!]+$/u, '').trim();
+  const prefix = /^(?:אני(?:\s+(?:בן|בת))?|בן|בת|גיל(?:\s+הנהג(?:ת)?)?|הנהג(?:ת)?(?:\s+(?:בן|בת))?|I am|I['’]?m|age(?: is)?|(?:the )?driver(?: is)?)\s*[:\-]?\s*(?=\d|מעל|over\b|above\b|עשרים|שלושים|ארבעים|חמישים|שישים|שבעים|שמונים|תשעים|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)/iu;
+  if (!prompted && !prefix.test(text) && !/years? old$/iu.test(text)) return null;
+  const answer = text.replace(prefix, '').replace(/^(?:שנינו|כולנו|we are (?:both|all))\s+(?=מעל|over)/iu, '');
+  const lower = answer.match(/^(?:מעל(?: גיל)?|over|above)\s*(.+)$/iu)?.[1];
+  const value = writtenAge(answer);
+  const bound = lower ? writtenAge(lower).match(/^\d{2}$/u)?.[0]
+    : value.match(/^(\d{2})\s*(?:\+|ומעלה|plus|and over|or older)$/iu)?.[1];
+  if (bound) return { range: Number(bound) >= 24 ? '24-plus' as const : null };
+  const exact = value.match(/^(\d{2})(?:\s*(?:years? old|y\/o|שנים))?$/iu)?.[1];
+  return exact ? { age: Number(exact), range: ageGroup(Number(exact)) } : null;
+}
+
+function ageGroup(age: number) {
+  return age >= 24 && age <= 99 ? '24-plus' as const : age >= 21 && age <= 23 ? '21-23' as const : null;
+}
+
+function driverAgeAnswer(input: string, state: RebuildState): { age?: number; range: '21-23' | '24-plus' | null } | null {
+  const short = shortAgeAnswer(input, state);
+  if (short) return short;
+  if (/(?:^|\D)21\s*[-–]\s*23(?:\D|$)/u.test(input)) return { range: '21-23' as const };
+  if (/(?:^|\D)24\s*(?:\+|ומעלה|או\s+מעלה|and\s+over|or\s+over|plus)(?:\D|$)/iu.test(input)) return { range: '24-plus' as const };
   const selfAge = input.match(/(?:^|[\s,])ו?אני\s+(?:(?:בן|בת)\s+)?(\d{2})(?!\d)|\b(?:I am|I'm)\s+(\d{2})(?!\d)|\b(?:I am|I['’]?m|im)\s+[\p{L}'-]{2,20}(?:\s+[\p{L}'-]{2,20})?,?\s+(?:aged\s+)?(\d{2})(?!\d)(?!\s*(?:days?|nights?|km|%|₪|nis))/iu);
   // "sarah cohen, 27" as its own clause: a name followed by the driver's age.
   // "sarah cohen, 27" / "יאללה, משה בדיקה 45": a two-word name followed by the driver's age, comma optional.
@@ -1204,12 +1263,12 @@ function driverAgeRange(input: string, state: RebuildState): '21-23' | '24-plus'
   const bookingForOther = [input, ...state.history.filter(entry => entry.from === 'customer').map(entry => entry.text)]
     .some(text => /(?:בשביל|עבור|ל)\s*(?:ה)?(?:בת|בן|הבת|הבן|אמא|אבא|אח|אחות|אשתי|בעלי)\s*(?:שלי|שלנו)?|\bfor my (?:daughter|son|mom|mum|mother|dad|father|wife|husband|brother|sister)\b/iu.test(text))
     && !/(?:^|\s|ש)גם(?:\s|$)|נוסף|נוספת|\balso\b|\btoo\b|additional|second driver/iu.test(input);
-  if (otherPersonAge && !otherIsTheDriver && !bookingForOther && !selfAge && !primaryAge && !nameAge) return null;
+  if (otherPersonAge && !otherIsTheDriver && !bookingForOther && !selfAge && !primaryAge) return null;
   const age = primaryAge ?? nameAge ?? selfAge?.[1] ?? selfAge?.[2] ?? selfAge?.[3] ?? input.match(/(?:בן|בת|גיל|age(?:d)?(?: is)?|\bI am|\bI'm)\s*(\d{2})(?!\d)/i)?.[1]
     ?? (state.phase === 'booking' && state.step === 'rental_age' ? input.trim().match(/^(\d{2})$/)?.[1] : undefined);
   if (!age) return null;
   const value = Number(age);
-  return value >= 21 && value <= 23 ? '21-23' : value >= 24 && value <= 99 ? '24-plus' : null;
+  return { age: value, range: ageGroup(value) };
 }
 
 // Remove only the phrase describing a non-event. A second report, even in
@@ -1946,6 +2005,7 @@ function applySelectedFacts(input: string, state: RebuildState, reading: BotRead
 }
 
 function privateDetail(input: string, state: RebuildState, explicitStart = false): boolean {
+  if (shortAgeAnswer(input, state) || /^(?:ה?נהג(?:ת)? ה?נוס(?:ף|פת)|(?:the )?(?:other|second|additional) driver)\s+/iu.test(input)) return false;
   const labelledName = input.match(/(?:קוראים לי|שמי|השם שלי|השם הוא|my name is)\s+([\p{L}' -]{3,60})/iu)?.[1]
     ?? input.match(/\b(?:use|put down|write down)\s+(?:(?:the|my)\s+)?(?:name\s+)?([\p{L}'-]{2,20}\s+[\p{L}'-]{2,20})(?=\s*(?:[,.!]|$|\s+(?:and|for|please)\b))/iu)?.[1]
     ?? input.match(/(?:ת?רשו?[םמ](?:ו)?|תרשמו|לרשום|תשים|תכתוב|תכתבו)\s+(?:את (?:זה|הבקשה)\s+)?על\s+(?:שם\s+)?([\p{L}'-]{2,20}\s+[\p{L}'-]{2,20})(?=\s*(?:[,.!]|$|\s+(?:בן|בת|ו?תחזרו|ו?תשלחו)(?=\s|$|[,.!])))/u)?.[1]
@@ -2062,7 +2122,8 @@ function pushHistory(state: RebuildState, input: string, reply: string, privateT
 
 export async function getRebuiltBotReply(phone: string, raw: string, store: RebuildStore): Promise<RebuildResult> {
   draftNotes = [];
-  const input = raw.trim().slice(0, 1000);
+  // WhatsApp may wrap short answers in invisible direction marks.
+  const input = raw.replace(/[\u200e\u200f\u061c]/gu, '').trim().slice(0, 1000);
   const stored = await store.loadState(phone);
   const turnStartPickup = stored?.booking?.pickupDate;
   const turnStartName = stored?.booking?.customerName;
@@ -2264,7 +2325,9 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     source = 'safety'; escalate = !recentAlert;
     if (escalate) state.safetyAlertAt = new Date().toISOString();
   } else if (!state.handedOff && !state.interest && !declinesHumanHandoff(input) && (
-    /^(?:נציג(?:ה)?|לדבר עם נציג(?:ה)?|(?:אני )?רוצה לדבר עם נציג(?:ה)?|אפשר לדבר עם נציג(?:ה)?|אפשר להמשיך בטלפון|(?:בבקשה )?(?:(?:תעביר(?:ו)?|העבירו|להעביר|תחבר(?:ו)?|תפנה|תפנו)\s+(?:אותי\s+|את זה\s+|בבקשה\s+)?(?:לנציג(?:ה|ת)?|לבן אדם|למשרד)|דבר(?:ו)? איתי)|(?:please )?(?:human|representative|agent|real person)|(?:please )?pass (?:this|it) on|(?:I (?:want|would like) to |can I )?(?:speak|talk) (?:to|with) (?:an? |the )?(?:agent|representative|human|real person)|(?:please )?(?:transfer|connect|pass) (?:me|this|it) (?:on )?to (?:an? |the )?(?:human|representative|agent|real person|office))(?:\s+בבקשה| please)?[.!?\s]*$/iu.test(input)
+    directAgentRequest(input)
+    || lastBotReply === repeatOffer(state.locale) && affirms(input)
+    || /^(?:נציג(?:ה)?|לדבר עם נציג(?:ה)?|(?:אני )?רוצה לדבר עם נציג(?:ה)?|אפשר לדבר עם נציג(?:ה)?|אפשר להמשיך בטלפון|(?:בבקשה )?(?:(?:תעביר(?:ו)?|העבירו|להעביר|תחבר(?:ו)?|תפנה|תפנו)\s+(?:אותי\s+|את זה\s+|בבקשה\s+)?(?:לנציג(?:ה|ת)?|לבן אדם|למשרד)|דבר(?:ו)? איתי)|(?:please )?(?:human|representative|agent|real person)|(?:please )?pass (?:this|it) on|(?:I (?:want|would like) to |can I )?(?:speak|talk) (?:to|with) (?:an? |the )?(?:agent|representative|human|real person)|(?:please )?(?:transfer|connect|pass) (?:me|this|it) (?:on )?to (?:an? |the )?(?:human|representative|agent|real person|office))(?:\s+בבקשה| please)?[.!?\s]*$/iu.test(input)
     || /^(?:בבקשה\s+)?(?:ש?יחזרו|תחזרו|חזרו)\s+(?:אליי?|לי)\s+(?:בבקשה\s+)?(?:רק\s+)?ב(?:וו?אטסאפ|ווטסאפ|וואטספ|ווצאפ)|^(?:please )?(?:contact|message|reach) me (?:only )?(?:on )?whatsapp\b/iu.test(input)
     || (/כשתרצו להעביר|כתבו לי.{0,25}להעביר|when you want me to pass|whenever you are ready.{0,60}representative/iu.test(lastBotReply) && (affirms(input) || /^(?:מוכן|מוכנה|ready|I'm ready)[.!\s]*$/iu.test(input)))
     || (offersHumanHandoff(lastBotReply) || state.phase === 'booking') && /^(?:סיימתי|סיימנו|זה הכל|זהו|אין עוד|תודה זה הכל|עכשיו בבקשה|תעביר(?:ו)?|להעביר|that's all|that’s all|that's it|that’s it|no more|done|now please|go ahead please)[.!\s]*$/iu.test(input)
@@ -2280,6 +2343,12 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     }
     state.phase = 'service'; state.step = 'menu'; state.handedOff = true;
     state.handoffAt = new Date().toISOString(); state.handoffKind = 'human'; escalate = true;
+  } else if (state.phase === 'booking' && lastBotReply === repeatOffer(state.locale)
+    && /^(?:לא|לא תודה|לא עכשיו|אין צורך|no|no thanks|not now)[.!?\s]*$/iu.test(input)) {
+    reply = he ? 'בסדר, נמשיך כאן כשתרצו.' : 'Sure, we can continue here when you’re ready.';
+  } else if (state.phase === 'booking' && !state.handedOff && !state.interest
+    && /^(?:כבר (?:כתבתי|אמרתי|עניתי|שלחתי|מסרתי|נתתי)(?: (?:לך|לכם|את זה))?|למה (?:אתה )?שואל שוב|שאלת כבר|(?:I )?already (?:told you|answered|sent it)|you already asked)[.!?\s]*$/iu.test(input)) {
+    reply = repeatOffer(state.locale);
   } else if (identityQuestion(input)) {
     reply = identityQuestion(input) === 'name'
       ? (he ? 'אפשר לקרוא לי SmartCar 🙂 איך אוכל לעזור?' : 'You can call me SmartCar 🙂 How can I help?')
@@ -2664,6 +2733,8 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     }
     const switchesToRental = Boolean(state.interest && explicitBooking(input) && /לשכור|להשכיר|השכרה|rental|rent/i.test(input));
     privateTurn = state.phase === 'booking' && (state.step === 'rental_name' || state.step === 'rental_email');
+    const driverAnswer = driverAgeAnswer(input, state);
+    const statedAgeRange = driverAnswer?.range;
     const gotPrivate = privateDetail(input, state, (!state.interest || switchesToRental) && explicitBooking(input));
     privateTurn ||= gotPrivate;
     if (gotPrivate && state.phase === 'explore' && !state.interest && state.booking.customerName
@@ -2678,7 +2749,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
       && (/(?:שבוע הבא|next week)/iu.test(input) || /(?:שבוע הבא|next week)/iu.test(precedingCustomer));
     let reading: BotReading | null = null;
     let modelContext: GeminiBotContext | undefined;
-    if (!gotPrivate && !resumedIntake && !(state.phase === 'booking' && affirms(input)) && !(state.phase === 'booking' && state.step === 'rental_age' && driverAgeRange(input, state)) && !EMAIL.test(input) && !/(?<![\d-])(?:\+972|0[2-9])[\d\s()-]{7,}/.test(input)) {
+    if (!gotPrivate && !resumedIntake && !(state.phase === 'booking' && affirms(input)) && !(state.phase === 'booking' && state.step === 'rental_age' && statedAgeRange) && !EMAIL.test(input) && !/(?<![\d-])(?:\+972|0[2-9])[\d\s()-]{7,}/.test(input)) {
       // Give Gemini the current turn's explicit facts and intended intake
       // state, rather than the stale pre-message state. This preview performs
       // no persistence, consent, handoff or request-creation action.
@@ -2692,8 +2763,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
       const modelRange = explicitDateRange(input, nextWeekContext);
       if (modelRange) Object.assign(modelState.booking, modelRange);
       if (switchesToRental || !state.interest && !/ליסינג|\bleasing\b|\blease\b|רכישת רכב|לקנות רכב|car purchase/iu.test(input)) applyExplicitLocations(input, modelState.booking);
-      const modelAge = driverAgeRange(input, state);
-      if (modelAge) modelState.booking.driverAgeRange = modelAge;
+      if (statedAgeRange) modelState.booking.driverAgeRange = statedAgeRange;
       const modelVehicle = customerVehicleChoice(input, state);
       if (modelVehicle) modelState.booking.vehicleNeed = modelVehicle;
       if (!state.interest && explicitBooking(input)) modelState.phase = 'booking';
@@ -2806,12 +2876,9 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     applyPromptedLocation(input, state, lastBot, pendingFieldAtTurnStart);
     if (/אותו מקום|שם גם|same place|same location|return there|drop.?off there/i.test(input) || explicitSameReturn(input)) state.booking.returnLocation = sameReturnLabel(state);
     if (!state.booking.returnLocation && state.booking.pickupLocation && /להחזיר גם ב|לאסוף את הרכב גם מהבית|Return it to .{2,30} as well\?|collect the car from the same place/u.test(lastBot) && /^\s*(?:כן|כע|בטח|ברור|נכון|בדיוק|אותו דבר|yes|yep|yeah|sure|correct|right)(?![\p{L}])/iu.test(input) && !/להחזיר|החזרה|לאסוף|תאספו|איסוף|return|collect|pick/iu.test(input)) state.booking.returnLocation = sameReturnLabel(state);
-    const statedAgeRange = driverAgeRange(input, state);
     if (statedAgeRange) {
       state.booking.driverAgeRange = statedAgeRange;
-      const exactAge = (state.step === 'rental_age' ? input.trim().match(/^(\d{2})$/u)?.[1] : undefined)
-        ?? input.match(/(?:בן|בת|גיל|age(?:d)?(?: is)?|\bI am|\bI'm)\s*(\d{2})(?!\d)/iu)?.[1];
-      if (exactAge) state.booking.driverAge = Number(exactAge);
+      if (driverAnswer.age) state.booking.driverAge = driverAnswer.age;
       else delete state.booking.driverAge;
     }
     const declines = /לא רוצה להזמין|לא מבקש להזמין|אל תזמין|לא עכשיו|רק מתעניין|עדיין בודק|don't book|cancel this request|not ready to book|just looking/i.test(input);
@@ -2973,7 +3040,8 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
       const proactiveExtra = Boolean(state.booking.additionalDriver || state.booking.childSeats)
         && /(?:נהג(?:ת)? נוס(?:ף|פ(?:ת)?)|כיסא(?:ות)? בטיחות|additional driver|child seat)/iu.test(input);
       const explicitlyPasses = /(?:תעביר|תעבירו|להעביר).{0,24}(?:לנציג|לנציגת|למשרד)|(?:pass|send).{0,24}(?:representative|office)/iu.test(input);
-      const answersExtras = /^(?:לא(?:\s*,?\s*(?:תודה|זה הכל|אין צורך|בלי תוספות|לא צריך עוד))?|אין(?:\s+צורך)?|בלי תוספות|זה הכל|לא צריך עוד|(?:אני\s+)?מאשר(?:ת)?|(?:i\s+)?confirm|no(?:\s*,?\s*(?:thanks|(?:other )?extras?))?|none|nothing else|that's all|that is all)[.!\s]*$/iu.test(input.trim())
+      const answersExtras = /^(?:לא צריך|אין צורך|לא צריך כלום|אין עוד משהו|לא צריך תוספות|לא תודה|no thanks|no thank you|nothing more|no need)(?:[,\s]+(?:תודה|thanks))?[.!\s]*$/iu.test(input)
+        || /^(?:לא(?:\s*,?\s*(?:תודה|זה הכל|אין צורך|בלי תוספות|לא צריך עוד))?|אין(?:\s+צורך)?|בלי תוספות|זה הכל|לא צריך עוד|(?:אני\s+)?מאשר(?:ת)?|(?:i\s+)?confirm|no(?:\s*,?\s*(?:thanks|(?:other )?extras?))?|none|nothing else|that's all|that is all)[.!\s]*$/iu.test(input.trim())
         || /^(?:לא|no)[,!\.\s]*(?:זה הכל|זה הכול|אין צורך|בלי תוספות|לא צריך עוד|nothing else|that'?s all|that is all|no (?:other|more) (?:extras|additions))\s*[.!\s]*(?:תודה|thanks?|thank you)?[.!\s]*$/iu.test(input.trim())
         || /\b(?:nothing else|no (?:other|more) (?:extras|additions)|that'?s all|that is all)\b/iu.test(input) && !/[?؟]/u.test(input)
         || /(?:מעבר לזה|חוץ מזה).{0,35}(?:לא צריך|אין צורך|בלי).{0,15}(?:תוספ|כלום)|(?:apart from that|otherwise).{0,35}(?:nothing else|no (?:other|more) (?:extras|additions))/iu.test(input)
@@ -3087,8 +3155,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
           ? `${policy.reply}\n\n${summary(state)}` : summary(state);
       }
       else {
-        const reportedAge = input.match(/(?:בן|בת|גיל|age(?:d)?(?: is)?)\s*(\d{2})(?!\d)/i)?.[1]
-          ?? (state.step === 'rental_age' ? input.trim().match(/^(\d{2})$/)?.[1] : undefined);
+        const reportedAge = driverAnswer?.age;
         const prefix = PRICE_OR_AVAILABILITY.test(input) ? `${priceAnswer(state.locale)} `
           : /הזמנה סופית|הזמנה מאושרת|final booking|confirmed booking/i.test(input)
             ? (he ? 'זו בקשה לבדיקה בלבד, לא הזמנה מאושרת. ' : 'This is a request for review, not a confirmed booking. ')
@@ -3137,6 +3204,8 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
           reply = he
             ? `${changedChoice ? `עדכנתי את סוג הרכב ל${state.booking.vehicleNeed}` : `רשמתי ${state.booking.vehicleNeed}`}. נשארה קבוצת הגיל של הנהג — 21–23 או 24+?`
             : `${changedChoice ? `I updated the vehicle to ${state.booking.vehicleNeed}` : `I have ${state.booking.vehicleNeed}`}. Which driver age group applies: 21–23 or 24+?`;
+        } else if (wasBooking && statedAgeRange && !stored?.booking?.driverAgeRange && missing === 'customerName' && state.booking.driverAge) {
+          reply = (he ? 'רשמתי גיל ' : 'Driver age: ') + state.booking.driverAge + '. ' + question('customerName', state.locale);
         } else if (wasBooking && statedAgeRange && missing === 'customerName') {
           reply = he
             ? `${state.booking.driverAge ? `גיל הנהג ${state.booking.driverAge} כבר רשום` : `קבוצת הגיל ${statedAgeRange === '24-plus' ? '24+' : '21–23'} כבר רשומה`}. ${question('customerName', state.locale)}`
@@ -3694,7 +3763,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
   // a human voice, as an answer to what the customer actually wrote. The facts stay the application's — the
   // rewording is used only if it keeps every number/phone, adds none, and keeps or omits a question as the
   // original did. Safety wording, summaries, consent steps, links and private turns are never reworded.
-  if (source !== 'gemini' && !privateTurn && !PRIVATE_PAYMENT_DETAIL.test(input) && !/\d[\d\s()-]{6,}\d|@/u.test(input) && state.handoffKind !== 'safety' && !(state.handedOff && state.completedRental && state.handoffKind === 'human') && reply.length >= 45 && reply.length <= 600
+  if (source !== 'gemini' && reply !== repeatOffer(state.locale) && !(escalate && state.handoffKind === 'human') && !privateTurn && !PRIVATE_PAYMENT_DETAIL.test(input) && !/\d[\d\s()-]{6,}\d|@/u.test(input) && state.handoffKind !== 'safety' && !(state.handedOff && state.completedRental && state.handoffKind === 'human') && reply.length >= 45 && reply.length <= 600
     && !/https?:\/\//u.test(reply) && !(state.phase === 'booking' && state.step === 'rental_confirm') && !state.completedRequestId) {
     try {
       const reworder = store.rewordTurn ?? (store.readTurn ? undefined : readBotTurn);
@@ -3738,7 +3807,9 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
       // No new timing promise ("מחר בבוקר", "today", "בהקדם") that the application did not make.
       const timing = /(?<![\p{L}])(?:מחר|היום|הערב|בבוקר|בהקדם|תוך|בעוד|מיד|עוד מעט)(?![\p{L}])|\b(?:tomorrow|today|tonight|this (?:morning|evening|afternoon)|shortly|soon|within|right away|asap)\b/giu;
       const timingOk = (text.match(timing) ?? []).every(word => new RegExp(word, 'iu').test(reply));
-      const sameQuestionShape = timingOk && (/[?؟]/u.test(reply) ? /[?؟]/u.test(text) : !/[?؟]/u.test(text) || state.phase === 'service' && !state.serviceReference && (text.match(/[?؟]/gu) ?? []).length === 1
+      const sameQuestionShape = timingOk && !(state.phase === 'booking' && (
+        (text.match(/[?؟]/gu) ?? []).length > 1 || intakeQuestion(reply) && intakeQuestion(text) !== intakeQuestion(reply)))
+        && (/[?؟]/u.test(reply) ? /[?؟]/u.test(text) : !/[?؟]/u.test(text) || state.phase === 'service' && !state.serviceReference && (text.match(/[?؟]/gu) ?? []).length === 1
         && /(?:מספר ה?הזמנה|השם ש?על ההזמנה|על איזה שם|booking (?:number|reference)|name on the booking)[^.!?؟]{0,60}[?؟]/iu.test(text));
       const languageOk = state.locale === 'he' ? /[א-ת]/u.test(text) : !/[א-ת]/u.test(text) && /[A-Za-z]/.test(text);
       // Rewording may improve the voice, but cannot turn an enquiry into a
@@ -3880,6 +3951,20 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     && !state.history.some(entry => entry.from === 'bot' && /תרצו להוסיף משהו|like to add anything/iu.test(entry.text))
     && !/תרצו להוסיף משהו|like to add anything/iu.test(reply) && !/[?؟]/u.test(reply)) {
     reply = `${reply.trim()} ${rentalExtrasQuestion(state)}`;
+  }
+  if (state.phase === 'booking' && !state.handedOff && !state.interest && !state.completedRequestId
+    && state.step !== 'rental_confirm' && !declinesHumanHandoff(input)) {
+    const field = intakeQuestion(reply);
+    const previous = state.history.filter(entry => entry.from === 'bot').slice(-2);
+    if (field && field === nextMissing(state.booking) && previous.length === 2
+      && previous.every(entry => intakeQuestion(entry.text) === field)) {
+      // Preserve a substantive answer to a side question, drop only the repeated prompt.
+      const answer = reply.replace(/[^.!?؟\\n]*[?؟][^?؟]*$/u, '').trim();
+      reply = answer || (he
+        ? 'אפשר להמשיך כאן כשתרצו, או לכתוב ״נציג״ כדי לעבור לאדם מהצוות.'
+        : 'You can continue here when ready, or type “agent” to speak to our team.');
+      source = 'local';
+    }
   }
   if (state.handedOff && state.completedRental && state.booking.customerName && reply.includes(state.booking.customerName)) privateTurn = true;
   pushHistory(state, input, reply, privateTurn);
