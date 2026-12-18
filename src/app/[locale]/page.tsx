@@ -31,6 +31,7 @@ import { preferredVehicleId } from '@/lib/vehicle-canonical';
 import { getRentalPageVehicles } from '@/lib/rental-page-data';
 import { getFeaturedVehicles } from '@/lib/db/vehicles';
 import VehicleCard from '@/components/catalog/VehicleCard';
+import { rentalDiscovery } from '@/lib/rental-discovery';
 import VisitorPickupGuide from '@/components/home/VisitorPickupGuide';
 import HeroSection from '@/components/home/HeroSection';
 import FaqSection from '@/components/home/FaqSection';
@@ -149,6 +150,9 @@ export default async function HomePage({
   const faqJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',
+    '@id': `${baseUrl}/${locale}#rental-questions`,
+    inLanguage: isHe ? 'he-IL' : 'en',
+    about: { '@id': `${baseUrl}/#organization` },
     mainEntity: (isHe ? FAQ_HE : FAQ_EN).map((item) => ({
       '@type': 'Question',
       name: item.q,
@@ -165,6 +169,11 @@ export default async function HomePage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd).replace(/</g, '\\u003c') }}
+      />
+
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(rentalDiscovery(locale)).replace(/</g, '\\u003c') }}
       />
 
       {/* ══ HERO + CATEGORIES ════════════════════════════════════ */}
@@ -240,10 +249,8 @@ export default async function HomePage({
           <h2 id="rental-planning" className="mb-4 text-xl font-bold text-[#0D2B2B]">{isHe ? 'מתכננים את ההשכרה?' : 'Rental prices and travel options in Israel'}</h2>
           <nav className="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-label={isHe ? 'מידע לפי צורכי ההשכרה' : 'Rental planning links'}>
             {[
-              ...(!isHe ? [
-                {path:'rental', he:'', en:'Compare rental cars in Israel'},
-                {path:'services/monthly', he:'', en:'Monthly and long-term car rental'},
-              ] : []),
+              {path:'rental', he:'השוואת רכבים להשכרה בישראל', en:'Compare rental cars in Israel'},
+              {path:'services/monthly', he:'השכרת רכב לחודש ולתקופה ארוכה', en:'Monthly and long-term car rental'},
               {path:'guide', he:'כמה עולה השכרת רכב? מדריך מחירים',en:'How much does car rental cost? Price guide'},
               {path:'services/weekly',he:'השכרת רכב לשבוע',en:'Weekly car rental'},
               {path:'services/7-seater',he:'השכרת רכב 7 מקומות',en:'7-seater car rental'},

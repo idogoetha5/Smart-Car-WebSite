@@ -41,15 +41,39 @@ export const FAQ_HE: FaqItem[] = [
   },
   {
     q: 'איך עובדת השכרת רכב בנתב"ג?',
-    a: 'שירות המשלוח שלנו לנמל התעופה בן גוריון עובד 24/7 — הרכב מגיע אליכם לטרמינל, ואין צורך לעמוד בתור להסעה לסניף חיצוני. אפשר גם לאסוף רכב בכל מקום בארץ ולהחזיר אותו בנתב"ג בסוף הטיול, ולהיפך.',
+    a: 'סמארט קאר מציעה מסירה והחזרה של רכב בנתב״ג בתיאום מראש, 24 שעות ביממה, בתוספת 150 ₪ לכל כיוון. אין דלפק קבוע בשדה. שלחו מספר טיסה ושעת נחיתה כדי שנציג יאשר נקודת מפגש ואת המחיר, כולל תוספת שבת אם חלה.',
     learnMoreHref: '/branches/airport',
-    learnMoreLabel: 'לפרטים על סניף נתב"ג',
+    learnMoreLabel: 'לפרטים על מסירה והחזרה בנתב״ג',
   },
   {
     q: 'מה ההבדל בין השכרת רכב לליסינג?',
-    a: 'השכרת רכב מיועדת לתקופה קצרה — מיום בודד ועד כמה שבועות — עם התחייבות מינימלית וגמישות מלאה בתאריכים. ליסינג הוא מסלול לטווח ארוך, בדרך כלל עם מחיר חודשי קבוע הכולל טיפולים וביטוח, ומתאים למי שצריך רכב לתקופה ממושכת בלי לרכוש אותו — פרטי או עסקי.',
+    a: 'אפשר לשכור רכב ליום, לשבוע, לחודש או לכמה חודשים. ליסינג מתאים בדרך כלל לתקופה ארוכה יותר. לפני שבוחרים כדאי להשוות את המחיר לכל התקופה, מכסת הקילומטרים, הכיסוי ותנאי ההארכה.',
     learnMoreHref: '/leasing',
     learnMoreLabel: 'לכל מסלולי הליסינג',
+  },
+  {
+    q: 'איפה אפשר לאסוף רכב של סמארט קאר בישראל?',
+    a: 'לסמארט קאר שלושה סניפים. בתל אביב הסניף ברחוב הירקון 112, בהרצליה ברחוב רמת ים 122 ליד מלון דן אכדיה ובירושלים ברחוב המלך דוד 8 ליד ממילא. אפשר לתאם מראש גם מסירה בנתב״ג או במלון.',
+    learnMoreHref: '/branches',
+    learnMoreLabel: 'כתובות ושעות פתיחה',
+  },
+  {
+    q: 'איך מזמינים רכב שכור למלון בישראל?',
+    a: 'שלחו את שם המלון, הכתובת המלאה, תאריך ושעה למסירה ופרטי ההחזרה. נציג יבדוק זמינות ויאשר את עלות המסירה והאיסוף לפי הכתובות. אם מגיעים עם ילדים, ציינו גם את מספר המזוודות ומושבי הבטיחות.',
+    learnMoreHref: '/services/delivery',
+    learnMoreLabel: 'מחירון מסירה ואיסוף',
+  },
+  {
+    q: 'אפשר לשכור רכב לחודש בלי ליסינג?',
+    a: 'כן. בקשו הצעה בכתב לתאריכים המדויקים וציינו את הקילומטרים הצפויים, הנהגים ונקודות המסירה וההחזרה. אם מועד החזרה עוד לא סופי, בדקו מראש איך מתומחרים ימי הארכה.',
+    learnMoreHref: '/services/monthly',
+    learnMoreLabel: 'השכרת רכב לחודש',
+  },
+  {
+    q: 'איך בוחרים רכב לשבעה או שמונה נוסעים עם מזוודות?',
+    a: 'ספרו גם את הנהג וציינו כמה מזוודות, עגלות ומושבי בטיחות תביאו. כשכל שורות המושבים פתוחות נשאר פחות מקום למטען, לכן כדאי לבקש מנציג לאשר מראש את סידור המושבים ונפח תא המטען.',
+    learnMoreHref: '/services/8-seater',
+    learnMoreLabel: 'רכבים לשמונה נוסעים',
   },
 ];
 
@@ -87,8 +111,32 @@ export const FAQ_EN: FaqItem[] = [
   },
   {
     q: 'What is the difference between renting and leasing?',
-    a: 'Car rental is meant for short periods — from a single day up to a few weeks — with minimal commitment and full date flexibility. Leasing is a long-term arrangement, typically with a fixed monthly price that includes maintenance and insurance, and suits anyone who needs a vehicle for an extended period without buying it — private or business.',
+    a: 'You can rent a car for a day, a week, a month or several months. Leasing usually involves a longer commitment. Compare the total cost, mileage allowance, insurance and extension terms for the dates you need.',
     learnMoreHref: '/leasing',
     learnMoreLabel: 'See all leasing plans →',
+  },
+  {
+    q: 'Where can I pick up a SmartCar rental in Israel?',
+    a: 'SmartCar has three branches in Israel. Collect at 112 HaYarkon Street in Tel Aviv, 122 Ramat Yam Street by the Dan Accadia Hotel in Herzliya or 8 King David Street near Mamilla in Jerusalem. Airport pickup and hotel delivery are available by arrangement.',
+    learnMoreHref: '/branches',
+    learnMoreLabel: 'Branch hours and directions',
+  },
+  {
+    q: 'Can SmartCar deliver a rental car to my hotel in Israel?',
+    a: 'Yes, by prior arrangement. Send the hotel name, full address, date, time and return location. A representative will check availability and confirm delivery and collection charges. Include any child seats and luggage when asking which car will fit.',
+    learnMoreHref: '/services/delivery',
+    learnMoreLabel: 'Hotel delivery rates',
+  },
+  {
+    q: 'Can I rent a car in Israel for a month without leasing?',
+    a: 'Yes. Request a written quote for your exact dates and include the estimated distance, drivers and pickup and return locations. If your departure date could change, ask how to extend the rental and what additional days would cost.',
+    learnMoreHref: '/services/monthly',
+    learnMoreLabel: 'Monthly car rental',
+  },
+  {
+    q: 'Will seven or eight passengers and their luggage fit in one car?',
+    a: 'Count the driver, then tell us how many large bags, strollers and child seats you need. With the last row in use, luggage space varies by model. Ask SmartCar to confirm the seating layout and boot space before you travel.',
+    learnMoreHref: '/services/8-seater',
+    learnMoreLabel: 'Eight-seat rental options',
   },
 ];
