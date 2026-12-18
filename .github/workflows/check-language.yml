@@ -1,0 +1,70 @@
+name: Public language checks
+on:
+  push:
+    branches: ['qa/language-6efc3db']
+permissions: {}
+jobs:
+  languages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check public Hebrew and English pages
+        shell: python
+        run: |
+          from html.parser import HTMLParser
+          from urllib.request import build_opener, HTTPRedirectHandler, Request
+          from concurrent.futures import ThreadPoolExecutor
+          from collections import Counter, defaultdict
+          import re, time, xml.etree.ElementTree as ET
+          site='https://www.smartcar.co.il'
+          class Direct(HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          def get(p):
+              assert re.fullmatch(r'/(sitemap\.xml|declaration(?:/en)?|(?:en|he)(?:/[a-z0-9-]+)*)',p)
+              for i in range(2):
+                  try:
+                      with build_opener(Direct).open(Request(site+p,headers={'User-Agent':'SmartCar public locale QA'}),timeout=18) as res: return res.read().decode()
+                  except Exception:
+                      if i: raise
+                      time.sleep(1)
+          class Visible(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.skip=0
+                  self.lang=''
+                  self.direction=''
+                  self.strings=[]
+              def handle_starttag(self,tag,items):
+                  attrs=dict(items)
+                  if tag in ['script','style','svg']: self.skip+=1
+                  if tag=='html': self.lang=attrs.get('lang'); self.direction=attrs.get('dir')
+                  if not self.skip:
+                      for k in ['alt','title','aria-label','placeholder']:
+                          if attrs.get(k): self.strings.append(attrs[k])
+              def handle_endtag(self,tag):
+                  if tag in ['script','style','svg']: self.skip-=1
+              def handle_data(self,text):
+                  if not self.skip: self.strings.append(text.strip())
+          paths=[el.text[len(site):] for el in ET.fromstring(get('/sitemap.xml')).findall('.//{*}loc') if el.text.startswith(site+'/')]
+          assert 1<=len(paths)<=230 and all(re.match(r'^/(en|he)(/|$)',p) and not re.search('/(api|driver|admin|unsubscribe)',p) for p in paths)
+          paths+=['/declaration','/declaration/en']+['/'+l+'/'+p for l in ('en','he') for p in ('my-bookings','accident-report','customer-details','customer-verification','unsubscribe','condition-report','inspection-sign','booking-confirmation')]
+          def check(path):
+              time.sleep(.2)
+              page=Visible()
+              try: page.feed(get(path))
+              except Exception as e: return path,['request failed']
+              en=path.startswith('/en') or path=='/declaration/en'
+              issues=[]
+              if page.lang!=('en' if en else 'he') or page.direction!=('ltr' if en else 'rtl'): issues.append('locale or direction')
+              for raw in page.strings:
+                  text=' '.join(raw.split())
+                  if not text or re.search('[0-9]{6}|@|https?://',text): continue
+                  wrong=re.search('[א-ת]{2,}',text) if en else re.search(r'\b(?:[a-zA-Z]{2,} ){3}[a-zA-Z]{2,}|\b(?:GASOLINE|AUTOMATIC|HYBRID|DIESEL|ELECTRIC|MANUAL|Loading|Next|Previous|Close|Submit|Back|Select|Toggle language|Search|Contact|Read more|Privacy|Terms)\b',text)
+                  if wrong: issues.append(('hebrew' if en else 'english')+' '+str(len(text))+' chars, hash '+__import__('hashlib').sha256(text.encode()).hexdigest()[:8])
+              return path,issues
+          issues=defaultdict(list)
+          with ThreadPoolExecutor(max_workers=3) as pool:
+              for path,findings in pool.map(check,paths):
+                  for s in set(findings): issues[s].append(path)
+          print('CHECKED',len(paths),'DISTINCT',len(issues))
+          for item,pages in sorted(issues.items(),key=lambda p:-len(p[1]))[:100]: print('FINDING',len(pages),pages[0],item)
