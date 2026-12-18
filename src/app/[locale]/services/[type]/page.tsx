@@ -217,11 +217,11 @@ const SERVICES: Record<string, ServiceData> = {
   },
   monthly: {
     titleHe: 'השכרת רכב לחודש ולתקופות ארוכות',
-    titleEn: 'Car rental for a month and longer periods',
+    titleEn: 'Monthly car rental in Israel',
     subtitleHe: 'תנאים ברורים לפני שיוצאים לדרך',
-    subtitleEn: 'Clear terms before you set off',
+    subtitleEn: 'Compare a 30-day stay with a longer rental',
     descHe: 'פתרון גמיש למי שצריך רכב לתקופה ארוכה בלי להתחייב למסלול ליסינג. התנאים, מכסת הקילומטרים והשירותים נקבעים בהצעה.',
-    descEn: 'A flexible solution for anyone who needs a vehicle for a long period without committing to a leasing plan. The terms, mileage allowance and services are set out in the quote.',
+    descEn: 'Tell us your dates, where you want the car and how far you expect to drive. Get a written quote for a month or longer without committing to a lease.',
     featuresHe: ['תקופה גמישה', 'מכסת קילומטרים ברורה', 'אפשרויות שירות וביטוח', 'התאמה לפרטיים ולעסקים'],
     featuresEn: ['A flexible term', 'A clear mileage allowance', 'Service and insurance options', 'Suitable for private and business customers'],
     cta: [
@@ -367,6 +367,24 @@ export default async function ServicePage({
           </div>
         </div>
       </div>
+
+      {!isHe && type === 'monthly' && (
+        <section className="mx-auto max-w-3xl px-4 py-8 sm:px-6" aria-labelledby="long-term-rental">
+          <h2 className="mb-3 text-2xl font-bold text-[#0D2B2B]" id="long-term-rental">Planning a long-term car rental in Israel?</h2>
+          <p className="leading-7 text-gray-700">
+            For a six-week visit, ask for a quote covering all 42 days. Check how the extra 12 days are priced and whether
+            the mileage allowance covers the full stay. If your flight home is flexible, ask when to request an extension
+            and how the rate may change.
+          </p>
+          <p className="mt-3 leading-7 text-gray-700">
+            You can start with <Link href="/en/branches/airport" className="font-semibold text-[#245A55] underline">pickup at Ben Gurion Airport</Link>
+            {' '}or spend your first few days without a car and arrange{' '}
+            <Link href="/en/services/delivery" className="font-semibold text-[#245A55] underline">delivery to your accommodation</Link>.
+            Include both addresses in your request if you plan to return the car elsewhere.
+          </p>
+          <Link href="/en/rental" className="mt-3 inline-flex min-h-12 items-center font-bold text-[#245A55] underline">Compare rental cars for your stay</Link>
+        </section>
+      )}
 
       {/* CTA */}
       {SERVICE_RENTAL_ADVICE[type] && (

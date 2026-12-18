@@ -124,9 +124,10 @@ export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonica
   const localizedName = isHe ? HEBREW_TITLE_MODELS[modelKey(vehicle)] || name : name;
   const titleName = localizedName;
   const type = vehicleType(vehicle, isHe);
+  const englishTitle = `${titleName} Rental in Israel${type ? ` – ${type}` : ''} | SmartCar`;
   const title = isHe
     ? `${titleName} להשכרה${type ? ` – ${type}` : ''} | SmartCar`
-    : `${titleName} Rental${type ? ` – ${type}` : ' in Israel'} | SmartCar`;
+    : englishTitle.length <= 62 ? englishTitle : `${titleName} Rental in Israel | SmartCar`;
   const gearbox = vehicle.transmission === 'AUTOMATIC' ? (isHe ? 'גיר אוטומטי' : 'automatic transmission') : vehicle.transmission === 'MANUAL' ? (isHe ? 'גיר ידני' : 'manual transmission') : '';
   const seats = Number.isInteger(vehicle.seats) && vehicle.seats > 0 ? `${vehicle.seats} ${isHe ? 'מושבים' : 'seats'}` : '';
   const specifications = [type, seats, gearbox].filter(Boolean).join(', ');
@@ -135,7 +136,7 @@ export function vehicleSearchMetadata(vehicle: Vehicle, locale: string, canonica
     : `${name} rental with SmartCar${specifications ? `: ${specifications}` : ''}.`;
   const description = isHe
     ? `${intro} ראו תמונות ומפרט, בחרו תאריכים ושלחו בקשה – איסוף מסניף או מסירה עד הבית בכל הארץ.`
-    : `${intro} See photos and specs, pick your dates and send a request – collect from a branch or get it delivered anywhere in Israel.`;
+    : `${intro} Compare dates for pickup in Israel or have the car delivered to your hotel or Ben Gurion Airport.`;
   const image = vehicle.imageUrls?.[0];
   return {
     title: { absolute: title },

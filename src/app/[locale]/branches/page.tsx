@@ -1,5 +1,5 @@
 import JsonLd from '@/components/seo/JsonLd';
-import { BRANCHES as ALL_BRANCHES, BRANCH_HOURS, mapsUrl, wazeUrl, type BranchId } from '@/lib/branches';
+import { rentalPhone, BRANCHES as ALL_BRANCHES, BRANCH_HOURS, mapsUrl, wazeUrl, type BranchId } from '@/lib/branches';
 import { DELIVERY_CITIES } from '@/lib/delivery-cities';
 import { localeAlternates, breadcrumbJsonLd } from '@/lib/seo';
 import type { Metadata } from 'next';
@@ -14,10 +14,10 @@ export async function generateMetadata({
   const { locale } = await params;
   const isHe = locale === 'he';
   return {
-    title: { absolute: isHe ? 'סניפי SmartCar – הרצליה, תל אביב, ירושלים ונתב״ג' : 'SmartCar Branches – Herzliya, Tel Aviv, Jerusalem & Airport' },
+    title: { absolute: isHe ? 'סניפי SmartCar – הרצליה, תל אביב, ירושלים ונתב״ג' : 'Car Rental Locations in Israel & TLV Pickup | SmartCar' },
     description: isHe
       ? 'סניפי השכרת הרכב של SmartCar בהרצליה, בתל אביב, בירושלים ובנתב״ג – כתובות, טלפונים ושעות פתיחה, ומסירת רכב עד הבית בכל הארץ בתיאום מראש.'
-      : 'SmartCar car rental branches in Herzliya, Tel Aviv, Jerusalem and Ben Gurion Airport – addresses, phone numbers and opening hours, plus delivery anywhere in Israel.',
+      : 'Find SmartCar in Tel Aviv, Herzliya and Jerusalem. Check opening hours and directions or arrange rental car delivery at Ben Gurion Airport (TLV).',
     alternates: localeAlternates(locale, 'branches'),
   };
 }
@@ -40,7 +40,7 @@ const BRANCH_DETAILS: Record<BranchId, { descHe: string; descEn: string }> = {
   },
   airport: {
     descHe: 'שירות משלוח לנמל התעופה בן גוריון – זמין 24/7.',
-    descEn: 'Delivery service to Ben Gurion Airport, available 24/7.',
+    descEn: 'Prearranged airport pickup and return, 24/7. No walk-in desk.',
   },
 };
 
@@ -122,8 +122,8 @@ export default async function BranchesPage({
                 {/* Phone */}
                 <div className="flex items-center gap-2 mb-5">
                   <span className="text-gray-600 shrink-0">📞</span>
-                  <a href={`tel:${branch.phone}`} className="text-[#B64916] font-bold hover:underline">
-                    {branch.phone}
+                  <a href={`tel:${rentalPhone(branch.phone, locale)}`} className="text-[#B64916] font-bold hover:underline">
+                    {rentalPhone(branch.phone, locale)}
                   </a>
                 </div>
 
@@ -175,7 +175,7 @@ export default async function BranchesPage({
                     🗺 {isHe ? 'מפות' : 'Maps'}
                   </a>
                   <a
-                    href={`tel:${branch.phone}`}
+                    href={`tel:${rentalPhone(branch.phone, locale)}`}
                     className="flex-1 border-2 border-[#B64916] text-[#B64916] py-3 rounded-xl text-center font-bold hover:bg-orange-50 transition-colors text-sm"
                   >
                     📞 {isHe ? 'התקשר' : 'Call'}

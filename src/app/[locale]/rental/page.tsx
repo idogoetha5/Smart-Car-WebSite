@@ -62,7 +62,7 @@ export default async function RentalPage({
           </span>
         </div>
         <h1 className="text-4xl font-black text-gray-900 mb-3">
-          {isHe ? 'השכרת רכב בישראל' : 'Car Rental in Israel'}
+          {isHe ? 'השכרת רכב בישראל' : 'Compare rental cars in Israel'}
         </h1>
         <p className="text-gray-600 text-lg">
           {isHe
@@ -121,6 +121,13 @@ export default async function RentalPage({
             </Link>
           ))}
         </nav>
+        {!isHe && (
+          <p className="mt-5 text-sm leading-7 text-gray-700">
+            Staying for a month or more? <Link href="/en/services/monthly" className="font-semibold text-[#245A55] underline">Compare monthly rental options</Link>.
+            For a family trip, check <Link href="/en/services/7-seater" className="font-semibold text-[#245A55] underline">seven-seat cars</Link> or{' '}
+            <Link href="/en/services/8-seater" className="font-semibold text-[#245A55] underline">eight-seat vehicles</Link> and tell us how many bags you have.
+          </p>
+        )}
       </div>
     </div>
   );

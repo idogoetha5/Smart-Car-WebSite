@@ -25,7 +25,7 @@ describe('the search origin remains the official public domain', () => {
 
 describe('main commercial page metadata and social previews', () => {
   const pages = [
-    { path: '', metadata: homeMetadata, he: 'השכרת רכב עם מסירה עד הבית בכל הארץ | SmartCar', en: 'Car Rental in Israel with Delivery to Your Door | SmartCar' },
+    { path: '', metadata: homeMetadata, he: 'השכרת רכב עם מסירה עד הבית בכל הארץ | SmartCar', en: 'Car Rental in Israel | Airport & Hotel Delivery | SmartCar' },
     { path: '/catalog', metadata: catalogMetadata, he: 'קטלוג רכבים להשכרה – דגמים ומפרטים | SmartCar', en: 'Rental Car Fleet in Israel – Models & Specifications | SmartCar' },
     { path: '/rental', metadata: rentalMetadata, ...NATIONAL_RENTAL_ADVICE.title },
   ];

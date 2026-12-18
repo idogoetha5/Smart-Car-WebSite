@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Metadata } from 'next';
-import { BRANCHES, BRANCH_HOURS, mapsUrl, wazeUrl, type BranchId } from '@/lib/branches';
+import { rentalPhone, BRANCHES, BRANCH_HOURS, mapsUrl, wazeUrl, type BranchId } from '@/lib/branches';
 import { localeAlternates, siteUrl } from '@/lib/seo';
 import { BRANCH_RENTAL_ADVICE, rentalCopy } from '@/lib/public-rental-content';
 import PublicRentalAdvice from '@/components/content/PublicRentalAdvice';
@@ -44,7 +44,7 @@ const CONTENT: Record<BranchId, { metaHe: string; metaEn: string; bodyHe: string
     bodyHe:
       'הסניף הראשי שלנו יושב במלון דן אכדיה בהרצליה, על קו החוף, קרוב לכביש החוף (2) ולכביש 6 — כך שיציאה לכל כיוון בארץ פשוטה. השכרת רכב בהרצליה מתאימה לכל מי שנמצא באזור, לא רק לאורחי המלון: תושבי הרצליה והשרון שצריכים רכב לכמה ימים, עובדי הייטק שמגיעים לפגישות בהרצליה פיתוח, משפחות שיוצאות לחוף, ותיירים שמתארחים בסביבה — כולם מוזמנים. אצלנו תמצאו את כל הצי: מקומפקטי ועד יוקרה, עם השירות האישי שמלווה את SmartCar כבר משנת 2003.',
     bodyEn:
-      'Our flagship branch sits at the Dan Accadia Hotel on the seafront in Herzliya, close to the coastal highway (Route 2) and Route 6 — an easy launch point to anywhere in the country. Car rental in Herzliya isn\'t just for hotel guests: local residents who need a car for a few days, hi-tech professionals visiting Herzliya Pituach for meetings, families heading to the beach, and tourists staying in the area are all welcome. Our fleet spans compact to luxury, backed by the personal service SmartCar has offered since 2003.',
+      'For car hire in Herzliya, collect at 122 Ramat Yam Street by the Dan Accadia Hotel. If you are staying in Herzliya Pituach, send your hotel or office address to compare delivery with branch pickup. For a longer stay, include your expected mileage so we can quote for the whole visit.',
   },
   telaviv: {
     metaHe: 'השכרת רכב בתל אביב במרכז העיר, קרוב לטיילת — לתושבים, אנשי עסקים ותיירים.',
@@ -52,7 +52,7 @@ const CONTENT: Record<BranchId, { metaHe: string; metaEn: string; bodyHe: string
     bodyHe:
       'תל אביב היא עיר שלא תמיד נוח לנהוג בה ברכב שלא מכירים: חניה בכחול-לבן מחולקת למתחמים, ועומסים בשעות השיא. הסניף שלנו במרכז העיר, קרוב לטיילת ולמלונות, משרת תושבי תל אביב שצריכים רכב זמני, אנשי עסקים שמגיעים למגדלי המשרדים במרכז, ותיירים שרוצים לגלות את החוף ואת שאר הארץ. משם היציאה לאיילון ולכל הכיוונים מהירה, ואצלנו תמצאו רכב מתאים לכל צורך — מקומפקטי, משפחתי ואפילו יוקרה.',
     bodyEn:
-      'Tel Aviv isn\'t always easy to drive in if you don\'t know it: blue-and-white parking zones are divided by district, and traffic builds up fast at peak hours. Our branch in the city center, near the beach promenade and major hotels, serves Tel Aviv residents who need a car short-term, business travelers heading to the office towers downtown, and tourists exploring the beach and beyond. From here it\'s a quick run onto the Ayalon and out in any direction, with a fleet ranging from compact to family to luxury.',
+      'Staying near the beach? Our Tel Aviv car rental branch is at 112 HaYarkon Street, near the promenade. If you plan to spend your first days walking around the city, you can collect the car just before leaving for Jerusalem or the north. Enter the date you want to start driving, then select a return location. Ask us to confirm any fee for returning the car elsewhere before you book.',
   },
   jerusalem: {
     metaHe: 'השכרת רכב בירושלים ברחוב המלך דוד, סמוך לממילא — לתושבים, אנשי עסקים, תיירים וסטודנטים.',
@@ -60,15 +60,15 @@ const CONTENT: Record<BranchId, { metaHe: string; metaEn: string; bodyHe: string
     bodyHe:
       'נהיגה בעיר העתיקה ובסמטאות מרכז ירושלים לא פשוטה, ולכן הסניף שלנו ברחוב המלך דוד, סמוך למתחם ממילא ולמלונות המרכזיים של העיר (מלון המלך דוד, מצודת דוד וימק"א), יושב במיקום שממנו קל לצאת לכביש 1 ולכבישים הראשיים בלי להיכנס לפקקים של מרכז העיר. השכרת רכב בירושלים מתאימה לתושבי העיר, לאנשי עסקים שמגיעים למרכז ולמוסדות הממשל, לתיירים ולעולי-רגל שרוצים לצאת ממנה לים המלח, לצפון או לכל מקום אחר בארץ, ולסטודנטים שצריכים רכב לתקופה קצרה. גם כאן תמצאו את הצי הרחב והשירות האישי שמאפיינים כל סניף של SmartCar.',
     bodyEn:
-      'Driving through the Old City and downtown Jerusalem\'s narrow streets isn\'t simple, which is why our branch on King David Street, near the Mamilla complex and the city\'s central hotels (the King David Hotel, Citadel and YMCA), sits somewhere you can reach Route 1 and the main highways without fighting the city-center traffic. Car rental in Jerusalem works for city residents, business visitors heading to the government and institutional district, tourists and pilgrims continuing on to the Dead Sea or the north, and students who need a car for a short stretch. The same wide fleet and personal service you\'ll find at every SmartCar branch is here too.',
+      'You can explore Mamilla and the Old City on foot before collecting a car at 8 King David Street. If you are driving from Jerusalem to Ben Gurion Airport on your last day, include your departure time and ask us to confirm the return point and charge before you set off.',
   },
   airport: {
     metaHe: 'השכרת רכב בנתב"ג (נמל התעופה בן גוריון) עם משלוח לטרמינל 24/7 — לתיירים, ישראלים חוזרים מחו"ל ואנשי עסקים.',
-    metaEn: 'Car rental at Ben Gurion Airport with 24/7 terminal delivery — for tourists, returning residents and business travelers.',
+    metaEn: 'Car rental at Ben Gurion Airport with prearranged 24/7 pickup and return — for tourists, returning residents and business travelers.',
     bodyHe:
       'נוחתים בנתב"ג ורוצים להתחיל לנסוע בלי לעמוד בתור למונית או לאוטובוס? שירות המשלוח שלנו לנמל התעופה עובד 24/7 — נציג פוגש אתכם עם הרכב בנקודת מפגש שתואמה מראש בשדה התעופה, ומהרגע הזה יש גישה מהירה לכבישים הראשיים לכל הארץ. השכרת רכב בנתב"ג מתאימה לתיירים שמגיעים לישראל בפעם הראשונה, לישראלים שחוזרים מחו"ל בלי רכב בבית, ולנוסעי עסקים שצריכים לזוז מהר — עם צי רכבים רחב מקומפקטי ועד יוקרה, ושירות אישי שמלווה את SmartCar כבר משנת 2003. אפשר גם לאסוף רכב מכל מקום בארץ ולהחזיר אותו כאן בנתב"ג, וכמובן גם לאסוף ולהחזיר בנתב"ג לכל אורך הטיול — נוח מאוד אם אתם צריכים רכב גדול כבר מהנחיתה ועד היום שאתם עוזבים.',
     bodyEn:
-      'Landing at Ben Gurion Airport and want to get moving without waiting in the taxi or bus line? Our airport delivery service runs 24/7 — a representative meets you with the car at a prearranged meeting point at the airport, and from there it\'s a quick run onto the main highways to anywhere in the country. Car rental at Ben Gurion works for first-time visitors to Israel, returning residents without a car at home, and business travelers who need to move fast — with a fleet from compact to luxury and the personal service SmartCar has offered since 2003. You can also pick up your car anywhere in the country and return it here at the airport, or pick up and return it here for the whole trip — ideal if you need a larger vehicle from the moment you land until the day you leave.',
+      'If your flight lands near midnight, use the date and local time you expect to meet us after baggage collection. For example, a flight landing at 23:40 on Monday may mean a Tuesday pickup. Send the flight number as well, and contact us if the arrival time changes. For an airport return, arrange the handover time and location before your departure day.',
   },
 };
 
@@ -106,7 +106,7 @@ export default async function BranchDetailPage({
   const isAirport = branch.id === 'airport';
   const rentalHeading = isAirport
     ? (isHe ? 'השכרת רכב בנתב״ג – מסירה בשדה התעופה' : 'Car Rental at Ben Gurion Airport (TLV)')
-    : (isHe ? `השכרת רכב ב${city}` : `Car Rental in ${city}`);
+    : (isHe ? `השכרת רכב ב${city}` : branch.id === 'telaviv' ? 'Car rental in Tel Aviv on HaYarkon Street' : `Car Rental in ${city}`);
   const rentalLocation = isHe ? `ב${city}` : `${isAirport ? 'at' : 'in'} ${city}`;
   const rentalHref = `/${locale}/rental?pickupLocation=${branch.id}&returnLocation=${branch.id}`;
   const content = CONTENT[branch.id];
@@ -169,7 +169,7 @@ export default async function BranchDetailPage({
     name: `SmartCar ${isHe ? branch.nameHe : branch.nameEn}`,
     description: isHe ? content.metaHe : content.metaEn,
     url: `${baseUrl}/${locale}/branches/${branch.id}`,
-    telephone: branch.phone,
+    telephone: rentalPhone(branch.phone, locale),
     image: `${baseUrl}${branch.image}`,
     address: {
       '@type': 'PostalAddress',
@@ -245,8 +245,8 @@ export default async function BranchDetailPage({
           </div>
           <div className="flex items-center gap-2">
             <span className="text-gray-600 shrink-0">📞</span>
-            <a href={`tel:${branch.phone}`} className="inline-flex min-h-11 items-center text-[#B64916] font-bold hover:underline">
-              {branch.phone}
+            <a href={`tel:${rentalPhone(branch.phone, locale)}`} className="inline-flex min-h-11 items-center text-[#B64916] font-bold hover:underline">
+              {rentalPhone(branch.phone, locale)}
             </a>
           </div>
           {isAirport && (
@@ -310,7 +310,14 @@ export default async function BranchDetailPage({
           {isHe ? content.bodyHe : content.bodyEn}
         </p>
 
-        <BranchLocalGuide pathFor={pathFor} local={local} city={city} locale={locale} branchId={branch.id} vehicles={serviceVehicles('daily', fleet)} />
+        {!isHe && (
+            <nav aria-label="Planning a visit to Israel" className="mb-6 flex flex-wrap gap-x-6 text-sm font-semibold text-[#245A55]">
+              <Link className="inline-flex min-h-11 items-center underline" href="/en/terms">Driver and deposit requirements</Link>
+              <Link className="inline-flex min-h-11 items-center underline" href="/en/services/monthly">Monthly rentals for longer stays</Link>
+            </nav>
+          )}
+
+          <BranchLocalGuide pathFor={pathFor} local={local} city={city} locale={locale} branchId={branch.id} vehicles={serviceVehicles('daily', fleet)} />
 
         <PublicRentalAdvice advice={BRANCH_RENTAL_ADVICE[branch.id]} locale={locale} />
 

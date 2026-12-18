@@ -81,9 +81,9 @@ export const FAQ_EN: FaqItem[] = [
   },
   {
     q: 'How does car rental at Ben Gurion Airport work?',
-    a: 'Our Ben Gurion Airport delivery service runs 24/7 — your car is brought straight to the terminal, so there is no need to wait for a shuttle to an off-site branch. You can also pick up a vehicle anywhere in Israel and return it at the airport at the end of your trip, or the other way around.',
+    a: 'Send your flight number and arrival time in advance. A SmartCar representative will confirm the meeting point at Ben Gurion Airport (TLV). There is no walk-in desk. Pickup and return are available 24/7 by arrangement for ₪150 each way. Ask us to confirm the total for your dates, including any Saturday surcharge.',
     learnMoreHref: '/branches/airport',
-    learnMoreLabel: 'Airport branch details →',
+    learnMoreLabel: 'Airport pickup and return →',
   },
   {
     q: 'What is the difference between renting and leasing?',

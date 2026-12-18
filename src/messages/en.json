@@ -11,11 +11,11 @@
     "my_bookings": "My Bookings"
   },
   "hero": {
-    "title": "Car rental delivered across Israel",
-    "subtitle": "More than 400 vehicles, four branches and personal service, available 24/7 across Israel.",
+    "title": "Car rental in Israel",
+    "subtitle": "Choose from over 400 vehicles, three branches and prearranged pickup at Ben Gurion Airport.",
     "cta_rental": "Book Now",
     "cta_leasing": "Calculate Lease",
-    "search_subtitle": "Find your ideal vehicle — choose a location, select your dates, and you are ready to go",
+    "search_subtitle": "Pick up in Tel Aviv, Herzliya or Jerusalem, or arrange delivery to your hotel or Ben Gurion Airport.",
     "pickup_location_label": "Pick-up location",
     "pickup_date_label": "Pick-up date",
     "return_date_label": "Return date",
