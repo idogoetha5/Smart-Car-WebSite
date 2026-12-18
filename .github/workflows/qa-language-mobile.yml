@@ -1,0 +1,39 @@
+name: Customer languages mobile verification
+on:
+  push:
+    branches: ['qa/mobile-language-9a13231']
+permissions:
+  contents: read
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: local-fixture
+      NEXT_PUBLIC_APP_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 9a13231e0f39da94f9a70acf4586a6bf6a3faed2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm install --no-save --ignore-scripts playwright@1.59.1
+      - name: Check mobile and desktop with the repository fixtures
+        run: |
+          npm run dev > "$RUNNER_TEMP/next-dev.log" 2>&1 &
+          PID=$!
+          trap 'kill "$PID" || true' EXIT
+          curl -fsSL --retry 8 --retry-delay 3 --retry-connrefused http://localhost:3000/driver/login -o /dev/null
+          npm run audit:mobile
+      - name: Collect test screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-fixtures
+          path: scripts/mobile-audit/out/*.png
+          retention-days: 1
