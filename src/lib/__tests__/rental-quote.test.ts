@@ -19,7 +19,7 @@ const quote: RentalQuoteData = {
   validUntil: '2026-08-05',
   locale: 'he',
   documentMode: 'quote',
-  customerName: 'עידו גויטע',
+  customerName: 'לקוח בדיקה',
   customerPhone: '050-123-4567',
   customerEmail: '',
   pickupDate: '2026-08-01',
@@ -348,100 +348,34 @@ describe('rental document validity date', () => {
     expect(english).toContain('This quotation is valid until 29/08/2026.');
   });
 
-  it('states it as the terms validity on a booking confirmation', () => {
-    const hebrew = generateRentalQuoteHTML({
-      ...quote,
-      documentMode: 'confirmation',
-      validUntil: '2026-08-29',
-    });
-    expect(hebrew).toContain('התנאים במסמך זה בתוקף עד 29.08.2026.');
-    expect(hebrew).not.toContain('הצעה זו בתוקף עד');
-
-    expect(
-      generateRentalQuoteHTML({
-        ...quote,
-        locale: 'en',
-        documentMode: 'confirmation',
-        validUntil: '2026-08-29',
-      })
-    ).toContain('The terms in this document are valid until 29/08/2026.');
+  it.each(['he', 'en'] as const)('never prints a link expiry on a final confirmation (%s)', locale => {
+    const html = generateRentalQuoteHTML({ ...quote, locale, documentMode: 'confirmation', validUntil: '2026-08-29' });
+    expect(html).not.toMatch(/valid until|בתוקף עד|29[./]08[./]2026/i);
+    expect(html).toContain('class="meta confirmed"');
+    expect(html).toContain('R123456');
+    for (const date of ['29.07.2026', '01.08.2026', '04.08.2026']) {
+      expect(html).toContain(locale === 'he' ? date : date.replaceAll('.', '/'));
+    }
   });
 });
 
 describe('rental quotation WhatsApp message', () => {
   const link = 'https://smartcar.co.il/q/R912214-q1kx7zab-3f9k2m1x8q7wz0ab';
 
-  it('uses the approved Hebrew wording with the real validity date', () => {
-    const message = rentalQuoteWhatsAppMessage(
-      { ...quote, validUntil: '2026-08-29' },
-      link
-    );
-
-    expect(message).toBe(
-      [
-        'שלום עידו גויטע,',
-        '',
-        'הכנו עבורך את הצעת המחיר מספר R123456 להשכרת רכב מ־SmartCar.',
-        '',
-        'לצפייה ולהורדת הצעת המחיר:',
-        link,
-        '',
-        'ההצעה והקישור תקפים עד לתאריך 29.08.2026. נשמח לעמוד לרשותך לכל שאלה.',
-      ].join('\n')
-    );
-    // The customer never sees storage internals, and never a fixed week.
-    expect(message).not.toContain('supabase');
-    expect(message).not.toContain('token');
-    expect(message).not.toContain('7 ימים');
-  });
-
-  it('uses the matching English wording', () => {
-    const message = rentalQuoteWhatsAppMessage(
-      { ...quote, locale: 'en', validUntil: '2026-08-29' },
-      link
-    );
-
-    expect(message).toBe(
-      [
-        'Hello עידו גויטע,',
-        '',
-        'We have prepared your car rental quotation number R123456 from SmartCar.',
-        '',
-        'To view and download the quotation:',
-        link,
-        '',
-        'The quotation and the link are valid until 29/08/2026. We will be happy to help with any questions.',
-      ].join('\n')
-    );
-    expect(message).not.toContain('7 days');
-  });
-
-  it('names a booking confirmation as such in both languages', () => {
-    const hebrew = rentalQuoteWhatsAppMessage(
-      { ...quote, documentMode: 'confirmation', validUntil: '2026-08-29' },
-      link
-    );
-    expect(hebrew).toContain(
-      'הכנו עבורך את אישור ההזמנה וסיכום העסקה מספר R123456 להשכרת רכב מ־SmartCar.'
-    );
-    expect(hebrew).toContain('לצפייה ולהורדת אישור ההזמנה:');
-    expect(hebrew).toContain('המסמך והקישור תקפים עד לתאריך 29.08.2026.');
-
-    const english = rentalQuoteWhatsAppMessage(
-      {
-        ...quote,
-        locale: 'en',
-        documentMode: 'confirmation',
-        validUntil: '2026-08-29',
-      },
-      link
-    );
-    expect(english).toContain(
-      'We have prepared your car rental booking confirmation and deal summary number R123456 from SmartCar.'
-    );
-    expect(english).toContain(
-      'This document and the link are valid until 29/08/2026.'
-    );
+  it.each(['he', 'en'] as const)('distinguishes quote validity from confirmation download access in %s', locale => {
+    const data = { ...quote, locale, customerName: 'Demo', validUntil: '2026-08-29' };
+    const offer = rentalQuoteWhatsAppMessage(data, link);
+    const final = rentalQuoteWhatsAppMessage({ ...data, documentMode: 'confirmation' }, link);
+    for (const message of [offer, final]) {
+      expect(message).toContain('SmartCar · R123456');
+      expect(message).toContain('\n' + link + '\n');
+      expect(message).toContain('PDF');
+      expect(message).not.toMatch(/supabase|token|7 days|7 ימים/);
+    }
+    expect(offer).toContain(locale === 'he' ? 'ההצעה והקישור בתוקף עד 29.08.2026' : 'Quote and link valid until 29/08/2026');
+    expect(final).toContain(locale === 'he' ? '*אישור הזמנה וסיכום עסקה*' : '*Booking Confirmation*');
+    expect(final).toContain(locale === 'he' ? 'קישור ההורדה זמין עד 29.08.2026' : 'Download link available until 29/08/2026');
+    expect(final).not.toMatch(/valid until|תקפים עד|בתוקף עד/i);
   });
 
   it('carries the branded link and nothing else clickable', () => {

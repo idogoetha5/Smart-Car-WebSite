@@ -6,7 +6,7 @@ import { useParams } from 'next/navigation';
 import useSWR from 'swr';
 import { MessageCircle, Smartphone } from 'lucide-react';
 import { fetcher } from '@/lib/swr';
-import { onTheWayLink, signedCopyMessage } from '@/lib/driver-on-the-way';
+import { onTheWayLink, shareSignedCopy, signedCopyMessage } from '@/lib/driver-on-the-way';
 import InspectionSignScreen from '@/components/inspection/InspectionSignScreen';
 
 /**
@@ -92,6 +92,11 @@ export default function DriverInspectionSignPage() {
             {whatsappCopy && (
               <a
                 href={whatsappCopy}
+                onClick={event => {
+                  if (v?.customerPhone && v.signedPdfUrl) shareSignedCopy(event, v.customerPhone, {
+                    customerName: v.customerName, type: v.type, pdfUrl: v.signedPdfUrl,
+                  });
+                }}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-6 font-black text-white"

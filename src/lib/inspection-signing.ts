@@ -1,4 +1,5 @@
 import { createAdminClient } from '@/lib/supabase/server';
+import { documentLink, shortenInspectionPdfToken } from '@/lib/quote-short-link';
 import { createInspectionToken } from '@/lib/inspection-link';
 import { loadHandover } from '@/lib/inspection-previous';
 import { sendTemplateEmail } from '@/lib/email-delivery';
@@ -237,13 +238,16 @@ async function finalizeSignedInspection(args: {
   }
 
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://www.smartcar.co.il';
-  const pdfLink = `${baseUrl}/insp-pdf/${encodeURIComponent(token)}`;
   const typeLabel = inspection.type === 'pickup' ? 'מסירת הרכב' : 'החזרת הרכב';
 
   // Customer copy: Resend with the signed PDF attached; EmailJS template
   // is only the fallback if Resend fails.
   try {
     if (booking?.customer_email) {
+      // If alias storage is unavailable, delivery still uses the original protected link.
+      const pdfLink = await shortenInspectionPdfToken(token)
+        .then(alias => documentLink(baseUrl, 'report', alias))
+        .catch(() => `${baseUrl}/insp-pdf/${encodeURIComponent(token)}`);
       const sent = await sendInspectionSignedCustomerEmail({
         inspectionId,
         toEmail: booking.customer_email,

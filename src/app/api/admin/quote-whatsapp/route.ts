@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { requireManagerOrAdmin } from '@/lib/driver-route-auth';
 import { archiveQuotePdf } from '@/lib/quote-history';
-import { createRentalQuoteLink, rentalQuoteLinkExpiry, rentalQuoteShortLink } from '@/lib/quote-link';
+import { createRentalQuoteLink, rentalQuoteLinkExpiry } from '@/lib/quote-link';
 import { normalizeWhatsAppPhone } from '@/lib/rental-quote';
 import type { QuoteData } from '@/lib/quote-pdf';
 import { renderQuotePdf } from '@/lib/quote-pdf-server';
 import { createAdminClient } from '@/lib/supabase/server';
-import { shortenQuoteToken } from '@/lib/quote-short-link';
+import { documentLink, shortenQuoteToken } from '@/lib/quote-short-link';
 
 export const runtime = 'nodejs';
 export const maxDuration = 30;
@@ -26,10 +26,17 @@ function validQuote(data: QuoteData | null): data is QuoteData {
 }
 
 function message(data: QuoteData, link: string): string {
-  if (data.language === 'en') {
-    return `Hello ${data.customerName.trim()},\nAttached is SmartCar leasing quotation no. ${data.quoteNumber}.\n${link}\n\nWe will be happy to answer any questions.\nSmartCar`;
-  }
-  return `שלום ${data.customerName.trim()},\nמצורפת הצעת ליסינג מס׳ ${data.quoteNumber} מבית SmartCar.\n${link}\n\nנשמח לעמוד לרשותך בכל שאלה.\nצוות SmartCar`;
+  const en = data.language === 'en';
+  return [
+    `${en ? 'Hello' : 'שלום'} ${data.customerName.trim()},`,
+    en ? '*Leasing Quote*' : '*הצעת ליסינג*',
+    `SmartCar · ${data.quoteNumber}`,
+    '',
+    en ? 'View and download (PDF)' : 'לצפייה ולהורדה (PDF)',
+    link,
+    '',
+    en ? 'You can reply here with any questions.' : 'לכל שאלה אפשר להשיב כאן.',
+  ].join('\n');
 }
 
 /** Creates the exact leasing PDF and opens a branded customer link in WhatsApp. */
@@ -68,7 +75,7 @@ export async function POST(request: Request) {
     });
     if (error) throw error;
 
-    const documentUrl = rentalQuoteShortLink(publicOrigin(request), await shortenQuoteToken(token));
+    const documentUrl = documentLink(publicOrigin(request), 'leasing', await shortenQuoteToken(token));
     return NextResponse.json(
       {
         ok: true,

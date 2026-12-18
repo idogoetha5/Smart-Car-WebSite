@@ -18,7 +18,7 @@ const headers = { 'Cache-Control': 'private, no-store' };
 export async function POST(request: Request) {
   if (!await verifyAdminToken((await cookies()).get('admin_auth')?.value ?? '')) return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers });
   const parsed = rentalDraftSchema.safeParse(await request.json().catch(() => null));
-  if (!parsed.success || !validRentalQuoteData(parsed.data) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.data.customerEmail.trim()) || parsed.data.customerEmail.length > 254 || rentalQuoteValidityIsExpired(parsed.data.validUntil)) return NextResponse.json({ error: 'יש לוודא את פרטי המסמך, כתובת המייל והתוקף לפני השליחה' }, { status: 400, headers });
+  if (!parsed.success || !validRentalQuoteData(parsed.data) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parsed.data.customerEmail.trim()) || parsed.data.customerEmail.length > 254 || (parsed.data.documentMode === 'quote' && rentalQuoteValidityIsExpired(parsed.data.validUntil))) return NextResponse.json({ error: 'יש לוודא את פרטי המסמך, כתובת המייל והתוקף לפני השליחה' }, { status: 400, headers });
   if (!process.env.RESEND_API_KEY) return NextResponse.json({ error: 'שירות המייל אינו זמין' }, { status: 503, headers });
   const data = parsed.data;
   try {

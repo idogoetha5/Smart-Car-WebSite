@@ -259,6 +259,7 @@ body{font-family:'Assistant','Heebo',system-ui,sans-serif;color:var(--ink)}
 .quote-no{text-align:end;font-size:12px;color:#c9dcda}
 .quote-no b{display:block;color:#fff;font-size:17px;margin-top:4px}
 .meta{display:grid;grid-template-columns:1.35fr 1fr 1fr;margin:18px 42px 0;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 28px rgba(13,43,43,.07);overflow:hidden}
+.meta.confirmed{grid-template-columns:1.35fr 1fr}
 .meta>div{padding:12px 16px}
 .meta>div+div{border-inline-start:1px solid var(--line)}
 .label{font-size:10px;color:var(--muted);font-weight:600;margin-bottom:4px}
@@ -313,7 +314,6 @@ const COPY = {
     customer: 'לכבוד',
     date: 'תאריך',
     valid: 'בתוקף עד',
-    confirmationValid: 'התנאים בתוקף עד',
     pickup: 'איסוף',
     return: 'החזרה',
     vehicles: 'הרכבים בהצעה',
@@ -345,21 +345,16 @@ const COPY = {
     quoteLegal: 'הצעה זו אינה מהווה אישור הזמנה או התחייבות לזמינות רכב מסוים. ההזמנה, המחיר והתנאים יאושרו סופית בכתב על ידי נציג SmartCar ובכפוף להסכם ההשכרה.',
     confirmationLegal: 'מסמך זה מסכם את פרטי ההזמנה שאושרו מול נציג SmartCar. ההשכרה כפופה לתנאי הסכם ההשכרה, להצגת מסמכים תקפים ולתנאים שנקבעו במסמך זה.',
     quoteValidity: (date: string) => `הצעה זו בתוקף עד ${date}.`,
-    confirmationValidity: (date: string) =>
-      `התנאים במסמך זה בתוקף עד ${date}.`,
     thanks: 'תודה שבחרתם SmartCar. אנחנו כאן כדי להפוך כל נסיעה לפשוטה ונעימה יותר.',
     flat: 'חד-פעמי',
     messageGreeting: (name: string) => `שלום ${name},`,
-    messageIntro: (documentName: string, quoteNumber: string) =>
-      `הכנו עבורך את ${documentName} מספר ${quoteNumber} להשכרת רכב מ־SmartCar.`,
-    messageDocumentQuote: 'הצעת המחיר',
-    messageDocumentConfirmation: 'אישור ההזמנה וסיכום העסקה',
-    messageActionQuote: 'לצפייה ולהורדת הצעת המחיר:',
-    messageActionConfirmation: 'לצפייה ולהורדת אישור ההזמנה:',
+    messageDocumentQuote: 'הצעת מחיר להשכרת רכב',
+    messageDocumentConfirmation: 'אישור הזמנה וסיכום עסקה',
+    messageAction: 'לצפייה ולהורדה (PDF)',
     messageValidityQuote: (date: string) =>
-      `ההצעה והקישור תקפים עד לתאריך ${date}. נשמח לעמוד לרשותך לכל שאלה.`,
+      `ההצעה והקישור בתוקף עד ${date}.`,
     messageValidityConfirmation: (date: string) =>
-      `המסמך והקישור תקפים עד לתאריך ${date}. נשמח לעמוד לרשותך לכל שאלה.`,
+      `קישור ההורדה זמין עד ${date}. מומלץ לשמור עותק.`,
   },
   en: {
     quoteTitle: 'Car Rental Quotation',
@@ -369,7 +364,6 @@ const COPY = {
     customer: 'Prepared for',
     date: 'Date',
     valid: 'Valid until',
-    confirmationValid: 'Terms valid until',
     pickup: 'Pick-up',
     return: 'Return',
     vehicles: 'Vehicles in this quote',
@@ -401,21 +395,16 @@ const COPY = {
     quoteLegal: 'This quotation is not a booking confirmation or a commitment that a specific vehicle is available. The booking, price and terms are confirmed in writing by a SmartCar representative and remain subject to the rental agreement.',
     confirmationLegal: 'This document summarizes the booking details approved with a SmartCar representative. The rental remains subject to the rental agreement, valid documents and the terms stated in this document.',
     quoteValidity: (date: string) => `This quotation is valid until ${date}.`,
-    confirmationValidity: (date: string) =>
-      `The terms in this document are valid until ${date}.`,
     thanks: 'Thank you for choosing SmartCar. We are here to make every journey simpler and more enjoyable.',
     flat: 'one-time',
     messageGreeting: (name: string) => `Hello ${name},`,
-    messageIntro: (documentName: string, quoteNumber: string) =>
-      `We have prepared your car rental ${documentName} number ${quoteNumber} from SmartCar.`,
-    messageDocumentQuote: 'quotation',
-    messageDocumentConfirmation: 'booking confirmation and deal summary',
-    messageActionQuote: 'To view and download the quotation:',
-    messageActionConfirmation: 'To view and download the booking confirmation:',
+    messageDocumentQuote: 'Car Rental Quote',
+    messageDocumentConfirmation: 'Booking Confirmation',
+    messageAction: 'View and download (PDF)',
     messageValidityQuote: (date: string) =>
-      `The quotation and the link are valid until ${date}. We will be happy to help with any questions.`,
+      `Quote and link valid until ${date}.`,
     messageValidityConfirmation: (date: string) =>
-      `This document and the link are valid until ${date}. We will be happy to help with any questions.`,
+      `Download link available until ${date}. Please save a copy.`,
   },
 } as const;
 
@@ -462,9 +451,7 @@ export function rentalQuoteValidUntilText(data: RentalQuoteData): string {
 /**
  * The WhatsApp message the representative sends with the document link.
  *
- * States the real validity date rather than a fixed number of days: a quotation
- * holds for a month, and the link now expires with it, so one date has to be
- * true for both.
+ * For a confirmation the date applies only to downloading the PDF.
  */
 export function rentalQuoteWhatsAppMessage(
   data: RentalQuoteData,
@@ -477,12 +464,10 @@ export function rentalQuoteWhatsAppMessage(
   return [
     t.messageGreeting(data.customerName),
     '',
-    t.messageIntro(
-      isConfirmation ? t.messageDocumentConfirmation : t.messageDocumentQuote,
-      data.quoteNumber
-    ),
+    `*${isConfirmation ? t.messageDocumentConfirmation : t.messageDocumentQuote}*`,
+    `SmartCar · ${data.quoteNumber}`,
     '',
-    isConfirmation ? t.messageActionConfirmation : t.messageActionQuote,
+    t.messageAction,
     link,
     '',
     isConfirmation
@@ -507,17 +492,11 @@ export function rentalQuoteBodyHTML(data: RentalQuoteData): string {
   // label that says "quotation" has to move with the title.
   const isConfirmation = data.documentMode === 'confirmation';
   const documentTitle = isConfirmation ? t.confirmationTitle : t.quoteTitle;
-  // The exact validity date is stated in the legal note as well as the header
-  // strip: it is what the price holds until, and it is when the customer's
-  // link stops opening.
-  const validityNote = isConfirmation
-    ? t.confirmationValidity(displayDate(data.validUntil, data.locale))
-    : t.quoteValidity(displayDate(data.validUntil, data.locale));
-  const legalText = `${validityNote} ${
-    isConfirmation ? t.confirmationLegal : t.quoteLegal
-  }`;
+  // Only the download link expires for a confirmed booking.
+  const legalText = isConfirmation
+    ? t.confirmationLegal
+    : `${t.quoteValidity(rentalQuoteValidUntilText(data))} ${t.quoteLegal}`;
   const referenceLabel = isConfirmation ? t.confirmationNumber : t.quote;
-  const validLabel = isConfirmation ? t.confirmationValid : t.valid;
   const vehiclesLabel = isConfirmation ? t.confirmationVehicles : t.vehicles;
   const totalLabel = isConfirmation ? t.confirmationTotal : t.total;
   const noNotesText = isConfirmation ? t.confirmationNoNotes : t.noNotes;
@@ -578,10 +557,10 @@ export function rentalQuoteBodyHTML(data: RentalQuoteData): string {
       </div>
     </header>
 
-    <section class="meta">
+    <section class="meta${isConfirmation ? ' confirmed' : ''}">
       <div><div class="label">${t.customer}</div><div class="value">${escapeHtml(data.customerName || '—')}</div></div>
       <div><div class="label">${t.date}</div><div class="value">${displayDate(data.date, data.locale)}</div></div>
-      <div><div class="label">${validLabel}</div><div class="value">${displayDate(data.validUntil, data.locale)}</div></div>
+      ${isConfirmation ? '' : `<div><div class="label">${t.valid}</div><div class="value">${rentalQuoteValidUntilText(data)}</div></div>`}
     </section>
 
     <section class="journey">

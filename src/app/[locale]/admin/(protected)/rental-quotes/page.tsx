@@ -329,7 +329,6 @@ export function RentalQuoteBuilder({
     outputLanguage: isHe ? 'שפת האישור' : 'Confirmation language',
     quoteDetails: isHe ? 'פרטי האישור' : 'Confirmation details',
     quoteNumber: isHe ? 'מספר אישור' : 'Confirmation number',
-    validUntil: isHe ? 'הקישור למסמך זמין עד' : 'Document link available until',
     vehicles: isHe ? 'הרכב שהוזמן' : 'Booked vehicle',
     notes: isHe ? 'הערות לאישור ההזמנה' : 'Booking confirmation notes',
     preview: isHe ? 'תצוגה מקדימה של אישור ההזמנה' : 'Booking confirmation preview',
@@ -688,7 +687,9 @@ export function RentalQuoteBuilder({
     // cannot be sent at all. Caught here as well as on the server so nothing
     // is rendered or uploaded first.
     if (validUntil < today) {
-      setError(t.validUntilPast);
+      setError(documentMode === 'confirmation'
+        ? (isHe ? 'בחרו תאריך עתידי לקישור ההורדה.' : 'Choose a future date for the download link.')
+        : t.validUntilPast);
       return;
     }
 
@@ -729,7 +730,7 @@ export function RentalQuoteBuilder({
     setError(''); setEmailSent('');
     if (!validateForm()) return;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())) { setError(isHe ? 'יש להזין כתובת דוא״ל תקינה של הלקוח.' : 'Enter a valid customer email address.'); return; }
-    if (validUntil < today) { setError(t.validUntilPast); return; }
+    if (documentMode === 'quote' && validUntil < today) { setError(t.validUntilPast); return; }
     setEmailConfirm(true);
   };
   const handleEmail = async () => {
@@ -923,7 +924,7 @@ export function RentalQuoteBuilder({
                 <div className="hidden sm:block"><Field label={t.quoteNumber} value={quoteNumber} readOnly /></div>
                 <div className="hidden sm:block"><Field label={t.quoteDate} value={today} type="date" readOnly /></div>
                 <Field
-                  label={t.validUntil}
+                  label={documentMode === 'confirmation' ? (isHe ? 'קישור ההורדה זמין עד' : 'Download link available until') : t.validUntil}
                   value={validUntil}
                   type="date"
                   min={today}

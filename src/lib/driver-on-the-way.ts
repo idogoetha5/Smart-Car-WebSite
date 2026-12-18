@@ -83,14 +83,39 @@ export function signedCopyMessage(params: { customerName: string; type: 'pickup'
       : 'תודה שבחרת ב־SmartCar, נשמח לראותך שוב!';
   return [
     greeting(params.customerName),
-    `תודה על החתימה על טופס ${what} ✅`,
+    `*טופס ${what} חתום*`,
+    'SmartCar',
     '',
-    'לצפייה בטופס החתום:',
+    'לצפייה ולהורדה (PDF)',
     params.pdfUrl,
     '',
     extra,
-    ...SIGN_OFF,
   ].join('\n');
+}
+
+// Keep a working native WhatsApp link for blocked popups or offline retries.
+export async function shareSignedCopy(event: { preventDefault(): void }, phone: string, params: Parameters<typeof signedCopyMessage>[0]) {
+  const target = window.open('', '_blank');
+  if (!target) return;
+  event.preventDefault();
+  target.opener = null;
+  const original = params.pdfUrl;
+  const token = new URL(original, window.location.origin).pathname.split('/').pop();
+  const open = (pdfUrl: string) => {
+    const href = onTheWayLink(phone, signedCopyMessage({ ...params, pdfUrl }));
+    if (href) target.location.replace(href);
+    else target.close();
+  };
+  try {
+    const response = await fetch('/api/driver/inspection-pdf-link', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }), signal: AbortSignal.timeout(4000),
+    });
+    const url = response.ok ? (await response.json()).url : null;
+    open(url || original);
+  } catch {
+    open(original);
+  }
 }
 
 /** Day-before reminder for a return pickup. */
