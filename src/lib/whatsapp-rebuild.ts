@@ -4,7 +4,7 @@ import { namedCatalogueVehicle } from '@/lib/vehicle-search-metadata';
 import { isShabbat } from '@/lib/booking-notices';
 import { randomUUID } from 'node:crypto';
 import { termsConsent } from '@/lib/consent';
-import { getSmartCarServiceAnswer, getSmartCarApprovedFacts } from '@/lib/smartcar-service-knowledge';
+import { getSmartCarServiceAnswer as lookupServiceAnswer, getSmartCarApprovedFacts } from '@/lib/smartcar-service-knowledge';
 import { updateCommercialMemory, renderCommercialMemory, type CommercialMemory } from '@/lib/whatsapp-commercial-memory';
 import { asksRentalAgeTerms, hasUndecidedRentalDates, validateConversationalReply } from '@/lib/whatsapp-ai-reply';
 import { readBotTurn, type BotReading, type GeminiBotContext, type VehicleDirection } from '@/lib/whatsapp-rebuild-gemini';
@@ -1212,6 +1212,38 @@ function driverAgeRange(input: string, state: RebuildState): '21-23' | '24-plus'
   return value >= 21 && value <= 23 ? '21-23' : value >= 24 && value <= 99 ? '24-plus' : null;
 }
 
+// Remove only the phrase describing a non-event. A second report, even in
+// the same sentence, must still reach the safety gate before human takeover.
+function withoutNonIncidentReferences(text: string): string {
+  return text
+    .replace(/(?<!\p{L})(?:ו?במידה [וש]|ו?אם\s+)(?:ה?רכב|האוטו) (?:השכור |שלכם )?(?:ניזוק|נפגע|נשרט)/gu, ' ')
+    .replace(/\bif (?:my|our|the) (?:rental(?: car)?|car) (?:is|gets|was|got) (?:hit|damaged|scratched)\b/giu, ' ')
+    .replace(/(?<!\p{L})(?:[וש]?אין|ו?ללא|ו?בלי|ו?לא\s+(?:הייתה|היתה|היו|קרתה|אירעה|עברתי|עברנו|עשיתי|עשינו|נגרם)(?:\s+(?:לי|לנו|שום))?)\s+(?:כל\s+|שום\s+)?(?:תאונה|תאונות|התנגשות|נזק|פגיעה)(?!\p{L})/gu, ' ')
+    .replace(/\b(?:no|without|not|never had|did(?: not|n['’]t) have|haven['’]t had|have not had|wasn['’]t|was not|weren['’]t|were not)\s+(?:in\s+)?(?:(?:an?|any)\s+)?(?:accidents?|crash(?:es)?|collisions?|damage)\b/giu, ' ')
+    .replace(/\b(?:in (?:the )?(?:event|case) of|if (?:there (?:is|was|were)|(?:i|we) (?:have|had|get into|were in)))\s+(?:an?\s+)?(?:accident|crash|collision)(?: damage)?\b/giu, ' ')
+    .replace(/(?<!\p{L})(?:ו?אם\s+|במידה [שו]\s*)(?:חלילה\s+)?(?:תהיה|תקרה|יקרה|יש|נעשה|אעשה|נעבור|אעבור)\s+(?:לי\s+|לנו\s+)?(?:תאונה|התנגשות)(?!\p{L})/gu, ' ')
+    .replace(/\b(?:accidentally|accident[- ]free|(?:accidental )?damage (?:coverage|cover|protection|waiver)|covered (?:for|against) (?:accidental )?damage|(?:collision|accident) damage waiver|(?:breakdown|accident|collision) (?:insurance|cover(?:age)?|protection)|cover(?:age)? for damage to (?:my|the|our) rental(?: car)?)\b/giu, ' ')
+    .replace(/(?:ביטוח|כיסוי|השתתפות ה?עצמית)\s+(?:(?:בגין|נגד|למקרה של)\s+)?(?:[בל]?נזקי\s+|ב|ל)?(?:תאונה|תאונות|התנגשות)(?!\p{L})/gu, 'ביטוח');
+}
+
+// The fallback policy lookup also matches "accident" before "deposit".
+// Keep questions about reporting procedure available without sending emergency
+// instructions as the answer to a refund or coverage question.
+function getSmartCarServiceAnswer(input: string, locale: Locale) {
+  const answer = lookupServiceAnswer(input, locale);
+  if (answer?.topic !== 'damage_accident' || safety(input)) return answer;
+  if (/פיקדון|פקדון|\b(?:deposit|security hold)\b/iu.test(input)) return lookupServiceAnswer('deposit', locale);
+  if (/ביטוח|כיסוי|השתתפות ה?עצמית|\b(?:insurance|coverage|covered|cover|damage protection|waiver|excess|deductible)\b/iu.test(input)) return lookupServiceAnswer('insurance', locale);
+  if (/מה (?:עושים|לעשות|הנוהל)|דיווח|לדווח|דוח תאונה|למי לפנות|\b(?:report|procedure|what (?:do|should) (?:i|we) do|who (?:do|should) (?:i|we) call)\b/iu.test(input)) return answer;
+  const cleaned = withoutNonIncidentReferences(input);
+  if (cleaned !== input && /מקבל(?:ת|ים)?|אקבל|נקבל|כסף חזרה|החזר|refund|money back|get .{0,15}back/iu.test(input)) {
+    return { ...lookupServiceAnswer('deposit', locale)!, reply: locale === 'he'
+      ? 'הכוונה לפיקדון שחוסמים בכרטיס, להשתתפות העצמית או לתשלום על הרחבת הביטוח? אלה סכומים שונים, וחשוב לי לוודא על איזה מהם מדובר.'
+      : 'Do you mean the deposit held on the card, the insurance excess or the fee for extra cover? They are different amounts.' };
+  }
+  return lookupServiceAnswer(cleaned, locale);
+}
+
 function withoutCoverageQuestionHazards(input: string): string {
   // Mask only a policy-question clause, never an affirmative incident beside it.
   // Keeping clause boundaries means “does insurance cover accidents? I crashed”
@@ -1227,7 +1259,21 @@ function withoutCoverageQuestionHazards(input: string): string {
 }
 
 function safety(input: string): 'accident' | 'breakdown' | null {
-  if (/מה (?:קורה|יקרה|עושים)?\s*אם|אם (?:תהיה|יקרה|אעשה|הרכב ייתקע)|במקרה של|hypothetical|what if|if (?:I have|the car breaks down)/i.test(input)) return null;
+  const text = withoutNonIncidentReferences(input);
+  // A hypothetical clause must not veto a real incident in another clause.
+  const parts = text.split(/[.!?;\n]+|,(?=\s*(?:עכשיו|כרגע|עברתי|עשיתי|i |we |my rental|someone))|\bbut\b|(?<!\p{L})(?:אבל|אך)(?!\p{L})/iu);
+  const relevant = parts.filter(part => !hypotheticalIncident(part)).join('. ');
+  return reportedIncident(relevant);
+}
+
+function hypotheticalIncident(input: string): boolean {
+  const whatIfOnly = /(?:^|[.!?]\s*)(?:(?:what (?:happens|do i do|should i do|do we do|is the procedure)|and)\s+)?(?:if (?:i|we) (?:get|have|had)|what if)\b|מה (?:קורה|עושים|יקרה|עושים במקרה ש)\s*(?:אם|כש|במקרה)|מה הנוהל (?:אם|במקרה)/iu.test(input)
+    && !/(?:right now|just now|now|already|i have a|i got a|i(?:'m| am) (?:stuck|on|at)|עכשיו|כרגע|קרה לי|יש לי (?:פנצ|תקלה)|נתקעתי|עשיתי תאונה)/iu.test(input);
+
+  return whatIfOnly || /מה (?:קורה|יקרה|עושים)?\s*אם|אם (?:תהיה|יקרה|אעשה|הרכב ייתקע)|במקרה של|hypothetical|what if|if (?:I have|the car breaks down)/i.test(input);
+}
+
+function reportedIncident(input: string): 'accident' | 'breakdown' | null {
   if (/(?:יש לכם שירות|האם אתם מציעים שירות|do you offer|do you have).{0,30}(?:פנצ|גרר|flat tire|tow)/i.test(input)) return null;
   if (/הרכב שלי.{0,35}(?:במוסך|אחרי תאונה)|my own car.{0,35}(?:accident|crash)/i.test(input) && /לשכור|להשכיר|רכב חלופי|rent|replacement car/i.test(input)) return null;
   // A tyre mention may be a hypothetical question, negation, or the reason
@@ -1246,11 +1292,12 @@ function safety(input: string): 'accident' | 'breakdown' | null {
   const incidentInput = withoutCoverageQuestionHazards(input)
     .replace(/\b(?:accident|crash|collision|damage)\s+(?:history|records?)\b|\bhistory\s+of\s+(?:(?:past|previous|prior)\s+)?(?:accidents?|crashes|collisions?|damage)\b|\b(?:past|previous|prior)\s+(?:accidents?|crashes|collisions?)(?:\s+damage)?\b/gi, 'vehicle history')
     .replace(/היסטורי(?:ית|ה של)\s+(?:ה?תאונות|התנגשויות|נזקים)|עבר\s+תאונתי|תאונות\s+(?:ה?עבר|קודמות)|נזקי\s+תאונות\s+(?:ה?עבר|קודמות)/gu, 'עבר הרכב');
+  if (/(?:הרכב|האוטו) (?:השכור |שלכם )(?:ניזוק|נפגע|נשרט)|\b(?:my|our|the) (?:rental(?: car)?|car) (?:was|got|has been) (?:just )?(?:hit|damaged|scratched)\b/iu.test(incidentInput)) return 'accident';
   if (reportedRentalDamage(incidentInput)) return 'accident';
   // Customers describe a collision without the word accident: someone drove
   // into them, a bumper is crushed. Treat an affirmative report as an incident.
   if (/(?<!לא )(?:נכנס(?:ה|ו)?|התנגש(?:ה|ו)?) ב(?:י|נו)(?=[\s,.!?]|$)|(?<!לא )התנגש(?:ה|ו)? ב(?:רכב|אוטו) (?:שלי|שלנו|שלכם)|(?<!לא )(?:דפק(?:ה|ו)?|עשו לי) (?:לי |אותי |את הרכב )?(?:תאונה|מכה|מאחורה|מאחור)|פגוש.{0,20}(?:מעוך|נמעך|נשבר|התעקם|נכנס)|\brear[- ]?ended\b|\b(?:backed|crashed|drove|ran|bumped|reversed|slammed) into (?:me|us|my car|our car|the car|my rental|the rental)\b|\b(?:someone|somebody|some (?:guy|woman|man|driver)|a car|a truck|a bus|he|she|they|another (?:car|driver))\s+(?:just\s+)?(?:hit|smashed|scraped|clipped)\s+(?:me|us|my car|our car|the car)\b|\bbumper\b.{0,20}\b(?:crushed|smashed|caved in)\b/iu.test(incidentInput)) return 'accident';
-  if (/תאונה|התנגשות|פצוע|accident|crash|collision/i.test(incidentInput) || !noInjuries && /(?<!לא )נפגע|(?<!not )injured/i.test(incidentInput)) return 'accident';
+  if (/תאונה|התנגשות|פצוע|\b(?:accidents?|crash(?:es|ed)?|collisions?)\b/i.test(incidentInput) || !noInjuries && /(?<!לא )נפגע|(?<!not )injured/i.test(incidentInput)) return 'accident';
   if (/פנצ[׳']?ר|נתקעתי|לא (?:מניע|מתניע|התניע|נדלק)|רעש.{0,25}בלמ|בלמ.{0,25}רעש|עשן|תקלה ברכב|flat tire|breakdown|won'?t start|brake.{0,25}(?:noise|problem)|(?:noise|problem).{0,25}brake|(?:אני צריך|אני זקוק|תשלחו|שולחים).{0,25}גרר|גרר.{0,15}(?:עכשיו|דחוף)|\b(?:need|send)\b.{0,25}\btow\b|\btow\b.{0,15}\b(?:now|urgent)\b/i.test(input)) return 'breakdown';
   return null;
 }
@@ -2114,12 +2161,15 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
 
   // Owner decision 2026-11-09: a dashboard warning light goes straight to a
   // representative. The bot gives no technical or driving advice about it.
+  // Use the same untruncated message as the webhook. Keep the 1,000-character
+  // limit for the model, saved history and ordinary booking intake.
+  const incident = safety(raw.trim());
   const warningLight = !/מה (?:קורה|עושים) אם|what if|\bif (?:a|the) (?:warning )?light\b/iu.test(input)
     && (!/בלמ|ברקס|\bbrak|הגה|steering|עשן|smoke|ריח|burning|smell/iu.test(input) && /(?<![\p{L}])(?:מצפצף|מצפצפת|מזמזם|מזמזמת)(?![\p{L}])|צפצופ(?:ים)?\s+(?:מוזר|כל הזמן|בלוח|ברכב)|רעש(?:ים)?\s+(?:מוזר|מוזרים|חזק|חזקים)\s+(?:מה|ב|מתחת|כש)|\b(?:keeps?|started|is|it['’]?s) (?:beeping|chiming)\b|\b(?:weird|strange|loud|grinding) (?:noise|sound)\b/iu.test(input) || /נור(?:ה|ת)(?:\s+(?:אזהרה|התראה|צהובה|אדומה|כתומה|מנוע|שמן|לחץ\s+אוויר|בלמים|מצבר|ABS))?\s+(?:נדלקה|דלוקה|נדלק|מהבהבת|מאירה)|נדלק(?:ה)?\s+(?:לי\s+)?(?:נורה|נורת|אור|סימן)|(?:נורה|סימן|אור)\s+(?:צהוב|אדום|כתום)\s+(?:בלוח|על הלוח|נדלק)|\b(?:warning|check engine|engine|oil|battery|brake|abs|tyre pressure|tire pressure|dashboard)\s+(?:light|lamp|warning)\b.{0,40}\b(?:came on|is on|turned on|lit up|flashing|appeared|just)\b|\b(?:a|the|some)\s+(?:yellow|red|orange)\s+light\b.{0,30}\b(?:came on|is on|turned on|lit up|flashing|dashboard)\b/iu.test(input));
   // Lost keys or being locked out also need a representative, not advice.
   const keyProblem = !/מה (?:קורה|עושים) אם|what if|\bif I (?:lose|lost)\b/iu.test(input)
     && /(?:איבדתי|איבדנו|אבד(?:ה|ו)?|נעלם|נעלמו|אין לי את)\s+(?:את\s+)?(?:אחד\s+)?(?:ה)?מפתח(?:ות)?|המפתח(?:ות)?\s+(?:אבד|נעלם|נשבר|ננעל)|ננעל(?:תי|נו)?\s+(?:מחוץ|בחוץ)|המפתח(?:ות)?\s+(?:נשאר|נשארו|בפנים)|\b(?:lost|can['’]?t find|misplaced|broke)\s+(?:one of\s+)?(?:the|my|our)\s+(?:car\s+)?keys?\b|\blocked (?:myself |ourselves )?out\b|\bkeys? (?:are |is )?(?:locked )?inside\b/iu.test(input);
-  if (keyProblem && state.handoffKind !== 'safety') {
+  if (!incident && keyProblem && state.handoffKind !== 'safety') {
     const recent = state.handedOff && state.handoffKind === 'service_issue' && state.history.slice(-6).some(entry => entry.from === 'bot' && /מפתח|key/i.test(entry.text));
     state.phase = 'service'; state.handedOff = true; state.handoffAt = new Date().toISOString(); state.handoffKind = 'service_issue';
     escalate = !recent;
@@ -2131,7 +2181,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     await store.saveState(phone, state);
     return { reply, state, escalate, source: 'local' };
   }
-  if (warningLight && state.handoffKind !== 'safety') {
+  if (!incident && warningLight && state.handoffKind !== 'safety') {
     const recentWarning = state.handedOff && state.handoffKind === 'service_issue' && state.history.slice(-6).some(entry => entry.from === 'bot' && /נורת אזהרה|warning light|צפצוף או רעש|beep or unusual noise/i.test(entry.text));
     state.phase = 'service'; state.handedOff = true; state.handoffAt = new Date().toISOString(); state.handoffKind = 'service_issue';
     escalate = !recentWarning;
@@ -2156,7 +2206,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     && [input, ...priorCustomer].some(text => /(?:אני|אנחנו)\s+(?:כבר\s+)?(?:פה|כאן|במקום)|(?:i(?:'m| am)|we(?:'re| are))\s+(?:here|at the branch)/iu.test(text));
   const parkingFollowUp = /^(?:להחזרת רכב|אני (?:פה|כאן) להחזרה|מחזיר(?:ה|ים)? את הרכב|returning the car)[.!?\s]*$/iu.test(input)
     && priorCustomer.some(text => /(?:איפה|היכן).{0,30}(?:לחנות|חונים|להחנות|חניה)|where.{0,35}park/iu.test(text));
-  if ((parkingQuestion || parkingFollowUp) && !state.handedOff && !state.interest) {
+  if (!incident && (parkingQuestion || parkingFollowUp) && !state.handedOff && !state.interest) {
     if (returnArrival || parkingFollowUp) {
       state.phase = 'service'; state.step = 'menu'; state.handedOff = true;
       state.handoffAt = new Date().toISOString(); state.handoffKind = 'service_issue';
@@ -2177,7 +2227,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
   // "I'm stuck in traffic, I'll be an hour late" is a heads-up, not an extension request. A representative
   // thanks the customer, passes it to the branch and is honest that the agreed time still applies.
   const runningLate = /(?<![\p{L}])(?:אאחר|נאחר|מאחר(?:ת|ים)?|אתעכב|מתעכב(?:ת|ים)?|תקוע(?:ה|ים)?\s+בפקק\S*|לא (?:אספיק|נספיק) (?:להחזיר|להגיע))(?![\p{L}])|\b(?:running late|(?:will|gonna|going to|i['’]?ll|we['’]?ll) be (?:\S+ ){0,3}late|stuck in traffic|won['’]?t make it (?:back )?(?:on time|by|in time))\b/iu.test(input)
-    && !/מה (?:קורה|עושים) אם|what if|\bif i\b|(?:^|\s)אם\s/iu.test(input) && !safety(input);
+    && !/מה (?:קורה|עושים) אם|what if|\bif i\b|(?:^|\s)אם\s/iu.test(input) && !incident;
   if (runningLate && state.handoffKind !== 'safety' && !state.interest) {
     const forPickup = /לאסוף|לקחת את הרכב|איסוף|pick.?up|collect/iu.test(input) && !/להחזיר|החזרה|return|drop.?off/iu.test(input);
     const already = state.handedOff && state.history.slice(-4).some(entry => entry.from === 'bot' && /תודה שעדכנתם|Thanks for letting us know/u.test(entry.text));
@@ -2194,10 +2244,6 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     await store.saveState(phone, state);
     return { reply, state, escalate, source: 'local' };
   }
-  // "What happens if I get a flat tire?" asks about the procedure; it is not a report and must not alert anyone.
-  const whatIfOnly = /(?:^|[.!?]\s*)(?:(?:what (?:happens|do i do|should i do|do we do|is the procedure)|and)\s+)?(?:if (?:i|we) (?:get|have|had)|what if)\b|מה (?:קורה|עושים|יקרה|עושים במקרה ש)\s*(?:אם|כש|במקרה)|מה הנוהל (?:אם|במקרה)/iu.test(input)
-    && !/(?:right now|just now|now|already|i have a|i got a|i(?:'m| am) (?:stuck|on|at)|עכשיו|כרגע|קרה לי|יש לי (?:פנצ|תקלה)|נתקעתי|עשיתי תאונה)/iu.test(input);
-  const incident = whatIfOnly ? null : safety(input);
   // Menu labels establish context; the model still interprets and answers the turn.
   if ((serviceEntry || roadsideEntry) && !state.handedOff) {
     state.phase = 'service'; state.step = 'menu'; state.interest = undefined;
@@ -2283,7 +2329,7 @@ export async function getRebuiltBotReply(phone: string, raw: string, store: Rebu
     const replacementAsk = /להחליף (?:לי |לנו )?(?:את )?(?:ה)?רכב|החלפ(?:ה|ת) (?:ה)?רכב|רכב (?:חלופי|אחר|חדש)|\b(?:replace(?:ment)?|swap|switch|change) (?:the |my |this )?car\b|\b(?:another|different|replacement) car\b/iu.test(input);
     const billingIssue = handoffKind === 'service_issue' && state.history.some(entry => entry.from === 'customer' && /חויבתי פעמיים|חיוב כפול|שילמתי פעמיים|charged twice|double charg/i.test(entry.text));
     const cleanlinessIssue = handoffKind === 'service_issue' && state.history.some(entry => entry.from === 'customer' && /הרכב.{0,25}מלוכלך|רכב מלוכלך|dirty car|car was dirty/i.test(entry.text));
-    const safetyKind = state.safetyKind ?? (state.history.some(entry => entry.from === 'customer' && /תאונה|התנגשות|accident|collision|crash/i.test(entry.text)) ? 'accident' : 'breakdown');
+    const safetyKind = state.safetyKind ?? (state.history.some(entry => entry.from === 'customer' && safety(entry.text) === 'accident') ? 'accident' : 'breakdown');
     const rentalDamage = state.history.some(entry => entry.from === 'customer' && reportedRentalDamage(entry.text));
     const asksDriving = /(?:אפשר|מותר|האם|צריך|בטוח|יכול|יכולה|יכולים|להמשיך).{0,40}(?:לנסוע|נסיע)|(?:can|may|should|safe|okay|ok).{0,40}(?:drive|driving)|(?:continue|keep|carry on).{0,15}driving|roadworthy|drivable/i.test(input);
     const asksDamageDocumentation = /אין לי.{0,30}מספר|לא.{0,20}מספר הזמנה|לצלם|צילום|תמונה|photo|picture|don'?t have.{0,30}(?:reference|booking number)/i.test(input);
